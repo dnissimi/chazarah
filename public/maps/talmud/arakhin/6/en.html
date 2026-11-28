@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<!--
+  gemara-map template — bilingual (HE⇄EN), site-aligned, self-describing.
+  Fill the placeholders and write the result as one self-contained .html file
+  that serves both /he and /en (ADR 0006: client JS defaults from the URL leaf).
+
+  TWO orthogonal toggles:
+   - page HE⇄EN (whole page): the authored layer — node "meaning" labels, the
+     citation translation column, and all chrome. Default from the URL's trailing
+     /he|/en (fallback he); also flips <html lang>/dir.
+   - per-chart meaning⇄original: flips that chart's node labels to the VERBATIM
+     Aramaic original (available on both language pages).
+  ⇒ each sugya chart carries THREE graph sources: src-he, src-en, src-ar.
+
+  Placeholders:
+    META          -> the gemara-map: <meta> block + <meta name="description"> (he blurb).
+    TITLE         -> structural <title> (Hebrew).
+    TITLE_HE / TITLE_EN, SUBTITLE_HE / SUBTITLE_EN, TAKEAWAY_HE / TAKEAWAY_EN.
+    OVERVIEW      -> overview <section> (src-he + src-en, no toggle) or "" for a single sugya.
+    SECTIONS      -> one sugya section per sugya (see SKILL.md for the shape).
+    FEEDBACK      -> the report-a-correction pill+modal markup, or "" when no feedback_path.
+  (All written WITHOUT the double-brace tokens in this comment on purpose, so a
+  global string-replace won't match here. The live tokens appear once below.)
+-->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מפת הסוגיא — ערכין ו׳</title>
+<meta name="description" content="נדבת גוי למקדש מתקבלת רק לאחר הבניין ורק כדבר שאינו מסוים; צדקה שהוקדשה מותר להשתמש בה ולפרוע עד שהגיעה לגבאי, ונדבה לבית הכנסת מותר לשנות לדבר מצוה — אלא אם הנודב גוי שעדיין זוכרים את שמו. היוצא ליהרג אינו נערך לאחר גמר דינו, ואם הזיק — נחלקו אם גובים מיורשיו.">
+<meta name="gemara-map:corpus" content="talmud">
+<meta name="gemara-map:book" content="arakhin">
+<meta name="gemara-map:location" content="6">
+<meta name="gemara-map:sefaria-ref" content="Arakhin 6">
+<meta name="gemara-map:topic-he" content="נדבות גויים, צדקה ויוצא ליהרג">
+<meta name="gemara-map:topic-en" content="Gentile gifts, charity, the condemned man">
+<meta name="gemara-map:title-he" content="מפת הסוגיא — ערכין ו׳">
+<meta name="gemara-map:title-en" content="Sugya map — Arakhin 6">
+<meta name="gemara-map:blurb-he" content="נדבת גוי למקדש מתקבלת רק לאחר הבניין ורק כדבר שאינו מסוים; צדקה שהוקדשה מותר להשתמש בה ולפרוע עד שהגיעה לגבאי, ונדבה לבית הכנסת מותר לשנות לדבר מצוה — אלא אם הנודב גוי שעדיין זוכרים את שמו. היוצא ליהרג אינו נערך לאחר גמר דינו, ואם הזיק — נחלקו אם גובים מיורשיו.">
+<meta name="gemara-map:blurb-en" content="A gentile’s gift to the Temple is accepted only after it was built, and only if not a distinct item; pledged charity may be used and repaid until it reaches the collector, and a synagogue gift may be changed for a mitzva — unless the donor is a gentile still remembered by name. A condemned man has no valuation once sentenced, and if he caused damage, the Sages differ whether it is collected from his heirs.">
+<meta name="gemara-map:sugya-count" content="6">
+<meta name="gemara-map:languages" content="he,en">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=David+Libre:wght@400;500;700&family=Frank+Ruhl+Libre:wght@400;500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* bone palette — aligned to the Chazarah site (src/styles/global.css) */
+    --bg:#f1ece2; --ink:#1c1815; --ink-2:#574f48; --muted:#8a8278;
+    --card:#f8f3e8; --border:#e3dccd;
+    --accent:#2a3a6b; --accent-soft:#3d4f7e;   /* structural chrome only */
+    /* functional node colors — carry meaning, match the legend; do NOT site-align */
+    --mishnah:#fde68a;  --mishnah-line:#b45309;
+    --statement:#e0e7ff;--statement-line:#3730a3;
+    --question:#fecaca; --question-line:#b91c1c;
+    --answer:#bbf7d0;   --answer-line:#15803d;
+    --proof:#ddd6fe;    --proof-line:#6d28d9;
+    --conclusion:#fef08a;--conclusion-line:#a16207;
+    --font-display:'David Libre',Georgia,serif;       /* h1 only (dominant header) */
+    --font-serif:'Frank Ruhl Libre',Georgia,serif;    /* reading content + h2/h3 */
+    --font-body:'Heebo','Segoe UI',Arial,sans-serif;  /* UI/body */
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--font-body); line-height:1.7}
+  body[data-lang="he"]{direction:rtl} body[data-lang="en"]{direction:ltr}
+  /* bilingual chrome: show only the active language */
+  [data-when]{display:none}
+  body[data-lang="he"] [data-when="he"]{display:revert}
+  body[data-lang="en"] [data-when="en"]{display:revert}
+
+  .wrap{max-width:1040px; margin:0 auto; padding:28px 20px 110px}
+  header{text-align:center; margin-bottom:18px}
+  h1{font-family:var(--font-display); font-size:2rem; margin:0 0 6px; color:var(--ink)}
+  .subtitle{color:var(--muted); font-size:.95rem}
+  .takeaway{background:#fffdf6; border:1px solid var(--accent-soft); border-radius:12px; padding:14px 18px; margin:18px 0; font-size:1.05rem}
+  .takeaway b{font-family:var(--font-serif)}
+  .legend{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:16px 0 24px; font-size:.85rem}
+  .legend span.chip{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; border:1px solid var(--border); background:var(--card)}
+  .swatch{width:13px; height:13px; border-radius:3px; display:inline-block}
+  .chart{position:relative; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; overflow-x:auto; box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .mermaid-target{display:flex; justify-content:center; min-height:40px}
+  .chart .nodeLabel,.chart .edgeLabel{font-family:var(--font-serif) !important}
+  /* per-chart Aramaic toggle — low-contrast until hover, like .report-pill */
+  .lang-toggle{position:absolute; top:10px; inset-inline-start:10px; z-index:2; cursor:pointer; font-family:var(--font-body); font-size:.72rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:3px 10px; opacity:.4; transition:opacity .15s ease, color .15s ease, border-color .15s ease}
+  .lang-toggle:hover, .lang-toggle:focus-visible{opacity:1; color:var(--accent); border-color:var(--accent); outline:none}
+  .overview h2{text-align:center}
+  section.sugya{margin-top:34px; padding-top:6px}
+  section.sugya h2{font-family:var(--font-serif); margin:0 0 4px; border-bottom:2px solid var(--border); padding-bottom:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .badge{background:var(--accent); color:#fff; font-size:.8rem; font-weight:700; border-radius:999px; padding:2px 12px}
+  section.sugya h2 .ref{margin-inline-start:auto; color:var(--muted); font-size:.8rem; font-weight:400}
+  .lead{color:var(--ink-2); margin:8px 0 14px}
+  h2,h3{font-family:var(--font-serif)}
+  h3{color:var(--muted); margin:18px 0 10px; font-size:1rem}
+  .quote{background:var(--card); border:1px solid var(--border); border-inline-start:5px solid var(--accent); border-radius:10px; padding:12px 16px; margin:0 0 12px}
+  .quote .num{display:inline-block; min-width:1.7em; height:1.7em; line-height:1.7em; text-align:center; background:var(--accent); color:#fff; border-radius:50%; font-weight:700; font-size:.85rem; margin-inline-end:8px}
+  .quote .ref{color:var(--muted); font-size:.8rem}
+  .quote .orig{font-family:var(--font-serif); font-size:1.15rem; margin:6px 0 6px; direction:rtl; text-align:right}
+  .quote .trans{color:var(--ink-2)}
+  .quote .trans[data-when="he"]{direction:rtl; text-align:right}
+  .quote .trans[data-when="en"]{direction:ltr; text-align:left}
+  .quote .trans[data-when="he"]:before{content:"תרגום: "; color:var(--muted); font-weight:500}
+  .quote .trans[data-when="en"]:before{content:"Davidson (Sefaria): "; color:var(--muted); font-weight:500}
+  footer{text-align:center; color:var(--muted); font-size:.8rem; margin-top:44px}
+
+  /* report-a-correction affordance */
+  .report-pill{position:fixed; bottom:16px; inset-inline-end:16px; z-index:20; cursor:pointer; font-family:var(--font-body); font-size:.82rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:8px 16px; box-shadow:0 2px 6px rgba(0,0,0,.08); opacity:.55; transition:opacity .15s}
+  .report-pill:hover{opacity:1; border-color:var(--accent)}
+  .report-modal{position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:rgba(28,24,21,.45)}
+  .report-modal.open{display:flex}
+  .report-dialog{position:relative; width:min(680px,94vw); height:min(720px,90vh); background:var(--card); border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.3); overflow:hidden}
+  .report-dialog iframe{width:100%; height:100%; border:0}
+  .report-close{position:absolute; top:8px; inset-inline-end:10px; z-index:2; cursor:pointer; font-size:1.4rem; line-height:1; border:0; background:transparent; color:var(--ink-2)}
+</style>
+</head>
+<body data-lang="he">
+
+<div class="wrap">
+  <header>
+    <h1><span data-when="he">מפת הסוגיא — ערכין ו׳</span><span data-when="en">Sugya map — Arakhin 6</span></h1>
+    <div class="subtitle"><span data-when="he">ערכין ו׳ א:א׳-ז׳ א:ו׳ · Arakhin 6a:1-7a:6 · מקור: ספריא (William Davidson)</span><span data-when="en">Arakhin 6a:1-7a:6 · ערכין ו׳ א:א׳-ז׳ א:ו׳ · Source: Sefaria (William Davidson)</span></div>
+  </header>
+
+  <div class="takeaway">
+    <span data-when="he"><b>שורה תחתונה:</b> נדבת גוי למקדש מתקבלת רק לאחר הבניין ורק כדבר שאינו מסוים; צדקה שהוקדשה מותר להשתמש בה ולפרוע עד שהגיעה לגבאי, ונדבה לבית הכנסת מותר לשנות לדבר מצוה — אלא אם הנודב גוי שעדיין זוכרים את שמו. היוצא ליהרג אינו נערך לאחר גמר דינו, ואם הזיק — נחלקו אם גובים מיורשיו.</span>
+    <span data-when="en"><b>Bottom line:</b> A gentile’s gift to the Temple is accepted only after it was built, and only if not a distinct item; pledged charity may be used and repaid until it reaches the collector, and a synagogue gift may be changed for a mitzva — unless the donor is a gentile still remembered by name. A condemned man has no valuation once sentenced, and if he caused damage, the Sages differ whether it is collected from his heirs.</span>
+  </div>
+
+  <div class="legend">
+    <span class="chip"><i class="swatch" style="background:var(--mishnah)"></i><span data-when="he">משנה</span><span data-when="en">Mishnah</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--statement)"></i><span data-when="he">מימרא / דעה</span><span data-when="en">Statement</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--question)"></i><span data-when="he">קושיא / מיתיבי</span><span data-when="en">Question / objection</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--answer)"></i><span data-when="he">תירוץ / יישוב</span><span data-when="en">Answer</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--proof)"></i><span data-when="he">ראיה / תא שמע</span><span data-when="en">Proof</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--conclusion)"></i><span data-when="he">מסקנה</span><span data-when="en">Conclusion</span></span>
+  </div>
+
+  <section class="overview">
+  <h2><span data-when="he">מפת־על — סדר הסוגיות</span><span data-when="en">Overview — the sugyot in order</span></h2>
+  <div class="chart">
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef mishnah fill:#fde68a,stroke:#b45309,color:#1f2937;
+  O1["1 · נדבת גוי לבדק הבית — בתחילה ובסוף"]:::statement
+  O2["2 · תרומת גוי וקורה ששם ה׳ כתוב עליה"]:::statement
+  O3["3 · ׳סלע זו לצדקה׳ — מותר לשנותה"]:::statement
+  O4["4 · מנורה ונר שנדבו לבית הכנסת — שינוי לדבר מצוה"]:::statement
+  O5(["5 · משנה: הגוסס והיוצא ליהרג — נידר ונערך?"]):::mishnah
+  O6["6 · ר׳ יוסי: יוצא ליהרג שהזיק — גבייה מן היורשין"]:::statement
+  O1 --> O2
+  O2 --> O3
+  O3 --> O4
+  O4 --> O5
+  O5 --> O6
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+  click O4 "#sugya-4"
+  click O5 "#sugya-5"
+  click O6 "#sugya-6"
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef mishnah fill:#fde68a,stroke:#b45309,color:#1f2937;
+  O1["1 · A gentile’s gift to the Temple — at the start and at the end"]:::statement
+  O2["2 · A gentile’s teruma and a beam bearing God’s Name"]:::statement
+  O3["3 · “This sela for charity” — may it be used?"]:::statement
+  O4["4 · A donated candelabrum or lamp — changing it for a mitzva"]:::statement
+  O5(["5 · Mishnah: the moribund and the condemned — vowed or valuated?"]):::mishnah
+  O6["6 · R. Yosei: the condemned who caused damage — collecting from heirs"]:::statement
+  O1 --> O2
+  O2 --> O3
+  O3 --> O4
+  O4 --> O5
+  O5 --> O6
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+  click O4 "#sugya-4"
+  click O5 "#sugya-5"
+  click O6 "#sugya-6"
+    </script>
+  </div>
+</section>
+
+  <section class="sugya" id="sugya-1">
+  <h2><span class="badge"><span data-when="he">סוגיה 1</span><span data-when="en">Sugya 1</span></span>
+      <span data-when="he">נדבת גוי לבדק הבית — בתחילה ובסוף</span><span data-when="en">A gentile’s gift to the Temple — at the start and at the end</span>
+      <span class="ref">Arakhin 6a:1-6a:4</span></h2>
+  <div class="lead"><span data-when="he">שתי ברייתות סותרות: מקבלים נדבת גוי לבדק הבית או לא. ר׳ יוחנן: בתחילת בניין הבית השני אין מקבלים מהם כלום, שלא יסמכו עליהם ויעכבו את הבניין; לאחר שנבנה — מקבלים רק דבר שאינו מסוים, כגון כסף. רב יוסף מקשה מנחמיה שביקש עצים מהמלך, ואביי עונה: מלכות אינה חוזרת בה.</span><span data-when="en">Two baraitot conflict on accepting a gentile’s gift for Temple upkeep. Rabbi Yoḥanan: while the Second Temple was first being rebuilt nothing is accepted, lest the Jews rely on them and the building be delayed; once built, only a non-distinct gift such as money is accepted. Rav Yosef objects from Nehemiah, who asked the king for wood; Abaye answers that a king does not retract.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① סתירה: ברייתא אחת — מקבלים; אחרת — אין מקבלים"}:::question
+  A1["② ר׳ יוחנן: לא קשיא — כאן בתחילת הבניין, כאן בסופו"]:::answer
+  S1["③ בתחילה — אפילו מים ומלח לא; בסוף — רק דבר שאינו מסוים"]:::statement
+  S2["③ רב יוסף: דבר מסוים — כגון ׳אמה כליא עורב׳"]:::statement
+  Q2{"④ רב יוסף מקשה: נחמיה ביקש עצים מן המלך!"}:::question
+  A2["④ אביי: מלכות שאני — אינה חוזרת בה"]:::answer
+  Q1 -->|תירוץ| A1
+  A1 -->|מקור| S1
+  S1 -->|היכי דמי| S2
+  S1 -.->|מתיב| Q2
+  Q2 -->|תירוץ| A2
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① Contradiction: one baraita — accept it; another — do not"}:::question
+  A1["② R. Yoḥanan: no difficulty — one is at the start of the building, one at the end"]:::answer
+  S1["③ At the start — not even water and salt; at the end — only a non-distinct item"]:::statement
+  S2["③ Rav Yosef: a distinct item — e.g. the cubit-high crow-chaser"]:::statement
+  Q2{"④ Rav Yosef objects: Nehemiah asked the king for wood!"}:::question
+  A2["④ Abaye: a king is different — he does not retract"]:::answer
+  Q1 -->|answer| A1
+  A1 -->|source| S1
+  S1 -->|what counts?| S2
+  S1 -.->|objection| Q2
+  Q2 -->|answer| A2
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① תָּנָא חֲדָא: גּוֹי שֶׁהִתְנַדֵּב נְדָבָה לְבֶדֶק הַבַּיִת מְקַבְּלִים הֵימֶנּוּ … וְתַנְיָא אִידַּךְ: אֵין מְקַבְּלִין!"}:::question
+  A1["② אָמַר רַבִּי אִילָא אָמַר רַבִּי יוֹחָנָן: לָא קַשְׁיָא, הָא — בַּתְּחִילָּה, הָא — בַּסּוֹף."]:::answer
+  S1["③ בִּתְחִילָּה, אֲפִילּוּ מַיִם וּמֶלַח אֵין מְקַבְּלִין מֵהֶם … דָּבָר הַמְסוּיָּים אֵין מְקַבְּלִין, דָּבָר שֶׁאֵינוֹ מְסוּיָּים מְקַבְּלִין"]:::statement
+  S2["③ הֵיכִי דָּמֵי דָּבָר הַמְסוּיָּים? אָמַר רַב יוֹסֵף: כְּגוֹן אַמָּה כָּלְיָא עוֹרֵב."]:::statement
+  Q2{"④ מֵתִיב רַב יוֹסֵף: ״וְאִיגֶּרֶת אֶל אָסָף שׁוֹמֵר הַפַּרְדֵּס אֲשֶׁר לַמֶּלֶךְ וְגוֹ׳״"}:::question
+  A2["④ אֲמַר לֵיהּ אַבַּיֵּי: שָׁאנֵי מַלְכוּתָא דְּלָא הָדְרָא בַּיהּ … עָקַר טוּרֵי וְלָא הָדַר בֵּיהּ"]:::answer
+  Q1 -->|תירוץ| A1
+  A1 -->|מקור| S1
+  S1 -->|היכי דמי| S2
+  S1 -.->|מתיב| Q2
+  Q2 -->|תירוץ| A2
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:1</span></div>
+    <div class="orig">תָּנָא חֲדָא: גּוֹי שֶׁהִתְנַדֵּב נְדָבָה לְבֶדֶק הַבַּיִת מְקַבְּלִים הֵימֶנּוּ, וְתַנְיָא אִידַּךְ: אֵין מְקַבְּלִין!</div>
+    <div class="trans" data-when="he">שנינו בברייתא אחת: גוי שהתנדב נדבה לבדק הבית (קרן התחזוקה של המקדש) — מקבלים ממנו; ובברייתא אחרת שנינו: אין מקבלים ממנו!</div>
+    <div class="trans" data-when="en">§ The Gemara notes that there is an apparent contradiction with regard to the issue of whether or not a gentile may donate for the purpose of Temple maintenance. It was taught in one baraita: In the case of a gentile who pledged a gift for Temple maintenance, one accepts it from him. And it is taught in another baraita: One does not accept it from him.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:2</span></div>
+    <div class="orig">אָמַר רַבִּי אִילָא אָמַר רַבִּי יוֹחָנָן: לָא קַשְׁיָא, הָא — בַּתְּחִילָּה, הָא — בַּסּוֹף.</div>
+    <div class="trans" data-when="he">אמר ר׳ אילא בשם ר׳ יוחנן: אין סתירה — זו מדברת בתחילת בניין הבית השני, שאז אין מקבלים; וזו בסוף, לאחר שנבנה, שאז מקבלים.</div>
+    <div class="trans" data-when="en">Rabbi Ila says that Rabbi Yoḥanan says: It is not difficult. This baraita, which teaches that the donation is not accepted, is stated with regard to the beginning of the building of the Temple. The donation is refused in order that the Jews not rely upon on the donations of gentiles. That baraita, which states that the donation is accepted, is stated with regard to the end of the building of the Temple, i.e., after it is already built.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:3</span></div>
+    <div class="orig">דְּאָמַר רַבִּי אַסִּי אָמַר רַבִּי יוֹחָנָן: בִּתְחִילָּה, אֲפִילּוּ מַיִם וּמֶלַח אֵין מְקַבְּלִין מֵהֶם. בַּסּוֹף, דָּבָר הַמְסוּיָּים אֵין מְקַבְּלִין, דָּבָר שֶׁאֵינוֹ מְסוּיָּים מְקַבְּלִין. הֵיכִי דָּמֵי דָּבָר הַמְסוּיָּים? אָמַר רַב יוֹסֵף: כְּגוֹן אַמָּה כָּלְיָא עוֹרֵב.</div>
+    <div class="trans" data-when="he">כפי שאמר ר׳ אסי בשם ר׳ יוחנן: בתחילת הבניין — אפילו מים ומלח אין מקבלים מהם, שהם רוצים לתרום רק כדי שיסמכו עליהם, ויוכלו לגרום עיכובים עד שהמלך יחזור בו מהרשות לבנות. בסוף, לאחר שנבנה — דבר מסוים (חפץ מיוחד וניכר) אין מקבלים, ודבר שאינו מסוים, כגון כסף, מקבלים. מהו דבר מסוים? אמר רב יוסף: כגון ׳אמה כליא עורב׳ — לוחות ברזל של אמה ובהם מסמרים בגובה אמה, בראש ההיכל, שמונעים מן העורבים לנוח עליו (ואין מקבלים — משום גנאי, ומשום שיתפארו בכך).</div>
+    <div class="trans" data-when="en">As Rabbi Asi says that Rabbi Yoḥanan says with regard to donations of gentiles for Temple maintenance: With regard to the beginning of the building of the Temple, one may not accept even water and salt from them. With regard to the end of the building of the Temple, one may not accept a defined item, i.e., if it will be clear that this was donated by a gentile. But one may accept their gift of an item that is not defined. The Gemara asks: What is considered to be a defined item? Rav Yosef says: For example, the cubit-wide spiked plates placed on the roof of the Sanctuary, which were designed to eliminate the ravens.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:4</span></div>
+    <div class="orig">מֵתִיב רַב יוֹסֵף: ״וְאִיגֶּרֶת אֶל אָסָף שׁוֹמֵר הַפַּרְדֵּס אֲשֶׁר לַמֶּלֶךְ וְגוֹ׳״. אֲמַר לֵיהּ אַבַּיֵּי: שָׁאנֵי מַלְכוּתָא דְּלָא הָדְרָא בַּיהּ, דְּאָמַר שְׁמוּאֵל: אִי אָמַר מַלְכוּתָא ״עָקַרְנָא טוּרֵי״, עָקַר טוּרֵי וְלָא הָדַר בֵּיהּ.</div>
+    <div class="trans" data-when="he">הקשה רב יוסף: הרי נאמר על האיגרת ששלח נחמיה: ׳ואיגרת אל אסף שומר הפרדס אשר למלך׳ — הממונה על עצי המלך, שיתן עצים לבניין; הרי שמקבלים מהם! אמר לו אביי: מלכות שונה — היא אינה חוזרת בה מן הרשות שנתנה, כפי שאמר שמואל: אם אמרה המלכות ׳אעקור הרים׳ — עוקרת הרים ואינה חוזרת בה.</div>
+    <div class="trans" data-when="en">Rav Yosef raises an objection to the ruling of the baraita as interpreted by Rabbi Yoḥanan, that with regard to the beginning of the building of the Temple nothing is accepted from gentiles. Nehemiah requested from the king of Persia: “And a letter to Asaph the keeper of the king’s park, that he may give me timber to make beams for the gates of the castle that pertains to the house” (Nehemiah 2:8). Here Nehemiah clearly asked for material from gentiles. Abaye said to Rav Yosef: Actions taken by the government are different, as the government does not retract its decisions. As Shmuel says: If the government says: I will uproot mountains, it will uproot mountains and not retract what it said.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-2">
+  <h2><span class="badge"><span data-when="he">סוגיה 2</span><span data-when="en">Sugya 2</span></span>
+      <span data-when="he">תרומת גוי וקורה ששם ה׳ כתוב עליה</span><span data-when="en">A gentile’s teruma and a beam bearing God’s Name</span>
+      <span class="ref">Arakhin 6a:5-6a:9</span></h2>
+  <div class="lead"><span data-when="he">ממשיכים בנדבות גויים: רב — גוי שהפריש תרומה בודקים את כוונתו, ואם לא אמר ׳בדעת ישראל׳ — גניזה, שמא כוונתו לשמים. מקשים מברייתא על קורה של גוי שמשמע ממנה שרק שם ה׳ מחייב גניזה; ומתרצים: גם בלי השם צריך גניזה, והחידוש הוא שאף עם השם — חותכים אותו ומשתמשים בשאר.</span><span data-when="en">Continuing with gentiles’ gifts: Rav — a gentile who separated teruma is asked his intent; unless it was “as a Jew intends,” it must be buried, lest he meant it for Heaven. A baraita about a gentile’s beam seems to require burial only because of God’s Name; the answer: it needs burial even without the Name, and the novelty is that even with the Name one cuts it off and uses the rest.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① רב: תרומת גוי — בודקים; בדעת ישראל — לכהן, ואם לאו — גניזה"]:::statement
+  Q1{"② מיתיבי: קורה של גוי ושם כתוב עליה — יגוד; ואם לאו — גניזה"}:::question
+  Q2{"③ דיוק: רק בגלל השם — גניזה; בלי שם — לא, ומה בתרומה?"}:::question
+  A1["④ הוא הדין בלי שם — גניזה; החידוש: גם עם השם — יגוד וישתמש במותר"]:::answer
+  P1["⑤ ראיה: שם על ידות כלים וכרעי מיטה — יגוד ויגנוז"]:::proof
+  S1 -.->|מיתיבי| Q1
+  Q1 -->|דיוק| Q2
+  Q2 -->|תירוץ| A1
+  A1 -->|ראיה| P1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① Rav: a gentile’s teruma — ask him; “as a Jew” — to a priest; if not — buried"]:::statement
+  Q1{"② Objection: a gentile’s beam bearing the Name — cut it off; if not — buried"}:::question
+  Q2{"③ Inference: burial only because of the Name — so without it, none; why then for teruma?"}:::question
+  A1["④ Likewise without the Name — buried; the novelty: even with it — cut it off and use the rest"]:::answer
+  P1["⑤ Proof: the Name on vessel handles or bed legs — cut off and buried"]:::proof
+  S1 -.->|objection| Q1
+  Q1 -->|inference| Q2
+  Q2 -->|answer| A1
+  A1 -->|proof| P1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① גּוֹי שֶׁהִפְרִישׁ תְּרוּמָה מִכִּרְיוֹ, בּוֹדְקִין אוֹתוֹ … וְאִם לָאו — טְעוּנָה גְּנִיזָה, חָיְישִׁינַן שֶׁמָּא בְּלִבּוֹ לַשָּׁמַיִם"]:::statement
+  Q1{"② מֵיתִיבִי: גּוֹי שֶׁהִתְנַדֵּב קוֹרָה, וְשֵׁם כָּתוּב עָלֶיהָ … יָגוֹד וְיִשְׁתַּמֵּשׁ בַּמּוֹתָר, וְאִם לָאו — טְעוּנָה גְּנִיזָה"}:::question
+  Q2{"③ טַעְמָא דְּשֵׁם כָּתוּב עָלֶיהָ, דְּבָעֲיָא גְּנִיזָה … הָא אֵין שֵׁם כָּתוּב עָלֶיהָ — לָא בָּעֲיָא גְּנִיזָה!"}:::question
+  A1["④ הוּא הַדִּין דְּאַף עַל גַּב דְּאֵין שֵׁם כָּתוּב עָלֶיהָ נָמֵי בָּעֲיָא גְּנִיזָה … יָגוֹד וְיִשְׁתַּמֵּשׁ בַּמּוֹתָר, דְּשֵׁם שֶׁלֹּא בִּמְקוֹמוֹ לָאו קָדוֹשׁ"]:::answer
+  P1["⑤ דִּתְנַן: הָיָה כָּתוּב עַל יְדוֹת הַכֵּלִים וְעַל כַּרְעֵי הַמִּטָּה — הֲרֵי זֶה יָגוֹד וְיִגְנוֹז."]:::proof
+  S1 -.->|מיתיבי| Q1
+  Q1 -->|דיוק| Q2
+  Q2 -->|תירוץ| A1
+  A1 -->|ראיה| P1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:5</span></div>
+    <div class="orig">אָמַר רַב יְהוּדָה אָמַר רַב: גּוֹי שֶׁהִפְרִישׁ תְּרוּמָה מִכִּרְיוֹ, בּוֹדְקִין אוֹתוֹ, אִי בְּדַעַת יִשְׂרָאֵל הִפְרִישָׁהּ — תִּינָּתֵן לַכֹּהֵן, וְאִם לָאו — טְעוּנָה גְּנִיזָה, חָיְישִׁינַן שֶׁמָּא בְּלִבּוֹ לַשָּׁמַיִם.</div>
+    <div class="trans" data-when="he">אמר רב יהודה בשם רב: גוי שהפריש תרומה מערימת התבואה שלו — בודקים ושואלים אותו: אם הפריש אותה ׳בדעת ישראל׳, כלומר לאותה מטרה שיהודי מפריש — תינתן לכהן; ואם לאו — טעונה גניזה, שחוששים שמא כוונתו הייתה לשמים, להקדש המקדש, ואי אפשר לעשות בה דבר.</div>
+    <div class="trans" data-when="en">§ Rav Yehuda says that Rav says: With regard to a gentile who separated teruma from his pile of grain, one examines him to determine his intent. If he separated it with the intent that it be like the teruma of Jews, it should be given to a priest. If not, it requires interment, as we are concerned that perhaps his heart was directed toward Heaven, i.e., his intent was to consecrate it to the Temple and he did not want it to be given to a priest. Since there is uncertainty with regard to his intent, nothing can be done with that produce.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:6</span></div>
+    <div class="orig">מֵיתִיבִי: גּוֹי שֶׁהִתְנַדֵּב קוֹרָה, וְשֵׁם כָּתוּב עָלֶיהָ — בּוֹדְקִין אוֹתוֹ, אִם אָמַר: ״בְּדַעַת יִשְׂרָאֵל הִפְרַשְׁתִּיהָ״ — יָגוֹד וְיִשְׁתַּמֵּשׁ בַּמּוֹתָר, וְאִם לָאו — טְעוּנָה גְּנִיזָה, חָיְישִׁינַן שֶׁמָּא בְּלִבּוֹ לַשָּׁמַיִם.</div>
+    <div class="trans" data-when="he">הקשו מברייתא: גוי שהתנדב קורה (לבית הכנסת) ושם ה׳ כתוב עליה — בודקים אותו: אם אמר ׳בדעת ישראל הפרשתיה׳ — חותך את מקום השם וגונזו, ומשתמש בשאר הקורה; ואם לאו — כל הקורה טעונה גניזה, שחוששים שמא כוונתו הייתה לשמים.</div>
+    <div class="trans" data-when="en">The Gemara raises an objection from a baraita: In the case of a gentile who donated a cross beam and brought it to a synagogue, and the name of God is written on it, one examines him to determine his intent. If he says: I separated it with the intent that it be like the donations of Jews, the name should be cut off [yagod] and interred, and one uses the remainder for a synagogue. And if not, the entire beam requires interment, as we are concerned that perhaps his heart was directed toward Heaven, i.e., his intent was to consecrate it to the Temple, and therefore it may not be used.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:7</span></div>
+    <div class="orig">טַעְמָא דְּשֵׁם כָּתוּב עָלֶיהָ, דְּבָעֲיָא גְּנִיזָה; הָא אֵין שֵׁם כָּתוּב עָלֶיהָ — לָא בָּעֲיָא גְּנִיזָה!</div>
+    <div class="trans" data-when="he">משמע: הטעם שצריכה גניזה הוא משום ששם ה׳ כתוב עליה; אבל אם אין שם כתוב עליה — אינה צריכה גניזה. ואם כן גם בתרומה, אף שחוששים שמא לשמים, לא תצטרך גניזה!</div>
+    <div class="trans" data-when="en">The Gemara analyzes this baraita: The reason that the beam requires interment is that the name of God is written on it, from which it may be inferred that if God’s name is not written on it, it does not require interment. Why, then, did Rav Yehuda say that if a gentile separated teruma it requires interment?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:8</span></div>
+    <div class="orig">הוּא הַדִּין דְּאַף עַל גַּב דְּאֵין שֵׁם כָּתוּב עָלֶיהָ נָמֵי בָּעֲיָא גְּנִיזָה, וְהָא קָא מַשְׁמַע לַן, דְּאַף עַל גַּב דְּשֵׁם כָּתוּב עָלֶיהָ, יָגוֹד וְיִשְׁתַּמֵּשׁ בַּמּוֹתָר, דְּשֵׁם שֶׁלֹּא בִּמְקוֹמוֹ לָאו קָדוֹשׁ.</div>
+    <div class="trans" data-when="he">מתרצת הגמרא: הוא הדין שגם בלי שם כתוב עליה צריכה גניזה, אם לא אמר ׳בדעת ישראל׳. והחידוש שהברייתא משמיעה: אף שהשם כתוב עליה — חותכים את השם ומשתמשים בשאר, כי שם שהוסר ממקומו (ונגנז) — שאר הקורה אינו קדוש.</div>
+    <div class="trans" data-when="en">The Gemara answers: Even though the name of God is not written on the beam, the same halakha is true, and the beam requires interment, due to the concern that he might have intended to consecrate it. And as for why the baraita specifically discusses the case where God’s name was written on the beam, this teaches us that if his intention was for it to be used in a synagogue, then even though God’s name is written on it, nevertheless the rest of the beam is not prohibited. Rather, the name should be cut off and interred, and one may use the remainder for a synagogue. The reason is that if God’s name is written on an item, only the place where it is written is sanctified, but that part of the item that is not in its place is not sanctified.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:9</span></div>
+    <div class="orig">דִּתְנַן: הָיָה כָּתוּב עַל יְדוֹת הַכֵּלִים וְעַל כַּרְעֵי הַמִּטָּה — הֲרֵי זֶה יָגוֹד וְיִגְנוֹז.</div>
+    <div class="trans" data-when="he">שהרי שנינו: שם ה׳ שהיה כתוב על ידיות הכלים או על רגלי המיטה — חותך את המקום וגונזו, ושאר הכלי או המיטה מותר בשימוש.</div>
+    <div class="trans" data-when="en">As we learned in a baraita: If one of the names of God was written on the handles of vessels or on legs of a bed, one must cut off the name and inter it, and the remainder is permitted.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-3">
+  <h2><span class="badge"><span data-when="he">סוגיה 3</span><span data-when="en">Sugya 3</span></span>
+      <span data-when="he">׳סלע זו לצדקה׳ — מותר לשנותה</span><span data-when="en">“This sela for charity” — may it be used?</span>
+      <span class="ref">Arakhin 6a:10-6b:1</span></h2>
+  <div class="lead"><span data-when="he">רב נחמן: האומר ׳סלע זו לצדקה׳ רשאי להשתמש בה ולפרוע. ר׳ יוחנן מרחיב — גם להלוות לאחר; ר׳ זירא מסייג — רק ב׳עלי׳; ורבא: אדרבה — ולבסוף אין הבדל, וברייתא מסייעת לו. רב זביד שונה הכול מפי רב נחמן. ואם הגיעה ליד הגבאי — אסור, ור׳ ינאי שלווה מן הקופה שאני, שהועיל לעניים.</span><span data-when="en">Rav Naḥman: one who says “this sela is for charity” may use it and repay. Rabbi Yoḥanan extends it to lending to another; Rabbi Zeira limits it to “it is upon me”; Rava says the reverse is more logical — so there is no difference — and a baraita supports him. Rav Zevid teaches it all in Rav Naḥman’s name. Once it reaches the collector it may not be changed; Rabbi Yannai, who borrowed from the fund, is different, since it helped the poor.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① רב נחמן: ׳סלע זו לצדקה׳ — מותר לשנותה"]:::statement
+  S2["① הבינו: לעצמו — כן; לאחר — לא"]:::statement
+  S3["① ר׳ יוחנן: בין לעצמו בין לאחר"]:::statement
+  S4["② ר׳ זירא: רק ב׳עלי׳ — שיש עליו אחריות; ב׳הרי זו׳ — יתננה בעינה"]:::statement
+  Q1{"③ רבא: אדרבה — ב׳זו׳ ישתמש, כדי שיתחייב באחריותה"}:::question
+  A1["③ רבא: אלא — לא שנא, בשניהם מותר"]:::answer
+  P1["④ תניא כוותיה דרבא: ׳נדר צדקה ואין הקדש צדקה׳"]:::proof
+  Q2{"④ מאי קאמר? לא נדר ולא הקדש צדקה!"}:::question
+  A2["⑤ צדקה — בבל תאחר כנדר, אך מותר להשתמש בה, שלא כהקדש"]:::answer
+  S5["⑥ רב זביד: הכול מפי רב נחמן — בין לעצמו בין לאחר, בין ׳עלי׳ בין ׳הרי זו׳"]:::statement
+  S6["⑦ ברייתא: עד שבאה ליד גבאי — מותר; משבאה — אסור"]:::statement
+  Q3{"⑧ איני? ר׳ ינאי הגבאי לווה ופרע!"}:::question
+  A3["⑧ ר׳ ינאי שאני — נוח לעניים: הקופה הריקה מביאה עוד תרומות"]:::answer
+  S1 -->|סבור מינה| S2
+  S2 -.->|איתמר| S3
+  S3 -->|מסייג| S4
+  S4 -.->|מתקיף| Q1
+  Q1 -->|מסקנה| A1
+  A1 -->|תניא כוותיה| P1
+  P1 -->|מאי קאמר| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|נוסח אחר| S5
+  S5 -->|ממשיכים בצדקה| S6
+  S6 -.->|קושיא| Q3
+  Q3 -->|תירוץ| A3
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① Rav Naḥman: “this sela for charity” — may be changed"]:::statement
+  S2["① Understood: for himself — yes; for another — no"]:::statement
+  S3["① R. Yoḥanan: whether for himself or for another"]:::statement
+  S4["② R. Zeira: only “upon me” — he bears responsibility; “this one” — give it as is"]:::statement
+  Q1{"③ Rava: on the contrary — with “this one” he may use it, to become responsible for it"}:::question
+  A1["③ Rava: rather — no difference; both are permitted"]:::answer
+  P1["④ A baraita supports Rava: “a vow is charity; consecrated property is not”"]:::proof
+  Q2{"④ What does it mean? Neither a vow nor consecrated property is charity!"}:::question
+  A2["⑤ Charity — bound by “do not delay” like a vow, yet usable, unlike consecrated property"]:::answer
+  S5["⑥ Rav Zevid: all from Rav Naḥman — for himself or another, “upon me” or “this one”"]:::statement
+  S6["⑦ Baraita: before it reaches the collector — permitted; after — forbidden"]:::statement
+  Q3{"⑧ Is that so? R. Yannai, a collector, borrowed and repaid!"}:::question
+  A3["⑧ R. Yannai is different — good for the poor: the empty fund brought more donations"]:::answer
+  S1 -->|inferred| S2
+  S2 -.->|but it was stated| S3
+  S3 -->|limits| S4
+  S4 -.->|objects| Q1
+  Q1 -->|so| A1
+  A1 -->|supported| P1
+  P1 -->|meaning?| Q2
+  Q2 -->|answer| A2
+  A2 -->|other version| S5
+  S5 -->|more on charity| S6
+  S6 -.->|question| Q3
+  Q3 -->|answer| A3
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① הָאוֹמֵר ״סֶלַע זוֹ לִצְדָקָה״ — מוּתָּר לְשַׁנּוֹתָהּ"]:::statement
+  S2["① סְבוּר מִינַּהּ: לְעַצְמוֹ — אִין, לְאַחֵר — לָא"]:::statement
+  S3["① אִיתְּמַר: אָמַר רַב אַמֵּי אָמַר רַבִּי יוֹחָנָן: בֵּין לְעַצְמוֹ בֵּין לְאַחֵר"]:::statement
+  S4["② לֹא שָׁנוּ אֶלָּא דְּאָמַר ״עָלַי״ … אֲבָל אָמַר ״הֲרֵי זוֹ״ — בְּעֵינַאּ בָּעֵי לְמִיתְּבַהּ"]:::statement
+  Q1{"③ מַתְקֵיף לַהּ רָבָא: אַדְּרַבָּה, אִיפְּכָא מִיסְתַּבְּרָא … כִּי הֵיכִי דְּלִיחַיַּיב בְּאַחְרָיוּתַהּ"}:::question
+  A1["③ אֶלָּא, לָא שְׁנָא."]:::answer
+  P1["④ תַּנְיָא כְּוָותֵיהּ דְּרָבָא: נֶדֶר צְדָקָה, וְאֵין הֶקְדֵּשׁ צְדָקָה"]:::proof
+  Q2{"④ מַאי קָאָמַר? לָא נֶדֶר וְלָא הֶקְדֵּשׁ צְדָקָה!"}:::question
+  A2["⑤ צְדָקָה הֲרֵי הִיא בְּבַל תְּאַחֵר, וְאֵינָהּ כְּהֶקְדֵּשׁ … וְאִילּוּ צְדָקָה שְׁרֵי לְאִשְׁתַּמּוֹשֵׁי בֵּיהּ"]:::answer
+  S5["⑥ אֲנַן הָכִי מַתְנֵינַן לַהּ … מוּתָּר לְשַׁנּוֹתָהּ, בֵּין לְעַצְמוֹ בֵּין לְאַחֵר, בֵּין אָמַר ״עָלַי״ בֵּין אָמַר ״הֲרֵי זוֹ״"]:::statement
+  S6["⑦ עַד שֶׁלֹּא בָּאתָה לְיַד גַּבַּאי, מוּתָּר לְשַׁנּוֹתָהּ … מִשֶּׁבָּאתָה לְיַד גַּבַּאי, אָסוּר לְשַׁנּוֹתָהּ"]:::statement
+  Q3{"⑧ אִינִי? וְהָא רַבִּי יַנַּאי יָזֵיף וּפָרַע!"}:::question
+  A3["⑧ שָׁאנֵי רַבִּי יַנַּאי, דְּנִיחָא לְהוּ לַעֲנִיִּים … דְּכַמָּה דִּמְשַׁהֵי מְעַשֵּׂה וּמַיְיתֵי לְהוּ"]:::answer
+  S1 -->|סבור מינה| S2
+  S2 -.->|איתמר| S3
+  S3 -->|מסייג| S4
+  S4 -.->|מתקיף| Q1
+  Q1 -->|מסקנה| A1
+  A1 -->|תניא כוותיה| P1
+  P1 -->|מאי קאמר| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|נוסח אחר| S5
+  S5 -->|ממשיכים בצדקה| S6
+  S6 -.->|קושיא| Q3
+  Q3 -->|תירוץ| A3
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:10</span></div>
+    <div class="orig">אָמַר רַב נַחְמָן אָמַר רַבָּה בַּר אֲבָהוּ: הָאוֹמֵר ״סֶלַע זוֹ לִצְדָקָה״ — מוּתָּר לְשַׁנּוֹתָהּ. סְבוּר מִינַּהּ: לְעַצְמוֹ — אִין, לְאַחֵר — לָא. אִיתְּמַר: אָמַר רַב אַמֵּי אָמַר רַבִּי יוֹחָנָן: בֵּין לְעַצְמוֹ בֵּין לְאַחֵר.</div>
+    <div class="trans" data-when="he">אמר רב נחמן בשם רבה בר אבוה: האומר ׳סלע זו לצדקה׳ — מותר לשנותה, כלומר להשתמש בה לעצמו ולפרוע לצדקה אחר כך. הבינו מכך: לעצמו — כן, שכך התכוון מלכתחילה, שאם יצטרך את המטבע לפני שייתננה ישתמש בה ויחליפנה; אבל להלוות לאחר — לא. אך נאמר: אמר רב אמי בשם ר׳ יוחנן: בין לעצמו בין להלוות לאחר.</div>
+    <div class="trans" data-when="en">§ Rav Naḥman says that Rabba bar Abbahu says: One who says: I am contributing this sela to charity, is permitted to change its purpose, i.e., to use the money himself and later replace it. The Gemara comments: It was initially understood from this that if one wants to change its purpose for his own benefit, yes, this is permitted, as he originally had this stipulation in mind. But it is not permitted to lend it to another. Yet it was stated that Rav Ami says that Rabbi Yoḥanan says: It is permitted to change its purpose whether for himself or for another.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:11</span></div>
+    <div class="orig">אָמַר רַבִּי זְעֵירָא: לֹא שָׁנוּ אֶלָּא דְּאָמַר ״עָלַי״, אֲבָל אָמַר ״הֲרֵי זוֹ״ — בְּעֵינַאּ בָּעֵי לְמִיתְּבַהּ.</div>
+    <div class="trans" data-when="he">אמר ר׳ זירא: לא אמרו שמותר אלא כשאמר ׳עלי׳ — שקיבל על עצמו לתת סלע, ויש עליו אחריות אם יקרה לה דבר; אבל אם אמר ׳הרי זו׳ — חייב לתת את הסלע עצמה, ואסור לו להשתמש בה, שאין עליו אחריות עליה.</div>
+    <div class="trans" data-when="en">Rabbi Zeira says: They taught this halakha, that one may change the purpose of the coin, only in a case where he said: It is incumbent upon me to donate a sela to charity. But if he said: This sela is for charity, then he is required to give the sela to charity as is, and he may not use it and replace it.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:12</span></div>
+    <div class="orig">מַתְקֵיף לַהּ רָבָא: אַדְּרַבָּה, אִיפְּכָא מִיסְתַּבְּרָא — אָמַר ״זוֹ״ מִשְׁתַּמֵּשׁ בָּהּ, כִּי הֵיכִי דְּלִיחַיַּיב בְּאַחְרָיוּתַהּ, אֲבָל אָמַר ״עָלַי״ — לָא! אֶלָּא, לָא שְׁנָא.</div>
+    <div class="trans" data-when="he">הקשה רבא: אדרבה, ההפך מסתבר! אם אמר ׳זו׳ — ישתמש בה, כדי שיתחייב באחריותה: בשימושו הוא כשולח יד בפיקדון, וחלה עליו האחריות להחזירה. אבל אם אמר ׳עלי׳ — לא ישתמש, שהרי ממילא הוא אחראי. אלא — אין הבדל: בין ב׳עלי׳ בין ב׳זו׳ מותר להשתמש, ובלבד שיחזיר אחר כך.</div>
+    <div class="trans" data-when="en">Rava objects to this: On the contrary, the opposite is more reasonable. In a case where one said: This sela is for charity, it makes sense to allow him to use it, so that he should bear financial responsibility for its loss from that point onward. But if he said: It is incumbent upon me to donate a sela to charity, he should not be allowed to use the sela, as in any event he must donate a sela. Rather, as there is a reason in either situation to permit its use, there is no difference between the cases, and in both cases he may use the sela.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:13</span></div>
+    <div class="orig">תַּנְיָא כְּוָותֵיהּ דְּרָבָא: נֶדֶר צְדָקָה, וְאֵין הֶקְדֵּשׁ צְדָקָה. מַאי קָאָמַר? לָא נֶדֶר וְלָא הֶקְדֵּשׁ צְדָקָה!</div>
+    <div class="trans" data-when="he">שנינו בברייתא כדברי רבא: ׳נדר — צדקה, ואין הקדש — צדקה׳. מה פירוש הדברים? הרי לא נדר ולא הקדש הם צדקה!</div>
+    <div class="trans" data-when="en">The Gemara notes that it is taught in a baraita in accordance with the opinion of Rava: A vow is charity, but consecrated property is not charity. The Gemara asks: What is the baraita saying? After all, neither a vow nor consecrated property is charity.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:14</span></div>
+    <div class="orig">אֶלָּא לָאו הָכִי קָאָמַר: צְדָקָה הֲרֵי הִיא בְּבַל תְּאַחֵר, וְאֵינָהּ כְּהֶקְדֵּשׁ, דְּאִילּוּ הֶקְדֵּשׁ אֲסִיר לְאִשְׁתַּמּוֹשֵׁי בֵּיהּ, וְאִילּוּ צְדָקָה שְׁרֵי לְאִשְׁתַּמּוֹשֵׁי בֵּיהּ.</div>
+    <div class="trans" data-when="he">אלא כך פירושה: צדקה דינה כנדר לעניין ׳בל תאחר׳ — מי שהבטיח צדקה אסור לו לאחר את נתינתה; ואינה כהקדש — שבהקדש אסור להשתמש מרגע שהקדיש, ואילו בצדקה מותר להשתמש. ולא חילקה הברייתא באיזה לשון התחייב, ׳עלי׳ או ׳זו׳ — כדברי רבא.</div>
+    <div class="trans" data-when="en">Rather, is it not correct that this is what the baraita is saying: Charity is like a vow to consecrate property, in that it is subject to the prohibition of: You shall not delay, which is derived from the verse: “When you shall vow a vow to the Lord your God, you shall not delay to pay it” (Deuteronomy 23:22). But nevertheless it is not like consecrated property, as in the case of consecrated property it is prohibited to use it, while in the case of charity it is permitted to use it. Since with regard to the option of using the money the baraita does not distinguish between a case where one says: It is incumbent upon me to donate a sela to charity, and a case where he says: This sela is for charity, it evidently supports the opinion of Rava.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:15</span></div>
+    <div class="orig">אָמַר רַב כָּהֲנָא: אַמְרִיתָא לִשְׁמַעְתָּא קַמֵּיהּ דְּרַב זְבִיד מִנְּהַרְדְּעָא, אָמַר: אַתּוּן הָכִי מַתְנִיתוּ לַהּ, אֲנַן הָכִי מַתְנֵינַן לַהּ — אָמַר רַב נַחְמָן אָמַר רַבָּה בַּר אֲבוּהּ אָמַר רַב: הָאוֹמֵר ״סֶלַע זוֹ לִצְדָקָה״ מוּתָּר לְשַׁנּוֹתָהּ, בֵּין לְעַצְמוֹ בֵּין לְאַחֵר, בֵּין אָמַר ״עָלַי״ בֵּין אָמַר ״הֲרֵי זוֹ״.</div>
+    <div class="trans" data-when="he">אמר רב כהנא: אמרתי שמועה זו לפני רב זביד מנהרדעא, ואמר לי: אתם שונים אותה כך — בהשתלשלות: רב נחמן התיר, רב אמי הוסיף ׳לאחר׳, ורבא הוסיף שאין הבדל בלשון; ואנו שונים אותה כך — הכול נאמר מפי רב נחמן: אמר רב נחמן בשם רבה בר אבוה בשם רב: האומר ׳סלע זו לצדקה׳ מותר לשנותה, בין לעצמו בין לאחר, בין שאמר ׳עלי׳ בין שאמר ׳הרי זו׳.</div>
+    <div class="trans" data-when="en">Rav Kahana said: I said this halakha of Rav Naḥman’s, with regard to one who says: This sela is for charity, along with the accompanying discussion, before Rav Zevid from Neharde’a. He said to me: You teach this halakha in this manner, that Rav Naḥman merely stated that it is permitted to change the purpose of the sela, and the Sages clarified that it is permitted in all cases. But we teach this halakha in this manner, that it was all stated citing Rav Naḥman: Rav Naḥman says that Rabba bar Avuh says that Rav says: One who said: I am contributing this sela to charity, is permitted to change its purpose, whether for himself or for another, and whether he said: It is incumbent upon me, or whether he said: This sela is for charity.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין ו׳ א — Arakhin 6a:16</span></div>
+    <div class="orig">תָּנוּ רַבָּנַן: ״סֶלַע זוֹ לִצְדָקָה״ — עַד שֶׁלֹּא בָּאתָה לְיַד גַּבַּאי, מוּתָּר לְשַׁנּוֹתָהּ; מִשֶּׁבָּאתָה לְיַד גַּבַּאי, אָסוּר לְשַׁנּוֹתָהּ.</div>
+    <div class="trans" data-when="he">שנו חכמים בברייתא: האומר ׳סלע זו לצדקה׳ — כל עוד לא הגיעה לידי גבאי הצדקה, מותר לשנותה; משהגיעה לידי הגבאי — אסור לשנותה, וצריך לתתה לעניים.</div>
+    <div class="trans" data-when="en">§ The Sages taught a baraita which further deals with these matters. One who said: This sela is for charity, is permitted to change its purpose and replace it, as long as it has not yet come into the possession of the charity collectors. But once it has come into the possession of the charity collectors it is prohibited to change its purpose.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:1</span></div>
+    <div class="orig">אִינִי? וְהָא רַבִּי יַנַּאי יָזֵיף וּפָרַע! שָׁאנֵי רַבִּי יַנַּאי, דְּנִיחָא לְהוּ לַעֲנִיִּים דְּכַמָּה דִּמְשַׁהֵי מְעַשֵּׂה וּמַיְיתֵי לְהוּ.</div>
+    <div class="trans" data-when="he">האומנם? והרי ר׳ ינאי, שהיה גבאי צדקה, היה לווה מכספי הצדקה ופורע! מתרצת הגמרא: ר׳ ינאי שונה, כי הדבר נוח לעניים: ככל שהשהה את הפירעון והקופה נשארה ריקה, היה מעשה (מעורר) אחרים לתרום ומביא לעניים יותר.</div>
+    <div class="trans" data-when="en">The Gemara asks: Is that so? But Rabbi Yannai, who was a charity collector, borrowed money belonging to charity and repaid. The Gemara answers: The case of Rabbi Yannai is different; it is beneficial to the poor that he be allowed to borrow and repay, as the longer he leaves the charity fund empty, the more he impels people to give charity, and he thereby brings more money to the poor.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-4">
+  <h2><span class="badge"><span data-when="he">סוגיה 4</span><span data-when="en">Sugya 4</span></span>
+      <span data-when="he">מנורה ונר שנדבו לבית הכנסת — שינוי לדבר מצוה</span><span data-when="en">A donated candelabrum or lamp — changing it for a mitzva</span>
+      <span class="ref">Arakhin 6b:2-6b:7</span></h2>
+  <div class="lead"><span data-when="he">יהודי שנדב מנורה לבית הכנסת — אסור לשנותה; ר׳ יוחנן: רק לדבר הרשות, אבל לדבר מצוה — מותר. ראיה: בנדבת גוי אסור לשנות כל עוד לא נשכח שם בעליה — ועל כרחך מדובר בשינוי למצוה, והטעם שגוי מוחה ויהודי אינו מוחה. ומעשה בנר של שעזרק שחכמים נחלקו אם היה מותר לשנותו.</span><span data-when="en">A Jew who donated a candelabrum to a synagogue — it may not be changed; Rabbi Yoḥanan: only for a voluntary use, but for a mitzva it may. Proof: a gentile’s gift may not be changed while his name is remembered — necessarily a change for a mitzva, because a gentile protests and a Jew does not. And the story of Sha’azrak’s lamp, over which the Sages differed.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① ברייתא: ישראל שנדב מנורה או נר — אסור לשנותה"]:::statement
+  S2["① ר׳ חייא בר אבא: בין לדבר הרשות בין לדבר מצוה"]:::statement
+  A1["① רב אמי בשם ר׳ יוחנן: רק לדבר הרשות; לדבר מצוה — מותר"]:::answer
+  P1["② ראיה: נדבת גוי — עד שנשתקע שם בעליה אסור לשנותה"]:::proof
+  Q1{"③ למאי? לדבר הרשות — אפילו ישראל נמי!"}:::question
+  C1["④ אלא לדבר מצוה: גוי מוחה; ישראל אינו מוחה — שפיר דמי"]:::conclusion
+  S3["⑤ מעשה: נר של שעזרק — אחד שינה ואחר הקפיד, ונחלקו מי"]:::statement
+  S4["⑥ מי ששינה: לא שכיח שיבוא; המקפיד: לפעמים מזדמן ובא"]:::statement
+  S1 -->|סבר| S2
+  S2 -.->|דחייה| A1
+  A1 -->|מנלן| P1
+  P1 -->|למאי| Q1
+  Q1 -->|אלא| C1
+  C1 -->|מעשה| S3
+  S3 -->|טעמי השיטות| S4
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① Baraita: a Jew who donated a candelabrum or lamp — may not change it"]:::statement
+  S2["① R. Ḥiyya bar Abba: whether for a voluntary use or for a mitzva"]:::statement
+  A1["① Rav Ami citing R. Yoḥanan: only for a voluntary use; for a mitzva — permitted"]:::answer
+  P1["② Proof: a gentile’s gift — forbidden to change until the owner’s name is forgotten"]:::proof
+  Q1{"③ For what? If for a voluntary use — even a Jew’s gift is forbidden!"}:::question
+  C1["④ So it is for a mitzva: a gentile protests; a Jew does not — permitted"]:::conclusion
+  S3["⑤ Story: Sha’azrak’s lamp — one changed it, another objected; versions differ who"]:::statement
+  S4["⑥ The changer: he rarely comes; the objector: sometimes he happens by"]:::statement
+  S1 -->|thought| S2
+  S2 -.->|rejected| A1
+  A1 -->|source| P1
+  P1 -->|for what?| Q1
+  Q1 -->|rather| C1
+  C1 -->|a story| S3
+  S3 -->|reasons| S4
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① יִשְׂרָאֵל שֶׁהִתְנַדֵּב מְנוֹרָה אוֹ נֵר לְבֵית הַכְּנֶסֶת — אָסוּר לְשַׁנּוֹתָהּ"]:::statement
+  S2["① סָבַר רַבִּי חִיָּיא בַּר אַבָּא לְמֵימָר: לָא שְׁנָא לִדְבַר הָרְשׁוּת וְלָא שְׁנָא לִדְבַר מִצְוָה"]:::statement
+  A1["① הָכִי אָמַר רַבִּי יוֹחָנָן — לֹא שָׁנוּ אֶלָּא לִדְבַר הָרְשׁוּת … אֲבָל לִדְבַר מִצְוָה מוּתָּר לְשַׁנּוֹתָהּ"]:::answer
+  P1["② גּוֹי שֶׁהִתְנַדֵּב מְנוֹרָה אוֹ נֵר לְבֵית הַכְּנֶסֶת, עַד שֶׁלֹּא נִשְׁתַּקַּע שֵׁם בְּעָלֶיהָ — אָסוּר לְשַׁנּוֹתָהּ"]:::proof
+  Q1{"③ לְמַאי? אִילֵימָא לִדְבַר הָרְשׁוּת, מַאי אִירְיָא גּוֹי? אֲפִילּוּ יִשְׂרָאֵל נָמֵי!"}:::question
+  C1["④ אֶלָּא לִדְבַר מִצְוָה … אֲבָל יִשְׂרָאֵל דְּלָא פָּעֵי — שַׁפִּיר דָּמֵי"]:::conclusion
+  S3["⑤ שַׁעַזְרַק טַיָּיעָא אִינַּדַּב שְׁרָגָא לְבֵי כְנִישְׁתָּא דְּרַב יְהוּדָה … שַׁנְּיֵיהּ רַחֲבָא וְאִיקְּפֵד רָבָא"]:::statement
+  S4["⑥ מַאן דְּשַׁנְּיֵיהּ סָבַר דְּלָא שְׁכִיחַ, וּמַאן דְּאִיקְּפֵד סָבַר זִמְנִין דְּמִקְּרֵי וְאָתֵי."]:::statement
+  S1 -->|סבר| S2
+  S2 -.->|דחייה| A1
+  A1 -->|מנלן| P1
+  P1 -->|למאי| Q1
+  Q1 -->|אלא| C1
+  C1 -->|מעשה| S3
+  S3 -->|טעמי השיטות| S4
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:2</span></div>
+    <div class="orig">תָּנוּ רַבָּנַן: יִשְׂרָאֵל שֶׁהִתְנַדֵּב מְנוֹרָה אוֹ נֵר לְבֵית הַכְּנֶסֶת — אָסוּר לְשַׁנּוֹתָהּ. סָבַר רַבִּי חִיָּיא בַּר אַבָּא לְמֵימָר: לָא שְׁנָא לִדְבַר הָרְשׁוּת וְלָא שְׁנָא לִדְבַר מִצְוָה. אֲמַר לֵיהּ רַב אַמֵּי: הָכִי אָמַר רַבִּי יוֹחָנָן — לֹא שָׁנוּ אֶלָּא לִדְבַר הָרְשׁוּת, אֲבָל לִדְבַר מִצְוָה מוּתָּר לְשַׁנּוֹתָהּ.</div>
+    <div class="trans" data-when="he">שנו חכמים: יהודי שהתנדב מנורה או נר (של זהב או כסף) לבית הכנסת — אסור לשנותם לשימוש אחר. סבר ר׳ חייא בר אבא לומר: אין הבדל אם רוצים לשנות לדבר הרשות או לדבר מצוה — בכל מקרה אסור, וחייבים להשתמש בהם למה שנדבם. אמר לו רב אמי: כך אמר ר׳ יוחנן — לא שנו שאסור אלא לדבר הרשות, אבל לדבר מצוה אחר — מותר לשנותם.</div>
+    <div class="trans" data-when="en">The Sages taught a baraita that deals with a similar matter: In the case of a Jew who donated a candelabrum or a lamp to the synagogue, it is prohibited to change it and use it for another purpose. Rabbi Ḥiyya bar Abba thought to say that there is no difference whether he wishes to change for a voluntary matter or for a matter involving a mitzva, as in both cases it is prohibited. Rav Ami said to Rabbi Ḥiyya bar Abba: This is what Rabbi Yoḥanan says: When the Sages taught the baraita, they taught only that it is prohibited when he changes it for a voluntary matter, but it is permitted to change it for a matter involving a mitzva.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:3</span></div>
+    <div class="orig">מִדְּאָמַר רַבִּי אַסִּי אָמַר רַבִּי יוֹחָנָן: גּוֹי שֶׁהִתְנַדֵּב מְנוֹרָה אוֹ נֵר לְבֵית הַכְּנֶסֶת, עַד שֶׁלֹּא נִשְׁתַּקַּע שֵׁם בְּעָלֶיהָ — אָסוּר לְשַׁנּוֹתָהּ, מִשֶּׁנִּשְׁתַּקַּע שֵׁם בְּעָלֶיהָ — מוּתָּר לְשַׁנּוֹתָהּ.</div>
+    <div class="trans" data-when="he">ומניין? ממה שאמר ר׳ אסי בשם ר׳ יוחנן: גוי שהתנדב מנורה או נר לבית הכנסת — כל עוד לא נשכח שם בעליה, כלומר עדיין אומרים ׳זו המנורה שנדב פלוני הגוי׳, אסור לשנותה; משנשכח שם בעליה — מותר לשנותה.</div>
+    <div class="trans" data-when="en">This halakha is derived from the fact that Rabbi Asi says that Rabbi Yoḥanan says: With regard to a gentile who donated a candelabrum or a lamp to the synagogue, if it is before its owner’s name has been forgotten, i.e., people still remember that he donated the item, it is prohibited to change it and use it for another purpose. Once its owner’s name has been forgotten, it is permitted to change it.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:4</span></div>
+    <div class="orig">לְמַאי? אִילֵימָא לִדְבַר הָרְשׁוּת, מַאי אִירְיָא גּוֹי? אֲפִילּוּ יִשְׂרָאֵל נָמֵי!</div>
+    <div class="trans" data-when="he">לאיזה שינוי הכוונה? אם נאמר לדבר הרשות — מדוע נאמר הדין דווקא בגוי? הרי אפילו בנדבת יהודי אסור לשנות לדבר הרשות!</div>
+    <div class="trans" data-when="en">The Gemara clarifies: With regard to what purpose is it stated that one may not change it before the owner’s name was forgotten? If we say that it is prohibited to change it for a voluntary matter, why does the baraita specifically mention a gentile? It is prohibited to change it in this manner even if it was donated by a Jew.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:5</span></div>
+    <div class="orig">אֶלָּא לִדְבַר מִצְוָה, וְטַעְמָא דְּגוֹי הוּא דְּפָעֵי, אֲבָל יִשְׂרָאֵל דְּלָא פָּעֵי — שַׁפִּיר דָּמֵי.</div>
+    <div class="trans" data-when="he">אלא מדובר בשינוי לדבר מצוה אחר, והטעם שבגוי אסור — משום שהוא מוחה וצועק (׳למה שיניתם?׳), ועלול לצאת מזה חילול השם; אבל יהודי, שאינו מוחה, ושמח שמשתמשים בנדבתו למצוה אחרת — מותר לשנות.</div>
+    <div class="trans" data-when="en">Rather, the baraita must be dealing with a change for a matter involving a mitzva, and therefore it is prohibited only if the donor is a gentile and his name has not yet been forgotten. And the reason for this halakha is that it is specifically a gentile who would protest and scream: Where is the candelabrum that I donated? But in the case of a Jew, who would not protest and scream if they used his donation for a different mitzva, one may well change it.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:6</span></div>
+    <div class="orig">שַׁעַזְרַק טַיָּיעָא אִינַּדַּב שְׁרָגָא לְבֵי כְנִישְׁתָּא דְּרַב יְהוּדָה, שַׁנְּיֵיהּ רַחֲבָא וְאִיקְּפֵד רָבָא. אִיכָּא דְּאָמְרִי: שַׁנְּיֵיהּ רָבָא וְאִיקְּפֵד רַחֲבָא, וְאִיכָּא דְּאָמְרִי: שַׁנְּיֻיהּ חַזָּנֵי דְּפוּמְבְּדִיתָא, וְאִיקְּפֵד רַחֲבָא וְאִיקְּפֵד רַבָּה.</div>
+    <div class="trans" data-when="he">מעשה בשעזרק, סוחר גוי, שנדב נר לבית הכנסת של רב יהודה: שינה אותו רחבא, והקפיד רבא. יש אומרים: שינהו רבא והקפיד רחבא; ויש אומרים: שינוהו החזנים (הגבאים) של פומבדיתא, והקפידו רחבא ורבה.</div>
+    <div class="trans" data-when="en">The Gemara relates that Sha’azrak, an Arab [tayya’a] merchant, donated a candelabrum to Rav Yehuda’s synagogue. Raḥava changed its purpose before Sha’azrak’s name was forgotten as the donor, and Rava became angry at Raḥava for not waiting. Some say the opposite: Rava changed its purpose, and Raḥava became angry at Rava. And some say that the attendants of Pumbedita, the charity collectors, changed its purpose, and Raḥava became angry at them, and Rabba became angry at them as well.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:7</span></div>
+    <div class="orig">מַאן דְּשַׁנְּיֵיהּ סָבַר דְּלָא שְׁכִיחַ, וּמַאן דְּאִיקְּפֵד סָבַר זִמְנִין דְּמִקְּרֵי וְאָתֵי.</div>
+    <div class="trans" data-when="he">מי ששינה סבר: אין זה מצוי שיבוא — הוא סוחר נודד בעיירות ובכפרים ואינו בא לעיר הגדולה, וקטן הסיכוי שיידע על השינוי; ומי שהקפיד סבר: לפעמים מזדמן ובא, שהרי הוא סוחר נודד, ויראה שינו ויתרעם.</div>
+    <div class="trans" data-when="en">The Gemara explains: The one who changed its purpose holds that it was permitted to change it, as it was not common for Sha’azrak to be in the city and it was unlikely that he would protest the change. And the one who became angry holds that even so, they should not have changed it, as sometimes he happens to come there.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-5">
+  <h2><span class="badge"><span data-when="he">סוגיה 5</span><span data-when="en">Sugya 5</span></span>
+      <span data-when="he">משנה: הגוסס והיוצא ליהרג — נידר ונערך?</span><span data-when="en">Mishnah: the moribund and the condemned — vowed or valuated?</span>
+      <span class="ref">Arakhin 6b:8-6b:13</span></h2>
+  <div class="lead"><span data-when="he">גוסס ויוצא ליהרג — לא נידר ולא נערך; ר׳ חנינא בן עקביא: נערך, שערכו קצוב; ר׳ יוסי: נודר, מעריך ומקדיש, ואם הזיק — חייב. בגוסס הדין מובן; ביוצא ליהרג טעם תנא קמא הוא ׳כל חרם לא יפדה׳ (רק לאחר גמר דין). ור׳ חנינא דורש את הפסוק שחייבי מיתת בית דין אינם יכולים לשלם כופר, ואפילו במיתות קלות.</span><span data-when="en">The moribund and the condemned are neither vowed nor valuated; Rabbi Ḥanina ben Akavya: he is valuated, as his value is fixed; Rabbi Yosei: he vows, valuates and consecrates, and if he damages he is liable. For the moribund the rule is clear; for the condemned, the first tanna’s source is “anything dedicated shall not be redeemed” (only after sentencing). Rabbi Ḥanina reads the verse as teaching that one sentenced by a court cannot pay ransom — even for the lighter death penalties.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① משנה: גוסס ויוצא ליהרג — לא נידר ולא נערך"]):::mishnah
+  M2(["① ר׳ חנינא בן עקביא: נערך — דמיו קצובים"]):::mishnah
+  M3(["① ר׳ יוסי: נודר, מעריך ומקדיש; ואם הזיק — חייב"]):::mishnah
+  Q1{"② גוסס — מובן; אבל יוצא ליהרג — אמאי לא נערך?"}:::question
+  A1["③ ברייתא: ׳כל חרם לא יפדה׳ — אין לו ערך; ׳מן האדם׳ — רק לאחר גמר דין"]:::answer
+  Q2{"④ ולר׳ חנינא בן עקביא — ׳כל חרם׳ מאי עביד ליה?"}:::question
+  A2["⑤ מומת בידי שמים נותן כופר; חייב מיתת בית דין — אינו נפדה"]:::answer
+  A3["⑥ ׳כל׳ — לרבות אף מיתות קלות"]:::answer
+  M1 -->|מחלוקת| M2
+  M1 -->|ר׳ יוסי| M3
+  M1 -->|גמרא| Q1
+  Q1 -->|תירוץ| A1
+  M2 -.->|קושיא| Q2
+  A1 -->|ולר׳ חנינא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|ריבוי| A3
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① Mishnah: the moribund and the condemned — neither vowed nor valuated"]):::mishnah
+  M2(["① R. Ḥanina ben Akavya: valuated — his value is fixed"]):::mishnah
+  M3(["① R. Yosei: he vows, valuates, consecrates; if he damages — liable"]):::mishnah
+  Q1{"② The moribund — understood; but why is the condemned not valuated?"}:::question
+  A1["③ Baraita: “no ḥerem shall be redeemed” — no valuation; “of men” — only after sentencing"]:::answer
+  Q2{"④ And for R. Ḥanina ben Akavya — what does “any ḥerem” teach?"}:::question
+  A2["⑤ Death by Heaven can be ransomed; a court death sentence cannot"]:::answer
+  A3["⑥ “Any” — includes even the lighter death penalties"]:::answer
+  M1 -->|dispute| M2
+  M1 -->|R. Yosei| M3
+  M1 -->|Gemara| Q1
+  Q1 -->|answer| A1
+  M2 -.->|question| Q2
+  A1 -->|and R. Ḥanina?| Q2
+  Q2 -->|answer| A2
+  A2 -->|extension| A3
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① הַגּוֹסֵס וְהַיּוֹצֵא לֵיהָרֵג — לֹא נִידָּר וְלֹא נֶעֱרָךְ"]):::mishnah
+  M2(["① רַבִּי חֲנִינָא בֶּן עֲקַבְיָא אוֹמֵר: נֶעֱרָךְ, מִפְּנֵי שֶׁדָּמָיו קְצוּבִין"]):::mishnah
+  M3(["① רַבִּי יוֹסֵי אוֹמֵר: נוֹדֵר וּמַעֲרִיךְ וּמַקְדִּישׁ, וְאִם הִזִּיק — חַיָּיב"]):::mishnah
+  Q1{"② בִּשְׁלָמָא גּוֹסֵס לֹא נִידָּר — דְּלָאו בַּר דָּמִים הוּא … אֶלָּא לֹא נֶעֱרָךְ אַמַּאי לָא?"}:::question
+  A1["③ תַּלְמוּד לוֹמַר: ״כׇּל חֵרֶם לֹא יִפָּדֶה״ … תַּלְמוּד לוֹמַר: ״מִן הָאָדָם״, וְלֹא כׇּל הָאָדָם"]:::answer
+  Q2{"④ וּלְרַבִּי חֲנִינָא בֶּן עֲקַבְיָא … הַאי ״כׇּל חֵרֶם״ מַאי עָבֵיד לֵיהּ?"}:::question
+  A2["⑤ לְפִי שֶׁמָּצִינוּ לַמּוּמָתִים בִּידֵי שָׁמַיִם שֶׁנּוֹתְנִין מָמוֹן וּמִתְכַּפֵּר לָהֶם … יָכוֹל אַף בִּידֵי אָדָם כֵּן? תַּלְמוּד לוֹמַר ״כׇּל חֵרֶם לֹא יִפָּדֶה״"]:::answer
+  A3["⑥ מִיתוֹת קַלּוֹת, שֶׁנִּיתְּנָה שִׁגְגָתָן לְכַפָּרָה, מִנַּיִן? תַּלְמוּד לוֹמַר: ״כׇּל חֵרֶם״"]:::answer
+  M1 -->|מחלוקת| M2
+  M1 -->|ר׳ יוסי| M3
+  M1 -->|גמרא| Q1
+  Q1 -->|תירוץ| A1
+  M2 -.->|קושיא| Q2
+  A1 -->|ולר׳ חנינא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|ריבוי| A3
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:8</span></div>
+    <div class="orig">מַתְנִי׳ הַגּוֹסֵס וְהַיּוֹצֵא לֵיהָרֵג — לֹא נִידָּר וְלֹא נֶעֱרָךְ. רַבִּי חֲנִינָא בֶּן עֲקַבְיָא אוֹמֵר: נֶעֱרָךְ, מִפְּנֵי שֶׁדָּמָיו קְצוּבִין. רַבִּי יוֹסֵי אוֹמֵר: נוֹדֵר וּמַעֲרִיךְ וּמַקְדִּישׁ, וְאִם הִזִּיק — חַיָּיב.</div>
+    <div class="trans" data-when="he">משנה: הגוסס (הנוטה למות, ממש לפני מותו) והיוצא ליהרג — אין אדם יכול לנדור את דמיהם או להעריך אותם. ר׳ חנינא בן עקביא אומר: היוצא ליהרג נערך — אף שאינו נידר, שאיש לא יקנה אותו בשוק — משום שערכו קצוב בתורה ואינו תלוי בשוויו. ר׳ יוסי אומר: הוא עצמו נודר, מעריך ומקדיש; ואם הזיק — חייב.</div>
+    <div class="trans" data-when="en">MISHNA: One who is moribund and one who is taken to be executed after being sentenced by the court is neither the object of a vow nor valuated. Rabbi Ḥanina ben Akavya says: He is not the object of a vow, because he has no market value; but he is valuated, due to the fact that one’s value is fixed by the Torah based on age and sex. Rabbi Yosei says: One with that status vows to donate the assessment of another person to the Temple treasury, and takes vows of valuation, and consecrates his property; and if he damages the property of others, he is liable to pay compensation.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:9</span></div>
+    <div class="orig">גְּמָ׳ בִּשְׁלָמָא גּוֹסֵס לֹא נִידָּר — דְּלָאו בַּר דָּמִים הוּא, וְלֹא נֶעֱרָךְ — דְּלָאו בַּר הַעֲמָדָה וְהַעֲרָכָה הוּא, אֶלָּא יוֹצֵא לֵיהָרֵג, בִּשְׁלָמָא לֹא נִידָּר — דְּלָאו בַּר דָּמִים הוּא, אֶלָּא לֹא נֶעֱרָךְ אַמַּאי לָא?</div>
+    <div class="trans" data-when="he">גמרא: מובן שגוסס אינו נידר — שאין לו שווי; וכן אינו נערך — שאינו ראוי ל׳העמדה והערכה׳ (׳והעמידו… והעריך׳), שהרי עומד למות ואי אפשר להעמידו. וכן מובן שהיוצא ליהרג אינו נידר — שאין לו שווי, שעומד להיהרג ואיש לא יקנה אותו; אבל מדוע לא ייערך לדעת תנא קמא, הרי ערכו קצוב בתורה?</div>
+    <div class="trans" data-when="en">GEMARA: The Gemara asks: Granted, it makes sense that one who is moribund is not the object of a vow, as he has no monetary value. And it also stands to reason that he is not valuated, as he is not subject to setting, i.e., standing, and therefore is not subject to valuation. The verse states: “Then he shall be set before the priest, and the priest shall value him” (Leviticus 27:8). This teaches that anyone who cannot stand, such as one who is dying, is not included in the halakha of valuation. But with regard to one who is taken to be executed, granted, he is not the object of a vow, as he has no monetary value, since no one would purchase him. But with regard to the mishna’s statement that he is not valuated, why not?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:10</span></div>
+    <div class="orig">דְּתַנְיָא: מִנַּיִן הַיּוֹצֵא לֵיהָרֵג וְאָמַר ״עֶרְכִּי עָלַי״, שֶׁלֹּא אָמַר כְּלוּם? תַּלְמוּד לוֹמַר: ״כׇּל חֵרֶם לֹא יִפָּדֶה״. יָכוֹל אֲפִילּוּ קוֹדֶם שֶׁנִּגְמַר דִּינוֹ? תַּלְמוּד לוֹמַר: ״מִן הָאָדָם״, וְלֹא כׇּל הָאָדָם.</div>
+    <div class="trans" data-when="he">כפי ששנינו בברייתא: מניין שהיוצא ליהרג שאמר ׳ערכי עלי׳ — לא אמר כלום? שנאמר: ׳כל חרם (אשר יחרם מן האדם) לא יפדה׳ — מי שנידון למיתה אינו נפדה, כלומר אין לו ערך. יכול אפילו לפני שנגמר דינו בבית דין? תלמוד לומר: ׳מן האדם׳ — ולא כל האדם: מי שעדיין לא נגמר דינו — יש לו ערך.</div>
+    <div class="trans" data-when="en">The Gemara answers that the reason is as it is taught in a baraita: From where is it derived that in the case of one who is being taken to be executed and who said: My valuation is upon me to donate to the Temple, that he did not say anything, and the valuation is not collected from his estate? The verse states: “Anything dedicated [ḥerem], that may be dedicated of men, shall not be redeemed” (Leviticus 27:29). This teaches that with regard to one who is worthy of excommunication [ḥerem], i.e., condemned to death, one cannot redeem him, i.e., pay his valuation. One might have thought that this applies even before his verdict is issued, i.e., that this halakha applies even if one issued this statement before being sentenced to death. Therefore, the verse states: “Of men,” and not all men, i.e., only some men destined to be executed have no valuation, and not all of them.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:11</span></div>
+    <div class="orig">וּלְרַבִּי חֲנִינָא בֶּן עֲקַבְיָא, דְּאָמַר נֶעֱרָךְ מִפְּנֵי שֶׁדָּמָיו קְצוּבִין, הַאי ״כׇּל חֵרֶם״ מַאי עָבֵיד לֵיהּ?</div>
+    <div class="trans" data-when="he">ולר׳ חנינא בן עקביא, שאמר שהיוצא ליהרג נערך משום שדמיו קצובים — מה הוא דורש מן הפסוק ׳כל חרם׳?</div>
+    <div class="trans" data-when="en">The Gemara asks: And with regard to Rabbi Ḥanina ben Akavya, who says in the mishna that even a person taken to be executed is valuated, due to the fact that one’s value is fixed, what does he do with the phrase “anything dedicated”?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:12</span></div>
+    <div class="orig">לְכִדְתַנְיָא, רַבִּי יִשְׁמָעֵאל בְּנוֹ שֶׁל רַבִּי יוֹחָנָן בֶּן בְּרוֹקָה אוֹמֵר: לְפִי שֶׁמָּצִינוּ לַמּוּמָתִים בִּידֵי שָׁמַיִם שֶׁנּוֹתְנִין מָמוֹן וּמִתְכַּפֵּר לָהֶם, שֶׁנֶּאֱמַר ״אִם כֹּפֶר יוּשַׁת עָלָיו״, יָכוֹל אַף בִּידֵי אָדָם כֵּן? תַּלְמוּד לוֹמַר ״כׇּל חֵרֶם לֹא יִפָּדֶה״.</div>
+    <div class="trans" data-when="he">את מה ששנינו בברייתא: ר׳ ישמעאל בנו של ר׳ יוחנן בן ברוקה אומר: מפני שמצינו שהמומתים בידי שמים — כבעל שור מועד שהמית אדם, שנאמר בו ׳וגם בעליו יומת׳ (בידי שמים) — נותנים ממון ומתכפר להם, שנאמר ׳אם כופר יושת עליו׳ (׳ונתן פדיון נפשו׳); יכול אף חייבי מיתה בידי אדם כן, שיוכלו לשלם כופר ולא ייהרגו? תלמוד לומר: ׳כל חרם לא יפדה׳ — מי שנידון בבית דין אינו יכול לפדות את עצמו.</div>
+    <div class="trans" data-when="en">The Gemara answers that he requires it for that which is taught in a baraita: Rabbi Yishmael, son of Rabbi Yoḥanan ben Beroka, says: Since we found with regard to those executed at the hand of Heaven that they give money and their sins are atoned, as it is stated in the case of the owner of a forewarned ox that killed a person: “The ox shall be stoned, and its owner shall also be put to death. If there be laid upon him a ransom, then he shall give for the redemption of his life whatsoever is laid upon him” (Exodus 21:29–30), one might have thought that even with regard to those liable to receive the death penalty at the hands of man it is so, that one can pay in lieu of execution. Therefore, the verse states: “Anything dedicated that may be dedicated of men, shall not be redeemed” (Leviticus 27:29).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:13</span></div>
+    <div class="orig">אֵין לִי אֶלָּא מִיתוֹת חֲמוּרוֹת, שֶׁלֹּא נִיתְּנָה שִׁגְגָתָן לְכַפָּרָה, מִיתוֹת קַלּוֹת, שֶׁנִּיתְּנָה שִׁגְגָתָן לְכַפָּרָה, מִנַּיִן? תַּלְמוּד לוֹמַר: ״כׇּל חֵרֶם״.</div>
+    <div class="trans" data-when="he">אין לי אלא מיתות חמורות, ששגגתן אין לה כפרה — כגון המקלל את השם או את אביו, שבשוגג אין לו קרבן או גלות; מיתות קלות, ששגגתן יש לה כפרה — כגון ההורג בשוגג שגולה, או המחלל שבת בשוגג שמביא חטאת — מניין שבמזיד אין להן כופר? תלמוד לומר: ׳כל חרם׳.</div>
+    <div class="trans" data-when="en">I have derived only that one cannot give payment in lieu of execution with regard to severe prohibitions punishable by the death penalty, e.g., blasphemy or cursing one’s father, for which no atonement is designated in the Torah for their unwitting violation. From where is it derived that the same applies to less severe prohibitions punishable by the death penalty, e.g., violating Shabbat or killing, for which atonement of an offering or exile is designated in the Torah for their unwitting violation? The verse states: “Anything dedicated,” to include all prohibitions punishable by court-administered execution.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-6">
+  <h2><span class="badge"><span data-when="he">סוגיה 6</span><span data-when="en">Sugya 6</span></span>
+      <span data-when="he">ר׳ יוסי: יוצא ליהרג שהזיק — גבייה מן היורשין</span><span data-when="en">R. Yosei: the condemned who caused damage — collecting from heirs</span>
+      <span class="ref">Arakhin 6b:14-7a:6</span></h2>
+  <div class="lead"><span data-when="he">ר׳ יוסי ותנא קמא אינם חלוקים בנדרים — רק אם הזיק בדרכו להריגה. רב יוסף: נחלקו אם מלוה על פה נגבית מן היורשים; ואחר אומר: כולם מודים שלא, ונחלקו אם מלוה הכתובה בתורה ככתובה בשטר. יש ששונים את המחלוקת על ברייתא של ר׳ שמעון בן אלעזר. ומקשים מחופר בור שנהרג ויורשיו משלמים — ומעמידים שדיינים ישבו על פי הבור ודנוהו מיד.</span><span data-when="en">Rabbi Yosei and the first tanna agree about vows; they differ only if he caused damage on his way to execution. Rav Yosef: they disagree whether an oral loan is collected from heirs; the other view: all agree it is not, and they disagree whether a Torah-imposed obligation counts as written in a document. Some teach this on a baraita of Rabbi Shimon ben Elazar. An objection from a pit-digger killed by an ox whose heirs pay — resolved: judges sat at the mouth of the pit and ruled at once.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① וכי תנא קמא אמר שאינו נודר ומעריך?"}:::question
+  A1["② בנודר — כולם מודים; המחלוקת: אם הזיק"]:::answer
+  S1["③ רב יוסף: מלוה על פה — ת״ק: אינו גובה מיורשין; ר׳ יוסי: גובה"]:::statement
+  S2["④ רבא: מלוה על פה — לכולם אינו גובה; נחלקו במלוה הכתובה בתורה"]:::statement
+  S3["⑤ איכא דמתני לה אהא: ברייתא — יוצא ליהרג שחבל — חייב"]:::statement
+  S4["⑤ ר׳ שמעון בן אלעזר: פטור — אין מחזירים אותו לבית דין"]:::statement
+  Q2{"⑥ מכלל שת״ק סבר שמחזירים אותו לבית דין?!"}:::question
+  A2["⑦ רב יוסף: מלוה על פה — ת״ק: גובה; רשב״א: אינו גובה"]:::answer
+  A3["⑧ רבה: מלוה הכתובה בתורה — ת״ק: כשטר; רשב״א: לאו כשטר"]:::answer
+  Q3{"⑨ מיתיבי: חופר בור שנפל עליו שור והרגו — יורשיו משלמים דמי השור!"}:::question
+  A4["⑩ ר׳ אילא בשם רב: כשעמד בדין"]:::answer
+  Q4{"⑩ והא ׳הרגו׳ קתני!"}:::question
+  A5["⑩ רב אדא בר אהבה: שעשאו טריפה"]:::answer
+  Q5{"⑪ והא תני חגא: ׳מת וקברו׳!"}:::question
+  C1["⑪ שישבו דיינים על פי הבור ודנוהו מיד"]:::conclusion
+  Q1 -->|אלא| A1
+  A1 -->|במאי קמיפלגי| S1
+  S1 -->|חולק| S2
+  A1 -->|איכא דמתני| S3
+  S3 -->|מחלוקת| S4
+  S4 -.->|קושיא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|חולק| A3
+  S2 -.->|מיתיבי| Q3
+  Q3 -->|תירוץ| A4
+  A4 -.->|קושיא| Q4
+  Q4 -->|תירוץ| A5
+  A5 -.->|קושיא| Q5
+  Q5 -->|מסקנה| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① Did the first tanna say he cannot vow or valuate?"}:::question
+  A1["② On vowing — all agree; the dispute: if he caused damage"]:::answer
+  S1["③ Rav Yosef: an oral loan — first tanna: not collected from heirs; R. Yosei: collected"]:::statement
+  S2["④ Rava: an oral loan — none collect; they differ on a Torah-written debt"]:::statement
+  S3["⑤ Some teach it on this: baraita — the condemned who injured — liable"]:::statement
+  S4["⑤ R. Shimon ben Elazar: exempt — he cannot be brought back to court"]:::statement
+  Q2{"⑥ So the first tanna holds he is brought back to court?!"}:::question
+  A2["⑦ Rav Yosef: an oral loan — first tanna: collected; R. Shimon b. Elazar: not"]:::answer
+  A3["⑧ Rabba: a Torah-written debt — first tanna: like a document; R. Shimon b. Elazar: not"]:::answer
+  Q3{"⑨ Objection: a pit-digger killed by a falling ox — his heirs pay for the ox!"}:::question
+  A4["⑩ R. Ila citing Rav: when he had already stood trial"]:::answer
+  Q4{"⑩ But it says the ox killed him!"}:::question
+  A5["⑩ Rav Adda bar Ahava: it made him a tereifa"]:::answer
+  Q5{"⑪ But Ḥagga teaches: he died and was buried!"}:::question
+  C1["⑪ Judges sat at the mouth of the pit and ruled at once"]:::conclusion
+  Q1 -->|rather| A1
+  A1 -->|on what?| S1
+  S1 -->|disagrees| S2
+  A1 -->|other version| S3
+  S3 -->|dispute| S4
+  S4 -.->|question| Q2
+  Q2 -->|answer| A2
+  A2 -->|disagrees| A3
+  S2 -.->|objection| Q3
+  Q3 -->|answer| A4
+  A4 -.->|question| Q4
+  Q4 -->|answer| A5
+  A5 -.->|question| Q5
+  Q5 -->|resolution| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① רַבִּי יוֹסֵי אוֹמֵר: נוֹדֵר וּמַעֲרִיךְ כּוּ׳ … וְתַנָּא קַמָּא מִי קָאָמַר דְּלָא?"}:::question
+  A1["② בְּנוֹדֵר וּמַעֲרִיךְ וּמִקַּדִּישׁ — כּוּלֵּי עָלְמָא לָא פְּלִיגִי, כִּי פְלִיגִי — בְּאִם הִזִּיק"]:::answer
+  S1["③ בְּמַאי קָמִיפַּלְגִי? אָמַר רַב יוֹסֵף: בְּמִלְוָה עַל פֶּה גּוֹבֶה מִן הַיּוֹרְשִׁין קָמִיפַּלְגִי"]:::statement
+  S2["④ רָבָא אָמַר: דְּכוּלֵּי עָלְמָא מִלְוָה עַל פֶּה אֵינוֹ גּוֹבֶה מִן הַיּוֹרְשִׁין … וְהָכָא בְּמִלְוָה כְּתוּבָה בַּתּוֹרָה קָמִיפַּלְגִי"]:::statement
+  S3["⑤ וְאִיכָּא דְּמַתְנֵי לַהּ אַהָא … הוּא שֶׁחָבַל בַּאֲחֵרִים — חַיָּיב"]:::statement
+  S4["⑤ אַף הוּא אִם חָבַל בַּאֲחֵרִים — פָּטוּר, שֶׁלֹּא נִיתַּן לַחֲזָרַת עֲמִידַת בֵּית דִּין"]:::statement
+  Q2{"⑥ מִכְּלָל דְּתַנָּא קַמָּא סָבַר: נִיתַּן לַחֲזָרַת עֲמִידַת בֵּית דִּין?!"}:::question
+  A2["⑦ אָמַר רַב יוֹסֵף: בְּמִלְוָה עַל פֶּה גּוֹבֶה מִן הַיּוֹרְשִׁין קָמִיפַּלְגִי"]:::answer
+  A3["⑧ רַבָּה אָמַר: דְּכוּלֵּי עָלְמָא מִלְוָה עַל פֶּה אֵינוֹ גּוֹבֶה מִן הַיּוֹרְשִׁין … וְהָכָא בְּמִלְוָה הַכְּתוּבָה בַּתּוֹרָה כִּכְתוּבָה בִּשְׁטָר קָמִיפַּלְגִי"]:::answer
+  Q3{"⑨ מֵיתִיבִי: הַחוֹפֵר בּוֹר בִּרְשׁוּת הָרַבִּים, וְנָפַל עָלָיו שׁוֹר וַהֲרָגוֹ — פָּטוּר … יוֹרְשֵׁי בַּעַל הַבּוֹר חַיָּיבִין לְשַׁלֵּם דְּמֵי שׁוֹר לִבְעָלָיו!"}:::question
+  A4["⑩ אָמַר רַבִּי אִילָא אָמַר רַב: כְּשֶׁעָמַד בַּדִּין"]:::answer
+  Q4{"⑩ וְהָא ״הֲרָגוֹ״ קָתָנֵי!"}:::question
+  A5["⑩ אָמַר רַב אַדָּא בַּר אַהֲבָה: כְּשֶׁעֲשָׂאוֹ טְרֵיפָה."]:::answer
+  Q5{"⑪ וְהָאָמַר רַב נַחְמָן, תָּנֵי חַגָּא: מֵת וּקְבָרוֹ!"}:::question
+  C1["⑪ וְהִילְכְתָא דְּיָיתְבִי דַּיָּינֵי אַפּוּמָּא דְבֵירָא."]:::conclusion
+  Q1 -->|אלא| A1
+  A1 -->|במאי קמיפלגי| S1
+  S1 -->|חולק| S2
+  A1 -->|איכא דמתני| S3
+  S3 -->|מחלוקת| S4
+  S4 -.->|קושיא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|חולק| A3
+  S2 -.->|מיתיבי| Q3
+  Q3 -->|תירוץ| A4
+  A4 -.->|קושיא| Q4
+  Q4 -->|תירוץ| A5
+  A5 -.->|קושיא| Q5
+  Q5 -->|מסקנה| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:14</span></div>
+    <div class="orig">רַבִּי יוֹסֵי אוֹמֵר: נוֹדֵר וּמַעֲרִיךְ כּוּ׳. וְתַנָּא קַמָּא מִי קָאָמַר דְּלָא?</div>
+    <div class="trans" data-when="he">׳ר׳ יוסי אומר: נודר ומעריך וכו׳׳. וכי תנא קמא אמר שהיוצא ליהרג אינו נודר, מעריך ומקדיש? הוא לא אמר כך, ואינו חולק בזה — ומה בא ר׳ יוסי לחדש?</div>
+    <div class="trans" data-when="en">§ The mishna teaches, with regard to one who is taken to be executed, that Rabbi Yosei says: Such a person vows to donate the assessment of another person to the Temple treasury, and takes vows of valuation, and consecrates his property; and if he damages the property of others, he is liable to pay compensation. The Gemara asks: And does the first tanna say that such a person does not vow to donate the assessment of another person to the Temple treasury and take vows of valuation, such that Rabbi Yosei could be understood as disputing his opinion? The first tanna merely said that such an individual is not subject to vows and valuations. What is the difference between their opinions?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:15</span></div>
+    <div class="orig">אֶלָּא, בְּנוֹדֵר וּמַעֲרִיךְ וּמִקַּדִּישׁ — כּוּלֵּי עָלְמָא לָא פְּלִיגִי, כִּי פְלִיגִי — בְּאִם הִזִּיק. תַּנָּא קַמָּא סָבַר: אִם הִזִּיק — אֵינוֹ חַיָּיב בְּתַשְׁלוּמִין, וְרַבִּי יוֹסֵי סָבַר: אִם הִזִּיק — חַיָּיב בְּתַשְׁלוּמִין.</div>
+    <div class="trans" data-when="he">אלא בנודר, מעריך ומקדיש — כולם מודים שהוא עצמו יכול. מחלוקתם היא אם הזיק בדרכו להריגה: תנא קמא סבר שאינו חייב בתשלומים, ור׳ יוסי סבר שחייב בתשלומים.</div>
+    <div class="trans" data-when="en">Rather, with regard to whether or not one who is taken to be executed can vow to donate the assessment of another person to the Temple treasury, and take vows of valuation, and consecrate his property, everyone, including the first tanna, agrees that he can. When they disagree, it is in a case where he causes damage. The first tanna holds that if he causes damage he is not liable for payment, and Rabbi Yosei holds that if he causes damage he is liable to pay compensation.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:16</span></div>
+    <div class="orig">בְּמַאי קָמִיפַּלְגִי? אָמַר רַב יוֹסֵף: בְּמִלְוָה עַל פֶּה גּוֹבֶה מִן הַיּוֹרְשִׁין קָמִיפַּלְגִי, תַּנָּא קַמָּא סָבַר: מִלְוָה עַל פֶּה אֵינוֹ גּוֹבֶה מִן הַיּוֹרְשִׁין, וְרַבִּי יוֹסֵי סָבַר: מִלְוָה עַל פֶּה גּוֹבֶה מִן הַיּוֹרְשִׁין.</div>
+    <div class="trans" data-when="he">במה נחלקו? אמר רב יוסף: נחלקו האם מלוה על פה נגבית מן היורשים — וחיוב נזק דינו כמלוה, ולאחר שייהרג השאלה היא אם הניזק גובה מיורשיו: תנא קמא סבר שמלוה על פה אינה נגבית מן היורשים — ולכן אינו חייב; ור׳ יוסי סבר שנגבית מן היורשים — ולכן חייב.</div>
+    <div class="trans" data-when="en">The Gemara asks: With regard to what principle do these tanna’im disagree, as it is an accepted principle that one who causes damage must pay? Rav Yosef said: They disagree as to whether the payment can be collected from his estate. This depends on the question of whether or not one who is owed money from a loan by oral agreement, i.e., a loan given without a document that places a lien on the land, can collect from the heirs. The first tanna holds that one who is owed money from a loan by oral agreement cannot collect from the heirs, and Rabbi Yosei holds that one who is owed money from a loan by oral agreement can collect from the heirs.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:17</span></div>
+    <div class="orig">רָבָא אָמַר: דְּכוּלֵּי עָלְמָא מִלְוָה עַל פֶּה אֵינוֹ גּוֹבֶה מִן הַיּוֹרְשִׁין, וְהָכָא בְּמִלְוָה כְּתוּבָה בַּתּוֹרָה קָמִיפַּלְגִי, תַּנָּא קַמָּא סָבַר: מִלְוָה כְּתוּבָה בַּתּוֹרָה לָאו כִּכְתוּבָה בִּשְׁטָר דָּמְיָא, וְרַבִּי יוֹסֵי סָבַר: כִּכְתוּבָה בִּשְׁטָר דָּמְיָא.</div>
+    <div class="trans" data-when="he">רבא אמר: לדברי הכול מלוה על פה אינה נגבית מן היורשים; וכאן נחלקו במעמדה של מלוה הכתובה בתורה, כלומר תשלום שהתורה מחייבת: תנא קמא סבר שאינה כמלוה הכתובה בשטר — ולכן אין גובים מיורשיו; ור׳ יוסי סבר שהיא כמלוה הכתובה בשטר — ולכן גובים, וחייב.</div>
+    <div class="trans" data-when="en">Rava says: In fact, everyone agrees that one who is owed money from a loan by oral agreement cannot collect from the heirs; and here the tanna’im disagree with regard to the status of a loan that is written in the Torah, i.e., a financial obligation decreed by Torah law, such as paying damages. The first tanna holds that a loan that is written in the Torah is not considered as though it is written in a document, and may not be collected from the heirs. Rabbi Yosei holds that such a loan is considered as though it is written in a document, and therefore it may be collected from the heirs.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ו׳ ב — Arakhin 6b:18</span></div>
+    <div class="orig">וְאִיכָּא דְּמַתְנֵי לַהּ אַהָא: הַיּוֹצֵא לֵיהָרֵג, הוּא שֶׁחָבַל בַּאֲחֵרִים — חַיָּיב, אֲחֵרִים שֶׁחָבְלוּ בּוֹ — פְּטוּרִין. רַבִּי שִׁמְעוֹן בֶּן אֶלְעָזָר אוֹמֵר: אַף הוּא אִם חָבַל בַּאֲחֵרִים — פָּטוּר, שֶׁלֹּא נִיתַּן לַחֲזָרַת עֲמִידַת בֵּית דִּין.</div>
+    <div class="trans" data-when="he">ויש ששונים את מחלוקתם על ברייתא זו: היוצא ליהרג שחבל באחרים — חייב; אחרים שחבלו בו — פטורים. ר׳ שמעון בן אלעזר אומר: אף הוא, אם חבל באחרים — פטור, משום שאי אפשר להחזירו ולהעמידו שוב בבית דין, שאסור לעכב את מיתתו (עינוי הדין).</div>
+    <div class="trans" data-when="en">And there are those who teach the dispute between Rava and Rav Yosef with regard to this baraita: In the case of one who is taken to be executed after being sentenced by the court, if he injured another he is liable for payment. But if others injured him they are exempt, as they would be if they injured a dead person. Rabbi Shimon ben Elazar says: Even if it was he who injured others, he is exempt, as he cannot be brought back to stand before the court for judgment, since he must be executed without delay.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין ז׳ א — Arakhin 7a:1</span></div>
+    <div class="orig">מִכְּלָל דְּתַנָּא קַמָּא סָבַר: נִיתַּן לַחֲזָרַת עֲמִידַת בֵּית דִּין?!</div>
+    <div class="trans" data-when="he">מכלל זה משמע שתנא קמא סובר שמחזירים אותו לבית דין לדונו?! והרי זה עינוי הדין!</div>
+    <div class="trans" data-when="en">The Gemara asks: If so, can one conclude by inference that the first tanna holds that one who is being taken to be executed can be brought back to stand before the court for judgment? This is clearly erroneous, as the court is not permitted to delay his execution.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין ז׳ א — Arakhin 7a:2</span></div>
+    <div class="orig">אָמַר רַב יוֹסֵף: בְּמִלְוָה עַל פֶּה גּוֹבֶה מִן הַיּוֹרְשִׁין קָמִיפַּלְגִי, תַּנָּא קַמָּא סָבַר: מִלְוָה עַל פֶּה גּוֹבֶה מִן הַיּוֹרְשִׁין, וְרַבִּי שִׁמְעוֹן בֶּן אֶלְעָזָר סָבַר: אֵינוֹ גּוֹבֶה מִן הַיּוֹרְשִׁין.</div>
+    <div class="trans" data-when="he">אמר רב יוסף: נחלקו האם מלוה על פה נגבית מן היורשים: תנא קמא סבר שנגבית מן היורשים — וחבלה כמלוה על פה, ולכן חייב; ור׳ שמעון בן אלעזר סבר שאינה נגבית מן היורשים — ולכן פטור.</div>
+    <div class="trans" data-when="en">Rav Yosef says: Everyone agrees that his execution may not be delayed. Rather, they disagree as to whether or not one who is owed money from a loan by oral agreement can collect from the heirs. The first tanna holds that one who is owed money from a loan by oral agreement can collect from the heirs, and therefore the injured party can collect from the heirs after the execution. But Rabbi Shimon ben Elazar holds that one who is owed money from a loan by oral agreement cannot collect from the heirs, and therefore the heirs are exempt from payment for the injury.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין ז׳ א — Arakhin 7a:3</span></div>
+    <div class="orig">רַבָּה אָמַר: דְּכוּלֵּי עָלְמָא מִלְוָה עַל פֶּה אֵינוֹ גּוֹבֶה מִן הַיּוֹרְשִׁין, וְהָכָא בְּמִלְוָה הַכְּתוּבָה בַּתּוֹרָה כִּכְתוּבָה בִּשְׁטָר קָמִיפַּלְגִי, תַּנָּא קַמָּא סָבַר: כִּכְתוּבָה בִּשְׁטָר דָּמְיָא, וְרַבִּי שִׁמְעוֹן בֶּן אֶלְעָזָר סָבַר: לָאו כִּכְתוּבָה בִּשְׁטָר דָּמְיָא.</div>
+    <div class="trans" data-when="he">רבה אמר: לדברי הכול מלוה על פה אינה נגבית מן היורשים; וכאן נחלקו האם מלוה הכתובה בתורה כמלוה הכתובה בשטר, שנגבית אחר המיתה: תנא קמא סבר שהיא כשטר — ולכן חייב, וגובים מיורשיו אף לאחר שנהרג; ור׳ שמעון בן אלעזר סבר שאינה כשטר — ולכן פטור.</div>
+    <div class="trans" data-when="en">Rabba said: Actually, everyone agrees that one who is owed money from a loan by oral agreement cannot collect from the heirs; and here the tanna’im disagree with regard to whether a loan that is written in the Torah, e.g., one’s obligation to pay if he causes damage, is considered as though it is written in a document. The first tanna holds that a loan that is written in the Torah is considered as though it is written in a document, and may be collected from the heirs. And Rabbi Shimon ben Elazar holds that it is not considered as though it is written in a document, and therefore it may not be collected.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">9</span> <span class="ref">ערכין ז׳ א — Arakhin 7a:4</span></div>
+    <div class="orig">מֵיתִיבִי: הַחוֹפֵר בּוֹר בִּרְשׁוּת הָרַבִּים, וְנָפַל עָלָיו שׁוֹר וַהֲרָגוֹ — פָּטוּר, וְלֹא עוֹד, אֶלָּא שֶׁאִם מֵת הַשּׁוֹר — יוֹרְשֵׁי בַּעַל הַבּוֹר חַיָּיבִין לְשַׁלֵּם דְּמֵי שׁוֹר לִבְעָלָיו!</div>
+    <div class="trans" data-when="he">הקשו מברייתא: החופר בור ברשות הרבים — שאסור לו לעשות כן — ונפל עליו שור והרגו — בעל השור פטור, שהחופר לא היה צריך לחפור שם; ולא עוד, אלא שאם מת השור מנפילתו לבור — יורשי בעל הבור חייבים לשלם את דמי השור לבעליו! הרי שתשלום שהתורה מחייבת נגבה מן היורשים — שלא כתנא קמא של משנתנו לפי שיטה זו.</div>
+    <div class="trans" data-when="en">The Gemara raises an objection against the opinion that one cannot collect a loan that is written in the Torah from the heirs, from a baraita (Tosefta, Bava Kamma 6:2): If one was digging a pit in the public thoroughfare, and an ox fell on the digger of the pit and killed him, the owner of the ox is exempt from paying damages, as the digger of the pit should not have dug the pit. Moreover, if the ox died as a result of the fall, the heirs of the owner of the pit are liable to pay the value of the ox to its owner. This shows that an obligation that is written in the Torah, such as compensation for damage, is collected from heirs.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">10</span> <span class="ref">ערכין ז׳ א — Arakhin 7a:5</span></div>
+    <div class="orig">אָמַר רַבִּי אִילָא אָמַר רַב: כְּשֶׁעָמַד בַּדִּין, וְהָא ״הֲרָגוֹ״ קָתָנֵי! אָמַר רַב אַדָּא בַּר אַהֲבָה: כְּשֶׁעֲשָׂאוֹ טְרֵיפָה.</div>
+    <div class="trans" data-when="he">אמר ר׳ אילא בשם רב: מדובר כשכבר עמד בדין וחייבוהו בית הדין, ואחר כך מת. הקשו: והרי שנינו ׳הרגו׳ — נהרג מיד כשנפל עליו השור, ולא עמד בדין! אמר רב אדא בר אהבה: ׳הרגו׳ — שעשאו טריפה, שימות בקרוב, והספיקו לדונו.</div>
+    <div class="trans" data-when="en">Rabbi Ila said that Rav said: The baraita is dealing with a case where the digger of the pit stood trial for the damage before he died, and once judgment is rendered by a court the resulting financial obligation is comparable to a written loan, not one that is written in the Torah. The Gemara raises an objection: But it is taught in the baraita that the ox killed him. Rav Adda bar Ahava said: The baraita does not mean that the ox literally killed him, rather, that it rendered him as one who has a wound that will cause him to die within twelve months [tereifa], and there was enough time before his death to sentence him to pay damages.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">11</span> <span class="ref">ערכין ז׳ א — Arakhin 7a:6</span></div>
+    <div class="orig">וְהָאָמַר רַב נַחְמָן, תָּנֵי חַגָּא: מֵת וּקְבָרוֹ! וְהִילְכְתָא דְּיָיתְבִי דַּיָּינֵי אַפּוּמָּא דְבֵירָא.</div>
+    <div class="trans" data-when="he">והרי אמר רב נחמן: שנה חגא בברייתא ׳מת וקברו׳ — כשנפל השור לבור, העפר שנשמט קבר את החופר בתוך הבור, ואי אפשר לומר שנעשה טריפה! מתרצת הגמרא: מדובר במקרה מיוחד שישבו דיינים על פי הבור, ומיד כשנפל השור דנו את החופר וחייבוהו, ורק אחר כך מת; ופסק בית הדין הוא כשטר — ולכן יורשיו חייבים.</div>
+    <div class="trans" data-when="en">The Gemara raises an objection: But doesn’t Rav Naḥman say that Ḥagga teaches a slightly different version of the baraita, that if the digger of the pit died from the impact of the ox, and the ox effectively buried him in the ground at the bottom of the pit, his heirs have to pay damages to the owner of the ox? In this scenario, how could it be possible for the digger to stand trial? The Gemara answers: The halakha in the baraita, that the owner of the ox collects from the heirs of the digger, is dealing with a case where judges sat at the opening of the pit and rendered the digger liable to pay damages before he died.</div>
+  </div>
+</section>
+
+  <footer>
+    <span data-when="he">נבנה ממקור ספריא (Sefaria) · מהדורת William Davidson · המפה היא סיכום לימודי ואינה תחליף ללימוד המקור</span>
+    <span data-when="en">Built from Sefaria · William Davidson Edition · this map is a study aid, not a substitute for the source</span>
+  </footer>
+</div>
+
+<button class="report-pill" type="button" data-feedback-path="/feedback"></button>
+<div class="report-modal" role="dialog" aria-modal="true">
+  <div class="report-dialog">
+    <button class="report-close" type="button" aria-label="close">×</button>
+    <iframe title="report a correction" src="about:blank"></iframe>
+  </div>
+</div>
+
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad:false, securityLevel:'loose', theme:'base',
+    themeVariables:{ fontFamily:'Frank Ruhl Libre, Heebo, serif', fontSize:'15px' },
+    flowchart:{ htmlLabels:true, useMaxWidth:true, curve:'basis', nodeSpacing:45, rankSpacing:55 }
+  });
+
+  const meta = (n) => document.querySelector('meta[name="' + n + '"]')?.content || '';
+  // page language defaults from the URL's trailing /he|/en leaf (ADR 0006), else he.
+  let pageLang = ((location.pathname.match(/\/(he|en)\/?$/i) || [])[1] || 'he').toLowerCase();
+
+  const LABELS = {
+    he:{ showOrig:'הצג ארמית (מקור) ⇄', showMeaning:'הצג עברית ⇄', report:'דווחו על טעות' },
+    en:{ showOrig:'Show Aramaic (source) ⇄', showMeaning:'Show English ⇄', report:'Report a correction' }
+  };
+
+  let _seq = 0;
+  async function renderChart(chart){
+    const view = chart.dataset.view || 'meaning';            // 'meaning' | 'original'
+    const lang = view === 'original' ? 'ar' : pageLang;
+    const holder = chart.querySelector('.src-' + lang) || chart.querySelector('.src-he');
+    const target = chart.querySelector('.mermaid-target');
+    if(!holder || !target) return;
+    try{
+      const { svg, bindFunctions } = await mermaid.render('mm' + (_seq++), holder.textContent.trim());
+      target.innerHTML = svg;
+      if(bindFunctions) bindFunctions(target);              // overview click→section links
+    }catch(e){
+      target.innerHTML = '<pre style="color:#b91c1c;direction:ltr;text-align:left">Mermaid error: ' + (e && e.message || e) + '</pre>';
+    }
+    target.style.direction = (lang === 'en') ? 'ltr' : 'rtl';
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn) btn.textContent = (view === 'original') ? LABELS[pageLang].showMeaning : LABELS[pageLang].showOrig;
+  }
+
+  function applyPageLang(){
+    // page language is path-driven (/he|/en) at load — no on-page switch.
+    document.documentElement.lang = pageLang;
+    document.documentElement.dir = (pageLang === 'he') ? 'rtl' : 'ltr';
+    document.body.dataset.lang = pageLang;
+    const rp = document.querySelector('.report-pill');
+    if(rp) rp.textContent = LABELS[pageLang].report;
+    for(const chart of document.querySelectorAll('.chart')) renderChart(chart);
+  }
+
+  // wire per-chart toggles (only charts that actually carry an Aramaic source)
+  for(const chart of document.querySelectorAll('.chart')){
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn && chart.querySelector('.src-ar')){
+      btn.addEventListener('click', () => {
+        chart.dataset.view = (chart.dataset.view === 'original') ? 'meaning' : 'original';
+        renderChart(chart);
+      });
+    } else if(btn){ btn.remove(); }   // e.g. the overview has no Aramaic original
+  }
+
+  // report-a-correction modal (iframe lazy-loaded; ref from metadata, lang = page lang;
+  // embed=1 signals the site to render /feedback in chrome-free embed mode for the modal)
+  const pill = document.querySelector('.report-pill');
+  const modal = document.querySelector('.report-modal');
+  if(pill && modal){
+    const frame = modal.querySelector('iframe');
+    const base = pill.dataset.feedbackPath || '/feedback';
+    const open = () => {
+      const ref = encodeURIComponent(meta('gemara-map:sefaria-ref'));
+      frame.src = base + '?ref=' + ref + '&lang=' + pageLang + '&embed=1';
+      modal.classList.add('open');
+    };
+    const close = () => { modal.classList.remove('open'); frame.src = 'about:blank'; };
+    pill.addEventListener('click', open);
+    modal.addEventListener('click', (e) => { if(e.target === modal) close(); });
+    modal.querySelector('.report-close')?.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape') close(); });
+  }
+
+  applyPageLang();
+</script>
+
+
+<style id="xref-crosslink-style">
+  /* Cross-link: shapes <-> their reference entries + mobile toggle visibility.
+     Behavior layered on the existing circled-numeral (①) <-> .num correspondence;
+     no authored-content change. */
+  section.sugya .chart .node,
+  section.sugya .chart .node * { cursor: pointer; }
+  section.sugya .quote > div:first-child { cursor: pointer; }
+  section.sugya .quote > div:first-child:hover .ref { text-decoration: underline; }
+  /* On touch devices the meaning<->original toggle should stay faint/translucent
+     (like the "report a correction" pill), not solid. The template bumps it to
+     full opacity on :hover/:focus — which a tap latches on mobile, leaving it
+     stuck opaque — so pin it transparent and neutralize that bump here. */
+  @media (hover: none) {
+    .chart .lang-toggle,
+    .chart .lang-toggle:hover,
+    .chart .lang-toggle:focus,
+    .chart .lang-toggle:focus-visible {
+      opacity: .55;
+      color: var(--ink-2);
+      border-color: var(--border);
+    }
+  }
+  @keyframes xref-cite-flash {
+    0%   { background: #fde68a; }
+    100% { background: transparent; }
+  }
+  .xref-flash-cite { animation: xref-cite-flash 1.3s ease-out; border-radius: 4px; }
+  @keyframes xref-node-flash {
+    0%, 100% { filter: none; }
+    35%      { filter: drop-shadow(0 0 0.5rem #d97706); }
+  }
+  .xref-flash-node { animation: xref-node-flash 1.2s ease-out; }
+  @media (prefers-reduced-motion: reduce) {
+    .xref-flash-cite, .xref-flash-node { animation: none; }
+  }
+</style>
+<script id="xref-crosslink">
+(function () {
+  // Circled numerals ①..⑳ (U+2460..U+2473) -> 1..20
+  var CIRCLED = {};
+  for (var i = 0; i < 20; i++) CIRCLED[String.fromCharCode(0x2460 + i)] = i + 1;
+
+  function numFromText(t) {
+    if (!t) return null;
+    for (var i = 0; i < t.length; i++) {
+      if (CIRCLED[t.charAt(i)] != null) return CIRCLED[t.charAt(i)];
+    }
+    return null;
+  }
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function scrollToEl(el) {
+    if (el) el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }
+  function flash(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.getBoundingClientRect();   // restart the animation
+    el.classList.add(cls);
+    setTimeout(function () { el.classList.remove(cls); }, 1400);
+  }
+  function nodeAncestor(chart, target) {
+    var el = target;
+    while (el && el !== chart) {
+      if (el.classList && el.classList.contains('node')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function findNode(chart, n) {
+    var ns = chart.querySelectorAll('.node');
+    for (var i = 0; i < ns.length; i++) {
+      if (numFromText(ns[i].textContent) === n) return ns[i];
+    }
+    return null;
+  }
+  function findQuote(sec, n) {
+    var qs = sec.querySelectorAll('.quote');
+    for (var i = 0; i < qs.length; i++) {
+      var b = qs[i].querySelector('.num');
+      if (b && parseInt(b.textContent, 10) === n) return qs[i];
+    }
+    return null;
+  }
+  function selectionInside(el) {
+    var s = window.getSelection && window.getSelection();
+    return !!(s && !s.isCollapsed && s.anchorNode && el.contains(s.anchorNode));
+  }
+  function isToggle(t) { return !!(t && t.closest && t.closest('.lang-toggle')); }
+
+  function wire(sec) {
+    var chart = sec.querySelector('.chart');
+    if (!chart || chart.getAttribute('data-xref') === '1') return;
+    chart.setAttribute('data-xref', '1');
+
+    // Shape -> citation. Delegated on the stable .chart container, so it
+    // survives the meaning<->original re-render with no re-binding. Pointer
+    // events + a tap test (ignore drags/scrolls) make it work for touch as
+    // well as mouse — plain `click` does not fire on SVG nodes in iOS Safari.
+    function go(node) {
+      if (!node) return;
+      var n = numFromText(node.textContent);
+      if (n == null) return;
+      var q = findQuote(sec, n);
+      if (q) { scrollToEl(q); flash(q, 'xref-flash-cite'); }
+    }
+    if (window.PointerEvent) {
+      var sx = 0, sy = 0, moved = false, downNode = null;
+      chart.addEventListener('pointerdown', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        downNode = nodeAncestor(chart, e.target);
+        sx = e.clientX; sy = e.clientY; moved = false;
+      }, true);
+      chart.addEventListener('pointermove', function (e) {
+        if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) moved = true;
+      }, true);
+      chart.addEventListener('pointerup', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        var up = nodeAncestor(chart, e.target);
+        if (!moved && up && up === downNode) go(up);
+        downNode = null;
+      }, true);
+      chart.addEventListener('pointercancel', function () { downNode = null; });
+    } else {
+      chart.addEventListener('click', function (e) {
+        if (isToggle(e.target)) return;
+        go(nodeAncestor(chart, e.target));
+      });
+    }
+
+    // Citation head line (number badge + ref) -> its shape. Delegated on the
+    // section; body text (orig/translation) stays selectable. `click` is fine
+    // here — the head line is ordinary HTML, which taps fine on mobile.
+    sec.addEventListener('click', function (e) {
+      var quote = e.target.closest && e.target.closest('.quote');
+      if (!quote) return;
+      var head = quote.firstElementChild;
+      if (!head || !head.contains(e.target)) return;   // clicked the body text
+      if (selectionInside(head)) return;
+      var b = head.querySelector('.num');
+      if (!b) return;
+      var n = parseInt(b.textContent, 10);
+      if (isNaN(n)) return;
+      var node = findNode(chart, n);
+      if (node) { scrollToEl(node); flash(node, 'xref-flash-node'); }
+    });
+  }
+
+  function start() {
+    var secs = document.querySelectorAll('section.sugya');
+    for (var i = 0; i < secs.length; i++) wire(secs[i]);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
+</script>
+
+</body>
+</html>
