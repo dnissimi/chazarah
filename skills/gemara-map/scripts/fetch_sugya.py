@@ -2,20 +2,20 @@
 """Fetch a Talmud sugya from the Sefaria API for the gemara-map skill.
 
 Why this exists: every run of the skill needs the *same* clean, aligned source —
-the vocalized Aramaic original (what we show) plus the English Davidson/Steinsaltz
-elucidation (a private faithfulness check for the Hebrew translation, never shown).
+the vocalized Aramaic original plus the English Davidson/Steinsaltz elucidation
+(shown verbatim in the English citation column).
 Doing it in one tested script keeps every map grounded in identical, correctly
 parsed text instead of re-deriving the fetch logic each time.
 
 It also handles the fiddly part: a daf holds several sugyot, and a sugya often
-spills across the amud line. With --expand end (the default) we use Sefaria's
-passages endpoint to extend the END of the requested range to the natural end of
-the last sugya, so the map is a complete logical unit and not a page cut.
+spills across the amud line. With --expand both (the default) we use Sefaria's
+passages endpoint to snap BOTH ends of the requested range to natural sugya
+boundaries, so the map is a complete logical unit and not a page cut.
 
 Usage:
   python fetch_sugya.py "Berakhot 2a"
   python fetch_sugya.py "Bava Metzia 2a-2b" --expand none
-  python fetch_sugya.py "Berakhot 2a" --expand both --out sugya.json
+  python fetch_sugya.py "Megillah 26-29" --segment --context --out sugya.json
 
 Output: JSON to stdout (or --out) with shape:
   {
