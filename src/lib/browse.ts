@@ -146,4 +146,14 @@ export const MASECHTOT: readonly MasechetInfo[] = [
       en: "All folios of Tractate Bava Kamma (2 through 119). Browse what's mapped, request what isn't.",
     },
   },
+  {
+    corpus: 'talmud',
+    book: 'arakhin',
+    bounds: { firstDaf: 2, lastDaf: 34 },
+    name: { he: 'ערכין', en: 'Arakhin' },
+    summary: {
+      he: 'כל דפי מסכת ערכין (ב׳ עד ל״ד). אפשר לסקור מה כבר מופה, או לבקש מה שעדיין לא.',
+      en: "All folios of Tractate Arakhin (2 through 34). Browse what's mapped, request what isn't.",
+    },
+  },
 ];

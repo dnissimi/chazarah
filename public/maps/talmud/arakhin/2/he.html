@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<!--
+  gemara-map template — bilingual (HE⇄EN), site-aligned, self-describing.
+  Fill the placeholders and write the result as one self-contained .html file
+  that serves both /he and /en (ADR 0006: client JS defaults from the URL leaf).
+
+  TWO orthogonal toggles:
+   - page HE⇄EN (whole page): the authored layer — node "meaning" labels, the
+     citation translation column, and all chrome. Default from the URL's trailing
+     /he|/en (fallback he); also flips <html lang>/dir.
+   - per-chart meaning⇄original: flips that chart's node labels to the VERBATIM
+     Aramaic original (available on both language pages).
+  ⇒ each sugya chart carries THREE graph sources: src-he, src-en, src-ar.
+
+  Placeholders:
+    META          -> the gemara-map: <meta> block + <meta name="description"> (he blurb).
+    TITLE         -> structural <title> (Hebrew).
+    TITLE_HE / TITLE_EN, SUBTITLE_HE / SUBTITLE_EN, TAKEAWAY_HE / TAKEAWAY_EN.
+    OVERVIEW      -> overview <section> (src-he + src-en, no toggle) or "" for a single sugya.
+    SECTIONS      -> one sugya section per sugya (see SKILL.md for the shape).
+    FEEDBACK      -> the report-a-correction pill+modal markup, or "" when no feedback_path.
+  (All written WITHOUT the double-brace tokens in this comment on purpose, so a
+  global string-replace won't match here. The live tokens appear once below.)
+-->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מפת הסוגיא — ערכין ב׳</title>
+<meta name="description" content="המשנה מונה מי יכול להעריך ולהיערך, לנדור ולהידר — ובאיזה סוג שווי; הגמרא שואלת על כל ׳הכל׳ במשנה את מי הוא בא לרבות, ומשם ממשיכה לבאר את ׳הכל׳ במקומות רבים אחרים: סמיכה ותמורה, סוכה, לולב, ציצית, תפילין, ראיה, שופר, מגילה וזימון.">
+<meta name="gemara-map:corpus" content="talmud">
+<meta name="gemara-map:book" content="arakhin">
+<meta name="gemara-map:location" content="2">
+<meta name="gemara-map:sefaria-ref" content="Arakhin 2">
+<meta name="gemara-map:topic-he" content="׳הכל׳ — לאתויי מאי?">
+<meta name="gemara-map:topic-en" content="“Everyone” — to include whom?">
+<meta name="gemara-map:title-he" content="מפת הסוגיא — ערכין ב׳">
+<meta name="gemara-map:title-en" content="Sugya map — Arakhin 2">
+<meta name="gemara-map:blurb-he" content="המשנה מונה מי יכול להעריך ולהיערך, לנדור ולהידר — ובאיזה סוג שווי; הגמרא שואלת על כל ׳הכל׳ במשנה את מי הוא בא לרבות, ומשם ממשיכה לבאר את ׳הכל׳ במקומות רבים אחרים: סמיכה ותמורה, סוכה, לולב, ציצית, תפילין, ראיה, שופר, מגילה וזימון.">
+<meta name="gemara-map:blurb-en" content="The Mishnah lists who can valuate and be valuated, vow and be vowed — and by which kind of value; the Gemara asks whom each “everyone” in it comes to include, and goes on to explain “everyone” in many other places: placing hands and substitution, sukka, lulav, tzitzit, tefillin, re’iya, shofar, Megilla and zimmun.">
+<meta name="gemara-map:sugya-count" content="5">
+<meta name="gemara-map:languages" content="he,en">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=David+Libre:wght@400;500;700&family=Frank+Ruhl+Libre:wght@400;500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* bone palette — aligned to the Chazarah site (src/styles/global.css) */
+    --bg:#f1ece2; --ink:#1c1815; --ink-2:#574f48; --muted:#8a8278;
+    --card:#f8f3e8; --border:#e3dccd;
+    --accent:#2a3a6b; --accent-soft:#3d4f7e;   /* structural chrome only */
+    /* functional node colors — carry meaning, match the legend; do NOT site-align */
+    --mishnah:#fde68a;  --mishnah-line:#b45309;
+    --statement:#e0e7ff;--statement-line:#3730a3;
+    --question:#fecaca; --question-line:#b91c1c;
+    --answer:#bbf7d0;   --answer-line:#15803d;
+    --proof:#ddd6fe;    --proof-line:#6d28d9;
+    --conclusion:#fef08a;--conclusion-line:#a16207;
+    --font-display:'David Libre',Georgia,serif;       /* h1 only (dominant header) */
+    --font-serif:'Frank Ruhl Libre',Georgia,serif;    /* reading content + h2/h3 */
+    --font-body:'Heebo','Segoe UI',Arial,sans-serif;  /* UI/body */
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--font-body); line-height:1.7}
+  body[data-lang="he"]{direction:rtl} body[data-lang="en"]{direction:ltr}
+  /* bilingual chrome: show only the active language */
+  [data-when]{display:none}
+  body[data-lang="he"] [data-when="he"]{display:revert}
+  body[data-lang="en"] [data-when="en"]{display:revert}
+
+  .wrap{max-width:1040px; margin:0 auto; padding:28px 20px 110px}
+  header{text-align:center; margin-bottom:18px}
+  h1{font-family:var(--font-display); font-size:2rem; margin:0 0 6px; color:var(--ink)}
+  .subtitle{color:var(--muted); font-size:.95rem}
+  .takeaway{background:#fffdf6; border:1px solid var(--accent-soft); border-radius:12px; padding:14px 18px; margin:18px 0; font-size:1.05rem}
+  .takeaway b{font-family:var(--font-serif)}
+  .legend{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:16px 0 24px; font-size:.85rem}
+  .legend span.chip{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; border:1px solid var(--border); background:var(--card)}
+  .swatch{width:13px; height:13px; border-radius:3px; display:inline-block}
+  .chart{position:relative; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; overflow-x:auto; box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .mermaid-target{display:flex; justify-content:center; min-height:40px}
+  .chart .nodeLabel,.chart .edgeLabel{font-family:var(--font-serif) !important}
+  /* per-chart Aramaic toggle — low-contrast until hover, like .report-pill */
+  .lang-toggle{position:absolute; top:10px; inset-inline-start:10px; z-index:2; cursor:pointer; font-family:var(--font-body); font-size:.72rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:3px 10px; opacity:.4; transition:opacity .15s ease, color .15s ease, border-color .15s ease}
+  .lang-toggle:hover, .lang-toggle:focus-visible{opacity:1; color:var(--accent); border-color:var(--accent); outline:none}
+  .overview h2{text-align:center}
+  section.sugya{margin-top:34px; padding-top:6px}
+  section.sugya h2{font-family:var(--font-serif); margin:0 0 4px; border-bottom:2px solid var(--border); padding-bottom:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .badge{background:var(--accent); color:#fff; font-size:.8rem; font-weight:700; border-radius:999px; padding:2px 12px}
+  section.sugya h2 .ref{margin-inline-start:auto; color:var(--muted); font-size:.8rem; font-weight:400}
+  .lead{color:var(--ink-2); margin:8px 0 14px}
+  h2,h3{font-family:var(--font-serif)}
+  h3{color:var(--muted); margin:18px 0 10px; font-size:1rem}
+  .quote{background:var(--card); border:1px solid var(--border); border-inline-start:5px solid var(--accent); border-radius:10px; padding:12px 16px; margin:0 0 12px}
+  .quote .num{display:inline-block; min-width:1.7em; height:1.7em; line-height:1.7em; text-align:center; background:var(--accent); color:#fff; border-radius:50%; font-weight:700; font-size:.85rem; margin-inline-end:8px}
+  .quote .ref{color:var(--muted); font-size:.8rem}
+  .quote .orig{font-family:var(--font-serif); font-size:1.15rem; margin:6px 0 6px; direction:rtl; text-align:right}
+  .quote .trans{color:var(--ink-2)}
+  .quote .trans[data-when="he"]{direction:rtl; text-align:right}
+  .quote .trans[data-when="en"]{direction:ltr; text-align:left}
+  .quote .trans[data-when="he"]:before{content:"תרגום: "; color:var(--muted); font-weight:500}
+  .quote .trans[data-when="en"]:before{content:"Davidson (Sefaria): "; color:var(--muted); font-weight:500}
+  footer{text-align:center; color:var(--muted); font-size:.8rem; margin-top:44px}
+
+  /* report-a-correction affordance */
+  .report-pill{position:fixed; bottom:16px; inset-inline-end:16px; z-index:20; cursor:pointer; font-family:var(--font-body); font-size:.82rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:8px 16px; box-shadow:0 2px 6px rgba(0,0,0,.08); opacity:.55; transition:opacity .15s}
+  .report-pill:hover{opacity:1; border-color:var(--accent)}
+  .report-modal{position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:rgba(28,24,21,.45)}
+  .report-modal.open{display:flex}
+  .report-dialog{position:relative; width:min(680px,94vw); height:min(720px,90vh); background:var(--card); border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.3); overflow:hidden}
+  .report-dialog iframe{width:100%; height:100%; border:0}
+  .report-close{position:absolute; top:8px; inset-inline-end:10px; z-index:2; cursor:pointer; font-size:1.4rem; line-height:1; border:0; background:transparent; color:var(--ink-2)}
+</style>
+</head>
+<body data-lang="he">
+
+<div class="wrap">
+  <header>
+    <h1><span data-when="he">מפת הסוגיא — ערכין ב׳</span><span data-when="en">Sugya map — Arakhin 2</span></h1>
+    <div class="subtitle"><span data-when="he">ערכין ב׳ א:א׳-ג׳ א:ג׳ · Arakhin 2a:1-3a:3 · מקור: ספריא (William Davidson)</span><span data-when="en">Arakhin 2a:1-3a:3 · ערכין ב׳ א:א׳-ג׳ א:ג׳ · Source: Sefaria (William Davidson)</span></div>
+  </header>
+
+  <div class="takeaway">
+    <span data-when="he"><b>שורה תחתונה:</b> המשנה מונה מי יכול להעריך ולהיערך, לנדור ולהידר — ובאיזה סוג שווי; הגמרא שואלת על כל ׳הכל׳ במשנה את מי הוא בא לרבות, ומשם ממשיכה לבאר את ׳הכל׳ במקומות רבים אחרים: סמיכה ותמורה, סוכה, לולב, ציצית, תפילין, ראיה, שופר, מגילה וזימון.</span>
+    <span data-when="en"><b>Bottom line:</b> The Mishnah lists who can valuate and be valuated, vow and be vowed — and by which kind of value; the Gemara asks whom each “everyone” in it comes to include, and goes on to explain “everyone” in many other places: placing hands and substitution, sukka, lulav, tzitzit, tefillin, re’iya, shofar, Megilla and zimmun.</span>
+  </div>
+
+  <div class="legend">
+    <span class="chip"><i class="swatch" style="background:var(--mishnah)"></i><span data-when="he">משנה</span><span data-when="en">Mishnah</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--statement)"></i><span data-when="he">מימרא / דעה</span><span data-when="en">Statement</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--question)"></i><span data-when="he">קושיא / מיתיבי</span><span data-when="en">Question / objection</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--answer)"></i><span data-when="he">תירוץ / יישוב</span><span data-when="en">Answer</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--proof)"></i><span data-when="he">ראיה / תא שמע</span><span data-when="en">Proof</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--conclusion)"></i><span data-when="he">מסקנה</span><span data-when="en">Conclusion</span></span>
+  </div>
+
+  <section class="overview">
+  <h2><span data-when="he">מפת־על — סדר הסוגיות</span><span data-when="en">Overview — the sugyot in order</span></h2>
+  <div class="chart">
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef mishnah fill:#fde68a,stroke:#b45309,color:#1f2937;
+  O1(["1 · המשנה: הכל מעריכין ונערכין — ומה בא ׳הכל׳ לרבות"]):::mishnah
+  O2["2 · הכל סומכין, הכל ממירין — יורש; רבי יהודה ורבנן"]:::statement
+  O3["3 · קטן במצוות: סוכה, לולב, ציצית, תפילין"]:::statement
+  O4["4 · הכל חייבין בראיה — חציו עבד, חיגר, סומא באחת מעיניו"]:::statement
+  O5["5 · שופר, מגילה וזימון"]:::statement
+  O1 --> O2
+  O2 --> O3
+  O3 --> O4
+  O4 --> O5
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+  click O4 "#sugya-4"
+  click O5 "#sugya-5"
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef mishnah fill:#fde68a,stroke:#b45309,color:#1f2937;
+  O1(["1 · The Mishnah: everyone valuates and is valuated — and what “everyone” adds"]):::mishnah
+  O2["2 · Everyone places hands, everyone substitutes — an heir; Rabbi Yehuda and the Rabbis"]:::statement
+  O3["3 · A minor in mitzvot: sukka, lulav, tzitzit, tefillin"]:::statement
+  O4["4 · Everyone is obligated in re’iya — half-slave, lame, blind in one eye"]:::statement
+  O5["5 · Shofar, Megilla and zimmun"]:::statement
+  O1 --> O2
+  O2 --> O3
+  O3 --> O4
+  O4 --> O5
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+  click O4 "#sugya-4"
+  click O5 "#sugya-5"
+    </script>
+  </div>
+</section>
+
+  <section class="sugya" id="sugya-1">
+  <h2><span class="badge"><span data-when="he">סוגיה 1</span><span data-when="en">Sugya 1</span></span>
+      <span data-when="he">המשנה: הכל מעריכין ונערכין — ומה בא ׳הכל׳ לרבות</span><span data-when="en">The Mishnah: everyone valuates and is valuated — and what “everyone” adds</span>
+      <span class="ref">Arakhin 2a:1-2a:10</span></h2>
+  <div class="lead"><span data-when="he">שני סוגי שווי: ערך — הסכום הקבוע בתורה לפי גיל ומין בלבד; ודמים — שווי השוק של האדם כעבד. המעריך/הנודר הוא האומר, והנערך/הנידר הוא מי שעליו נאמר הנדר. הגמרא שואלת על כל מילה במשנה: ׳הכל׳ — לאתויי מאי?</span><span data-when="en">Two kinds of value: erekh — the Torah’s fixed sum, by age and sex alone; and damim — a person’s market value as a slave. The one who valuates/vows is the speaker; the one valuated/vowed is its subject. On each word of the Mishnah the Gemara asks: “everyone” — to include whom?</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① משנה: הכל מעריכין ונערכין, נודרין ונידרין — כהנים, לוים, ישראלים, נשים ועבדים"]):::mishnah
+  M2(["② טומטום ואנדרוגינוס — אינם נערכין: רק זכר ודאי ונקבה ודאית"]):::mishnah
+  M3(["③ חרש, שוטה וקטן — נידרין ונערכין, אך אינם נודרין ומעריכין: אין בהם דעת"]):::mishnah
+  Q1{"④ קושיא: ׳הכל מעריכין׳ — את מי בא לרבות?"}:::question
+  A1["④ תירוץ: מופלא סמוך לאיש — נער בן 12 המבין את נדרו"]:::answer
+  Q2{"⑤ קושיא: ׳נערכין׳ — את מי בא לרבות?"}:::question
+  A2["⑤ תירוץ: מנוול ומוכה שחין"]:::answer
+  S1["⑥ הוה אמינא: מי שאין לו דמים — אין לו ערך"]:::statement
+  A3["⑦ קא משמע לן: ׳נפשות׳ — כל מי שיש בו נפש"]:::answer
+  Q3{"⑧ קושיא: ׳נודרין׳ — את מי בא לרבות?"}:::question
+  A4["⑧ תירוץ: לא בא לרבות — נכתב בשביל ׳נידרין׳"]:::answer
+  Q4{"⑨ קושיא: ׳נידרין׳ — טומטום? חרש שוטה וקטן? הרי מפורשים במשנה!"}:::question
+  Q5{"⑩ פחות מבן חודש? נכרי? גם הם מפורשים — בדף ה׳"}:::question
+  A5["⑩ תירוץ: לעולם פחות מבן חודש — שונה ברמז ואחר כך מפרש"]:::conclusion
+  M1 --> M2
+  M2 --> M3
+  M3 -->|גמרא| Q1
+  Q1 -->|תירוץ| A1
+  A1 --> Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|סלקא דעתך| S1
+  S1 -.->|קא משמע לן| A3
+  A3 --> Q3
+  Q3 -->|תירוץ| A4
+  A4 --> Q4
+  Q4 -->|ואי| Q5
+  Q5 -->|תירוץ| A5
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① Mishnah: everyone valuates and is valuated, vows and is vowed — priests, Levites, Israelites, women and slaves"]):::mishnah
+  M2(["② Tumtum and hermaphrodite — not valuated: only a definite male or female"]):::mishnah
+  M3(["③ Deaf-mute, imbecile, minor — vowed and valuated, but cannot vow or valuate: they lack understanding"]):::mishnah
+  Q1{"④ Question: “everyone valuates” — to include whom?"}:::question
+  A1["④ Answer: a boy of twelve near adulthood who understands his vow"]:::answer
+  Q2{"⑤ Question: “is valuated” — to include whom?"}:::question
+  A2["⑤ Answer: a repulsive man and one covered with boils"]:::answer
+  S1["⑥ I might think: no market value — no erekh"]:::statement
+  A3["⑦ It teaches: “persons” — anyone with a living soul"]:::answer
+  Q3{"⑧ Question: “vows” — to include whom?"}:::question
+  A4["⑧ Answer: it adds nothing — written for the sake of “is vowed”"]:::answer
+  Q4{"⑨ Question: “is vowed” — tumtum? deaf-mute, imbecile, minor? They are stated explicitly!"}:::question
+  Q5{"⑩ Under a month old? A gentile? Also stated explicitly — on daf 5"}:::question
+  A5["⑩ Answer: really under a month old — taught in general, explained later"]:::conclusion
+  M1 --> M2
+  M2 --> M3
+  M3 -->|Gemara| Q1
+  Q1 -->|answer| A1
+  A1 --> Q2
+  Q2 -->|answer| A2
+  A2 -->|I might think| S1
+  S1 -.->|it teaches| A3
+  A3 --> Q3
+  Q3 -->|answer| A4
+  A4 --> Q4
+  Q4 -->|and if| Q5
+  Q5 -->|answer| A5
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① הַכֹּל מַעֲרִיכִין, וְנֶעֱרָכִין, נוֹדְרִין וְנִידָּרִין … כֹּהֲנִים, לֹוִים וְיִשְׂרְאֵלִים, נָשִׁים וַעֲבָדִים"]):::mishnah
+  M2(["② טוּמְטוּם וְאַנְדְּרוֹגִינוֹס … אֲבָל לֹא נֶעֱרָכִין, שֶׁאֵינוֹ נֶעֱרָךְ אֶלָּא הַזָּכָר וַדַּאי וּנְקֵבָה וַדָּאִית"]):::mishnah
+  M3(["③ חֵרֵשׁ שׁוֹטֶה וְקָטָן נִידָּרִין וְנֶעֱרָכִין, אֲבָל לֹא נוֹדְרִין וְלֹא מַעֲרִיכִין, מִפְּנֵי שֶׁאֵין בָּהֶם דַּעַת"]):::mishnah
+  Q1{"④ ״הַכֹּל מַעֲרִיכִין״ — לְאֵתוֹיֵי מַאי?"}:::question
+  A1["④ לְאֵתוֹיֵי מוּפְלָא סָמוּךְ לְאִישׁ"]:::answer
+  Q2{"⑤ ״נֶעֱרָכִין״ — לְאֵתוֹיֵי מַאי?"}:::question
+  A2["⑤ לְאֵתוֹיֵי מְנוָּּול וּמוּכֵּה שְׁחִין"]:::answer
+  S1["⑥ ״נֶדֶר בְּעֶרְכְּךָ״ כְּתִיב … וְכֹל שֶׁאֵינוֹ בְּדָמִים — אֵינוֹ בַּעֲרָכִין"]:::statement
+  A3["⑦ קָא מַשְׁמַע לַן ״נְפָשֹׁת״, כָּל דְּהוּ"]:::answer
+  Q3{"⑧ ״נוֹדְרִין״ — לְאֵתוֹיֵי מַאי?"}:::question
+  A4["⑧ נִידָּרִין אִיצְטְרִיךְ לֵיהּ"]:::answer
+  Q4{"⑨ ״נִידָּרִין״ — לְאֵתוֹיֵי מַאי? … בְּהֶדְיָא קָתָנֵי לְהוּ"}:::question
+  Q5{"⑩ אִי לְאֵתוֹיֵי פָּחוֹת מִבֶּן חוֹדֶשׁ, בְּהֶדְיָא קָתָנֵי לְהוּ … וְאִי לְאֵתוֹיֵי נָכְרִי, בְּהֶדְיָא קָתָנֵי לְהוּ"}:::question
+  A5["⑩ לְעוֹלָם לְאֵתוֹיֵי פָּחוֹת מִבֶּן חוֹדֶשׁ, וְתָנֵי וַהֲדַר מְפָרֵשׁ"]:::conclusion
+  M1 --> M2
+  M2 --> M3
+  M3 -->|גמרא| Q1
+  Q1 -->|תירוץ| A1
+  A1 --> Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|סלקא דעתך| S1
+  S1 -.->|קא משמע לן| A3
+  A3 --> Q3
+  Q3 -->|תירוץ| A4
+  A4 --> Q4
+  Q4 -->|ואי| Q5
+  Q5 -->|תירוץ| A5
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:1</span></div>
+    <div class="orig">מַתְנִי׳ הַכֹּל מַעֲרִיכִין, וְנֶעֱרָכִין, נוֹדְרִין וְנִידָּרִין — כֹּהֲנִים, לֹוִים וְיִשְׂרְאֵלִים, נָשִׁים וַעֲבָדִים.</div>
+    <div class="trans" data-when="he">משנה: הכול יכולים להיות ״מעריכים״ — לומר ״ערכי עליי״ או ״ערך פלוני עליי״ (ולתת את הסכום הקבוע בתורה לפי גיל ומין), וגם ״נערכים״ — שאחרים יעריכו אותם; וכן ״נודרים״ — לנדור נדר דמים (שווי השוק כעבד), ו״נידרים״ — שאחרים ידורו את דמיהם: כהנים, לוים וישראלים, נשים ועבדים.</div>
+    <div class="trans" data-when="en">MISHNA: Everyone takes vows of valuation and is thereby obligated to donate to the Temple treasury the value fixed by the Torah (see Leviticus 27:3–7) for the age and sex of the person valuated. And similarly, everyone is valuated, and therefore one who vowed to donate his fixed value is obligated to pay. Likewise, everyone vows to donate to the Temple treasury the assessment of a person, based on his market value to be sold as a slave, and is thereby obligated to pay; and everyone is the object of a vow if others vowed to donate his assessment. This includes priests, Levites and Israelites, women, and Canaanite slaves.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:2</span></div>
+    <div class="orig">טוּמְטוּם וְאַנְדְּרוֹגִינוֹס, נוֹדְרִין וְנִידָּרִין וּמַעֲרִיכִין, אֲבָל לֹא נֶעֱרָכִין, שֶׁאֵינוֹ נֶעֱרָךְ אֶלָּא הַזָּכָר וַדַּאי וּנְקֵבָה וַדָּאִית.</div>
+    <div class="trans" data-when="he">טומטום (שאיבריו מכוסים ואין יודעים אם זכר או נקבה) ואנדרוגינוס (שיש לו איברי זכר ונקבה) — נודרים ונידרים (שיש להם דמים) ומעריכים (את אחרים), אבל אינם נערכים, שאין נערך אלא זכר ודאי ונקבה ודאית.</div>
+    <div class="trans" data-when="en">A tumtum, whose sexual organs are concealed, and a hermaphrodite [androginos], vow, and are the object of a vow, and take vows of valuation, but they are not valuated. Consequently, if one says, with regard to a tumtum: The valuation of so-and-so is incumbent upon me to donate to the Temple treasury, he is not obligated to pay anything, as only a definite male or a definite female are valuated.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:3</span></div>
+    <div class="orig">חֵרֵשׁ שׁוֹטֶה וְקָטָן נִידָּרִין וְנֶעֱרָכִין, אֲבָל לֹא נוֹדְרִין וְלֹא מַעֲרִיכִין, מִפְּנֵי שֶׁאֵין בָּהֶם דַּעַת.</div>
+    <div class="trans" data-when="he">חרש, שוטה וקטן — יכולים להיות נושא לנדר דמים ולערך, אבל אינם יכולים לנדור או להעריך, מפני שאין בהם דעת.</div>
+    <div class="trans" data-when="en">A deaf-mute, an imbecile, and a minor are the object of a vow and are valuated, but neither vow to donate the assessment of a person nor take a vow of valuation, because they lack the presumed mental competence to make a commitment.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:4</span></div>
+    <div class="orig">גְּמָ׳ ״הַכֹּל מַעֲרִיכִין״ — לְאֵתוֹיֵי מַאי? לְאֵתוֹיֵי מוּפְלָא סָמוּךְ לְאִישׁ.</div>
+    <div class="trans" data-when="he">גמרא: ״הכל מעריכין״ — את מי בא לרבות (מעבר למפורש במשנה)? לרבות ״מופלא סמוך לאיש״ — נער בן שתים עשרה, הסמוך לגיל איש, שמבין ומבטא בבירור לשם מי נדר, ונדרו קיים.</div>
+    <div class="trans" data-when="en">GEMARA: The Gemara asks: What is added by the mishna’s statement: Everyone [hakol] takes vows of valuation? When a principle is stated in a mishna, it serves to include a particular case that it does not mention explicitly in its halakha. Which case is included by the broad statement here? The Gemara answers: The mishna teaches it to add a discriminating minor on the brink of adulthood [mufla samukh le’ish], i.e., during the year before a minor reaches majority.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:5</span></div>
+    <div class="orig">״נֶעֱרָכִין״ — לְאֵתוֹיֵי מַאי? לְאֵתוֹיֵי מְנוָּּול וּמוּכֵּה שְׁחִין.</div>
+    <div class="trans" data-when="he">״נערכין״ — את מי בא לרבות? לרבות מנוול (שמראהו דוחה) ומוכה שחין (שגופו מלא שחין).</div>
+    <div class="trans" data-when="en">The Gemara similarly asks: What is added by the statement: And everyone is valuated? The Gemara answers: The mishna serves to add a repulsive man and one afflicted with boils, who have no market value.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:6</span></div>
+    <div class="orig">סָלְקָא דַּעְתָּךְ אָמֵינָא: ״נֶדֶר בְּעֶרְכְּךָ״ כְּתִיב, כֹּל שֶׁיֶּשְׁנוֹ בְּדָמִים — יֶשְׁנוֹ בַּעֲרָכִין, וְכֹל שֶׁאֵינוֹ בְּדָמִים — אֵינוֹ בַּעֲרָכִין.</div>
+    <div class="trans" data-when="he">היה עולה על דעתך לומר: בפסוק כתוב ״נדר בערכך״ — שתי הלשונות, נדר וערך, יחד; לכן כל מי שיש לו דמים (שווי בשוק) — יש לו ערך, וכל מי שאין לו דמים — אין לו ערך; והמנוול ומוכה השחין אין להם דמים, שאיש לא יקנה אותם בשוק העבדים.</div>
+    <div class="trans" data-when="en">The Gemara explains why this addition is necessary: It might enter your mind to say that as it is written in the verse: “A vow of persons to the Lord, according to your valuation” (Leviticus 27:2), which juxtaposes one who is valuated to one who is the object of a vow, anyone who is included in the category of assessments, i.e., if he vows to pay his assessment he must pay it to the Temple, is also included in the category of valuations. But anyone who is not included in the category of assessments is not included in the category of valuations. Since these people, a repulsive man and one afflicted with boils, are not subject to assessment, as they have no market value, perhaps they are also not subject to valuation.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:7</span></div>
+    <div class="orig">קָא מַשְׁמַע לַן ״נְפָשֹׁת״, כָּל דְּהוּ.</div>
+    <div class="trans" data-when="he">קא משמע לן (לכן השמיעה לנו המשנה): בהמשך הפסוק כתוב ״נפשות״ — כל שהוא, כל מי שיש בו נפש, שהוא חי, נערך.</div>
+    <div class="trans" data-when="en">Therefore, the mishna teaches us that these too are subject to valuation, as the same verse also states: “Persons [nefashot],” indicating anyone who has any amount of life [nefesh] is subject to valuation.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:8</span></div>
+    <div class="orig">״נוֹדְרִין״ — לְאֵתוֹיֵי מַאי? נִידָּרִין אִיצְטְרִיךְ לֵיהּ.</div>
+    <div class="trans" data-when="he">״נודרין״ — את מי בא לרבות? אינו בא לרבות דבר; ״נידרין״ (שאחריו) הוא שהוצרך לה.</div>
+    <div class="trans" data-when="en">The Gemara further asks: What is added by the mishna’s statement: Everyone vows to donate the assessment of a person? The Gemara answers: Actually, this statement is not necessary, but it is mentioned because the continuation: And everyone is the object of a vow, was necessary.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">9</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:9</span></div>
+    <div class="orig">״נִידָּרִין״ — לְאֵתוֹיֵי מַאי? אִי לְאֵתוֹיֵי טוּמְטוּם וְאַנְדְּרוֹגִינוֹס — בְּהֶדְיָא קָתָנֵי לְהוּ! וְאִי לְאֵתוֹיֵי חֵרֵשׁ שׁוֹטֶה וְקָטָן — בְּהֶדְיָא קָתָנֵי לְהוּ!</div>
+    <div class="trans" data-when="he">״נידרין״ — את מי בא לרבות? אם לרבות טומטום ואנדרוגינוס (שהם נידרים) — הרי מפורש שנה אותם במשנה! ואם לרבות חרש, שוטה וקטן — גם אותם מפורש שנה!</div>
+    <div class="trans" data-when="en">The Gemara inquires: What, then, is added by the clause: And everyone is the object of a vow? If one were to suggest that this serves to add a tumtum and a hermaphrodite, that cannot be correct, as they are explicitly taught in the mishna itself. And if one were to suggest that it serves to add a deaf-mute, an imbecile, and a minor, they too are explicitly taught in the mishna.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">10</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:10</span></div>
+    <div class="orig">אִי לְאֵתוֹיֵי פָּחוֹת מִבֶּן חוֹדֶשׁ, בְּהֶדְיָא קָתָנֵי לְהוּ! וְאִי לְאֵתוֹיֵי נָכְרִי, בְּהֶדְיָא קָתָנֵי לְהוּ! לְעוֹלָם לְאֵתוֹיֵי פָּחוֹת מִבֶּן חוֹדֶשׁ, וְתָנֵי וַהֲדַר מְפָרֵשׁ.</div>
+    <div class="trans" data-when="he">ואם לרבות פחות מבן חודש (שאין לו ערך אבל יש לו דמים) — מפורש שנה אותו (בדף ה׳)! ואם לרבות נכרי — גם אותו מפורש שנה (בדף ה׳)! תירוץ: לעולם בא לרבות פחות מבן חודש, ואין זו כפילות — המשנה כאן שונה בלשון כללית שבאה לרבות, ואחר כך (במשניות שלהלן) מפרשת את מה שרבתה.</div>
+    <div class="trans" data-when="en">And if you say that this clause serves to add the halakha that a child who is less than a month old, who is not subject to valuation, is nevertheless subject to assessment, this too is explicitly taught in a mishna (5a). And if one were to say that it serves to add a gentile, that is also explicitly taught in a mishna (5b). The Gemara answers: Actually, the phrase: And everyone is the object of a vow, is mentioned in the mishna in order to add a child who is less than a month old, and the mishna teaches this halakha in general terms and then explains it in detail later.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-2">
+  <h2><span class="badge"><span data-when="he">סוגיה 2</span><span data-when="en">Sugya 2</span></span>
+      <span data-when="he">הכל סומכין, הכל ממירין — יורש; רבי יהודה ורבנן</span><span data-when="en">Everyone places hands, everyone substitutes — an heir; Rabbi Yehuda and the Rabbis</span>
+      <span class="ref">Arakhin 2a:11-2b:3</span></h2>
+  <div class="lead"><span data-when="he">מכאן ועד מעט לתוך דף ד׳ ׳עוצרים׳ את משנתנו, והגמרא מבארת את הלשון ׳הכל… לאתויי מאי׳ במקומות רבים אחרים. הראשון: סמיכה ותמורה — ׳הכל׳ בא לרבות יורש, דלא כרבי יהודה; והגמרא מבררת כיצד כל צד דורש את פסוקי חברו.</span><span data-when="en">From here until a little into daf 4 our Mishnah is put on pause, and the Gemara explains the phrase “everyone… to include whom?” in many other places. The first: placing hands and substitution — “everyone” includes an heir, not like Rabbi Yehuda; the Gemara then works out how each side treats the other’s verses.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① קושיא: ׳הכל סומכין׳ — את מי בא לרבות?"}:::question
+  A1["① תירוץ: יורש — דלא כרבי יהודה"]:::answer
+  Q2{"② קושיא: ׳הכל ממירין׳ — את מי בא לרבות?"}:::question
+  A2["② תירוץ: גם כאן יורש — דלא כרבי יהודה"]:::answer
+  S1["③ ברייתא: יורש סומך ומימר; רבי יהודה: אינו סומך ואינו מימר"]:::statement
+  S2["④ טעם רבי יהודה: ׳קרבנו׳ ולא קרבן אביו; ולומד תחילת הקדש מסוף הקדש"]:::statement
+  S3["⑤ רבנן: ׳המר ימיר׳ — לרבות יורש; ולומדים סוף הקדש מתחילתו"]:::statement
+  Q3{"⑥ קושיא: ולרבנן — ׳קרבנו׳ מה דורשים בו?"}:::question
+  A3["⑥ תירוץ: שלוש פעמים ׳קרבנו׳ — לא של גוי, לא של חברו, ולרבות כל השותפים"]:::answer
+  A4["⑦ ורבי יהודה: אינו סובר שכל השותפים סומכים"]:::answer
+  A5["⑧ ואי נמי סובר — גוי וחברו מפסוק אחד, ונותרו שניים"]:::answer
+  Q4{"⑨ קושיא: ורבי יהודה — ׳המר ימיר׳ מה דורש בו?"}:::question
+  A6["⑨ תירוץ: לרבות אשה לתמורה"]:::answer
+  A7["⑩ ורבנן — אשה מ׳ואם׳; ורבי יהודה אינו דורש ׳ואם׳"]:::conclusion
+  Q1 -->|תירוץ| A1
+  A1 --> Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|דתניא| S1
+  S1 -->|מאי טעמא| S2
+  S2 -->|ורבנן| S3
+  S3 --> Q3
+  Q3 -->|תירוץ| A3
+  A3 -->|ורבי יהודה| A4
+  A4 -->|ואי נמי| A5
+  A5 --> Q4
+  Q4 -->|תירוץ| A6
+  A6 -->|ורבנן| A7
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① Question: “everyone places hands” — to include whom?"}:::question
+  A1["① Answer: an heir — not like Rabbi Yehuda"]:::answer
+  Q2{"② Question: “everyone substitutes” — to include whom?"}:::question
+  A2["② Answer: here too an heir — not like Rabbi Yehuda"]:::answer
+  S1["③ Baraita: an heir places hands and substitutes; R. Yehuda: he does neither"]:::statement
+  S2["④ R. Yehuda’s reason: “his offering,” not his father’s; and he learns start of consecration from its end"]:::statement
+  S3["⑤ The Rabbis: “he shall surely substitute” — includes an heir; and they learn the end from the start"]:::statement
+  Q3{"⑥ Question: and the Rabbis — what do they do with “his offering”?"}:::question
+  A3["⑥ Answer: three times “his offering” — not a gentile’s, not another’s, and all co-owners"]:::answer
+  A4["⑦ And R. Yehuda: he does not hold that all co-owners place hands"]:::answer
+  A5["⑧ Or he does hold it — gentile and another from one verse, leaving two"]:::answer
+  Q4{"⑨ Question: and R. Yehuda — what does he do with “he shall surely substitute”?"}:::question
+  A6["⑨ Answer: to include a woman in substitution"]:::answer
+  A7["⑩ The Rabbis — a woman from “and if”; R. Yehuda does not expound “and if”"]:::conclusion
+  Q1 -->|answer| A1
+  A1 --> Q2
+  Q2 -->|answer| A2
+  A2 -->|as taught| S1
+  S1 -->|reason| S2
+  S2 -->|the Rabbis| S3
+  S3 --> Q3
+  Q3 -->|answer| A3
+  A3 -->|R. Yehuda| A4
+  A4 -->|or else| A5
+  A5 --> Q4
+  Q4 -->|answer| A6
+  A6 -->|the Rabbis| A7
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① ״הַכֹּל סוֹמְכִין״ — לְאֵתוֹיֵי מַאי?"}:::question
+  A1["① לְאֵתוֹיֵי יוֹרֵשׁ, וּדְלָא כְּרַבִּי יְהוּדָה"]:::answer
+  Q2{"② ״הַכֹּל מְמִירִין״ — לְאֵתוֹיֵי מַאי?"}:::question
+  A2["② לְאֵתוֹיֵי יוֹרֵשׁ, וּדְלָא כְּרַבִּי יְהוּדָה"]:::answer
+  S1["③ יוֹרֵשׁ סוֹמֵךְ, יוֹרֵשׁ מֵימֵר … רַבִּי יְהוּדָה אוֹמֵר: יוֹרֵשׁ אֵינוֹ סוֹמֵךְ, יוֹרֵשׁ אֵינוֹ מֵימֵר"]:::statement
+  S2["④ מַאי טַעְמָא דְּרַבִּי יְהוּדָה? … ״קׇרְבָּנוֹ״ וְלֹא קׇרְבַּן אָבִיו, וְיָלֵיף תְּחִלַּת הֶקְדֵּשׁ מִסּוֹף הֶקְדֵּשׁ"]:::statement
+  S3["⑤ וְרַבָּנַן, הָמֵר יָמִיר — לְרַבּוֹת אֶת הַיּוֹרֵשׁ, וְיָלְפִינַן סוֹף הֶקְדֵּשׁ מִתְּחִלַּת הֶקְדֵּשׁ"]:::statement
+  Q3{"⑥ וְרַבָּנַן, הַאי ״קׇרְבָּנוֹ״ מַאי עָבְדִי לֵיהּ?"}:::question
+  A3["⑥ ״קׇרְבָּנוֹ״ — וְלֹא קׇרְבַּן גּוֹי … ״קׇרְבָּנוֹ״ — וְלֹא קׇרְבַּן חֲבֵירוֹ … ״קׇרְבָּנוֹ״ — לְרַבּוֹת כׇּל בַּעֲלֵי חוֹבְרִין לִסְמִיכָה"]:::answer
+  A4["⑦ וְרַבִּי יְהוּדָה, לְרַבּוֹת כׇּל בַּעֲלֵי חוֹבְרִין לִסְמִיכָה לֵית לֵיהּ"]:::answer
+  A5["⑧ גּוֹי וַחֲבֵירוֹ מֵחַד קְרָא נָפְקִי, אִיַּיתַּרִי לְהוּ תְּרֵי … חַד ״קׇרְבָּנוֹ״ וְלֹא קׇרְבַּן אָבִיו"]:::answer
+  Q4{"⑨ וְרַבִּי יְהוּדָה, הַאי ״הָמֵר יָמִיר״ מַאי עָבֵיד לֵיהּ?"}:::question
+  A6["⑨ מִיבְּעֵי לֵיהּ לְרַבּוֹת אֶת הָאִשָּׁה"]:::answer
+  A7["⑩ וְרַבָּנַן? מִ״וְּאִם״, וְרַבִּי יְהוּדָה ״וְאִם״ לָא דָּרֵישׁ"]:::conclusion
+  Q1 -->|תירוץ| A1
+  A1 --> Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|דתניא| S1
+  S1 -->|מאי טעמא| S2
+  S2 -->|ורבנן| S3
+  S3 --> Q3
+  Q3 -->|תירוץ| A3
+  A3 -->|ורבי יהודה| A4
+  A4 -->|ואי נמי| A5
+  A5 --> Q4
+  Q4 -->|תירוץ| A6
+  A6 -->|ורבנן| A7
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:11</span></div>
+    <div class="orig">״הַכֹּל סוֹמְכִין״ — לְאֵתוֹיֵי מַאי? לְאֵתוֹיֵי יוֹרֵשׁ, וּדְלָא כְּרַבִּי יְהוּדָה.</div>
+    <div class="trans" data-when="he">״הכל סומכין״ — את מי בא לרבות? לרבות יורש: אדם שהקדיש קרבן ומת — היורש מביא את הקרבן וסומך עליו לפני השחיטה; ודלא כרבי יהודה.</div>
+    <div class="trans" data-when="en">§ The Gemara inquires about similar general expressions that appear in other mishnayot. What is added by the mishna (Menaḥot 93a): Everyone who brings an offering places hands on the head of the animal? The Gemara answers: This clause serves to add that an heir places hands on the offering of the deceased, and the mishna is not in accordance with the opinion of Rabbi Yehuda that an heir does not place his hands on an offering he inherited.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:12</span></div>
+    <div class="orig">״הַכֹּל מְמִירִין״ — לְאֵתוֹיֵי מַאי? לְאֵתוֹיֵי יוֹרֵשׁ, וּדְלָא כְּרַבִּי יְהוּדָה.</div>
+    <div class="trans" data-when="he">״הכל ממירין״ — את מי בא לרבות? גם כן לרבות יורש — שיכול לעשות תמורה בקרבן שירש; ודלא כרבי יהודה.</div>
+    <div class="trans" data-when="en">The Gemara asks: What is added by the ruling of the mishna (Temura 2a): Everyone substitutes a non-sacred animal for a consecrated animal? The Gemara answers: Here too, the mishna serves to add that an heir substitutes a non-sacred animal for his father’s consecrated animal, i.e., the non-sacred animal also becomes sanctified. And this mishna is also not in accordance with the opinion of Rabbi Yehuda, as he maintains that an heir cannot substitute a non-sacred animal for the consecrated animal he inherited.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:13</span></div>
+    <div class="orig">דְּתַנְיָא: יוֹרֵשׁ סוֹמֵךְ, יוֹרֵשׁ מֵימֵר. רַבִּי יְהוּדָה אוֹמֵר: יוֹרֵשׁ אֵינוֹ סוֹמֵךְ, יוֹרֵשׁ אֵינוֹ מֵימֵר.</div>
+    <div class="trans" data-when="he">שכך שנינו בברייתא: יורש סומך על הקרבן שירש, ויורש יכול להמיר בו. רבי יהודה אומר: יורש אינו סומך, ויורש אינו ממיר.</div>
+    <div class="trans" data-when="en">The Gemara cites the source for these two opinions of Rabbi Yehuda. As it is taught in a baraita: An heir places hands on his father’s offering, and an heir can effect substitution for an offering inherited from his father. Rabbi Yehuda says: An heir does not place hands and an heir cannot effect substitution.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:14</span></div>
+    <div class="orig">מַאי טַעְמָא דְּרַבִּי יְהוּדָה? ״קׇרְבָּנוֹ״ וְלֹא קׇרְבַּן אָבִיו, וְיָלֵיף תְּחִלַּת הֶקְדֵּשׁ מִסּוֹף הֶקְדֵּשׁ — מָה סוֹף הֶקְדֵּשׁ יוֹרֵשׁ אֵינוֹ סוֹמֵךְ, אַף תְּחִלַּת הֶקְדֵּשׁ יוֹרֵשׁ אֵינוֹ מֵימֵר.</div>
+    <div class="trans" data-when="he">מה טעמו של רבי יהודה? בסמיכה כתוב ״קרבנו״ — ולא קרבן אביו; ולומד את תחילת ההקדש (תמורה — בשעה שעושה את הבהמה הקדש) מסוף ההקדש (סמיכה — סמוך לשחיטה): כשם שבסוף ההקדש יורש אינו סומך, כך בתחילת ההקדש יורש אינו ממיר.</div>
+    <div class="trans" data-when="en">The Gemara asks: What is the reasoning of Rabbi Yehuda? With regard to placing of hands, he expounds the term: “His offering” (Leviticus 3:2), as teaching that one places his hands only on his own offering, but not on his father’s offering. And with regard to the ruling that an heir cannot effect substitution, Rabbi Yehuda derives the halakha of the initial stage of consecration, i.e., substitution, in which a previously non-sacred animal is consecrated, from the final stage of consecration, the act of placing hands, which is performed upon an already-consecrated animal immediately before it is slaughtered: Just as with regard to the final stage of consecration, an heir does not place hands, so too, with regard to the initial stage of consecration, an heir cannot effect substitution.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:15</span></div>
+    <div class="orig">וְרַבָּנַן, הָמֵר יָמִיר — לְרַבּוֹת אֶת הַיּוֹרֵשׁ, וְיָלְפִינַן סוֹף הֶקְדֵּשׁ מִתְּחִלַּת הֶקְדֵּשׁ: מָה תְּחִלַּת הֶקְדֵּשׁ — יוֹרֵשׁ מֵימֵר, אַף סוֹף הֶקְדֵּשׁ — יוֹרֵשׁ סוֹמֵךְ.</div>
+    <div class="trans" data-when="he">ורבנן — ״המר ימיר״ (לשון כפולה) בא לרבות את היורש; ולומדים סוף הקדש מתחילת הקדש: כשם שבתחילת ההקדש יורש ממיר, כך בסוף ההקדש יורש סומך.</div>
+    <div class="trans" data-when="en">And from where do the Rabbis derive their opinion? The verse states: “If he shall substitute [hamer yamir] animal for animal” (Leviticus 27:10), with the doubled form of hamer yamir serving to include the heir as one capable of effecting substitution. And the Rabbis derive the final stage of consecration, i.e., the placing of hands, from the initial stage of consecration, i.e., substitution: Just as with regard to the initial stage of consecration an heir can effect substitution, so too, with regard to the final stage of consecration, an heir can place hands.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:16</span></div>
+    <div class="orig">וְרַבָּנַן, הַאי ״קׇרְבָּנוֹ״ מַאי עָבְדִי לֵיהּ? מִיבְּעֵי לֵיהּ: ״קׇרְבָּנוֹ״ — וְלֹא קׇרְבַּן גּוֹי, ״קׇרְבָּנוֹ״ — וְלֹא קׇרְבַּן חֲבֵירוֹ, ״קׇרְבָּנוֹ״ — לְרַבּוֹת כׇּל בַּעֲלֵי חוֹבְרִין לִסְמִיכָה.</div>
+    <div class="trans" data-when="he">ורבנן — מה הם עושים בפסוק ״קרבנו״ (שממנו לומד רבי יהודה)? צריכים אותו לדרשות אחרות: ״קרבנו״ — ולא קרבן של גוי (אין סומכים על קרבן של נכרי); ״קרבנו״ (שני) — ולא קרבן של חברו; ״קרבנו״ (שלישי) — לרבות את כל השותפים בקרבן לסמיכה, שכולם צריכים לסמוך, ואין די שאחד מהם יסמוך.</div>
+    <div class="trans" data-when="en">The Gemara asks: And as for the Rabbis, what do they do with this term: “His offering,” from which Rabbi Yehuda derives that an heir does not place his hands? The Gemara explains how the Rabbis expound each mention of the term, which appears three times (Leviticus 3:2, 7, 12). One instance of “his offering” teaches that one places hands only on one’s own offering, but not on the offering of a gentile. Another instance of “his offering” teaches that one places hands only on one’s own offering, but not on the offering of another person. The third instance of “his offering” serves to include all the owners of a jointly owned offering in the requirement of placing hands, i.e., they are all required to place their hands on the offering.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין ב׳ א — Arakhin 2a:17</span></div>
+    <div class="orig">וְרַבִּי יְהוּדָה, לְרַבּוֹת כׇּל בַּעֲלֵי חוֹבְרִין לִסְמִיכָה לֵית לֵיהּ, וְאִי נָמֵי אִית לֵיהּ,</div>
+    <div class="trans" data-when="he">ורבי יהודה — או שאינו סובר שכל השותפים צריכים לסמוך (ולכן נותר לו ״קרבנו״ לדרשתו); ואי נמי (לחלופין) סובר זאת,</div>
+    <div class="trans" data-when="en">The Gemara clarifies: And how does Rabbi Yehuda respond to this claim? The Gemara explains that Rabbi Yehuda does not hold that one of the mentions serves to include all owners of a jointly owned offering in the requirement of placing hands. Rather, one of the owners places his hands on the offering on behalf of the entire group. Consequently, he is left with one spare mention of “his offering,” from which he derives that an heir does not place his hands. The Gemara adds: Alternatively, one can say that Rabbi Yehuda holds that one of the mentions serves to include owners of a jointly owned offering,</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:1</span></div>
+    <div class="orig">גּוֹי וַחֲבֵירוֹ מֵחַד קְרָא נָפְקִי, אִיַּיתַּרִי לְהוּ תְּרֵי: חַד ״קׇרְבָּנוֹ״ וְלֹא קׇרְבַּן אָבִיו, וְאִידָּךְ לְרַבּוֹת כׇּל בַּעֲלֵי חוֹבְרִין לִסְמִיכָה.</div>
+    <div class="trans" data-when="he">— אבל ״לא של גוי״ ו״לא של חברו״ נלמדים אצלו מפסוק אחד (שהוא אותו עניין: סומכים רק על קרבן שלך ולא של אחר), ונותרו לו שניים: אחד — ״קרבנו״ ולא קרבן אביו, והאחר — לרבות את כל השותפים לסמיכה.</div>
+    <div class="trans" data-when="en">but he maintains that the exclusion of a gentile and the exclusion of the offering of another person from the requirement of placing hands are derived from the same one mention of “his offering” in the verse. This leaves two mentions of “his offering” for Rabbi Yehuda. One he expounds to teach that he places hands on “his offering,” but not on his father’s offering that he inherited, and the other mention remains to include all the owners of a jointly owned offering in the requirement of placing hands.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">9</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:2</span></div>
+    <div class="orig">וְרַבִּי יְהוּדָה, הַאי ״הָמֵר יָמִיר״ מַאי עָבֵיד לֵיהּ? מִיבְּעֵי לֵיהּ לְרַבּוֹת אֶת הָאִשָּׁה, דְּתַנְיָא: לְפִי שֶׁכׇּל הָעִנְיָן אֵינוֹ מְדַבֵּר אֶלָּא בִּלְשׁוֹן זָכָר, מַה סּוֹפֵינוּ לְרַבּוֹת אֶת הָאִשָּׁה? תַּלְמוּד לוֹמַר ״וְאִם הָמֵר יָמִיר״.</div>
+    <div class="trans" data-when="he">ורבי יהודה — מה הוא עושה בלשון הכפולה ״המר ימיר״ (שממנה לומדים רבנן יורש)? צריך אותה לרבות אשה, שיכולה לעשות תמורה. שכך שנינו בברייתא: מאחר שכל פרשת התמורה נאמרה בלשון זכר — כיצד בסופו של דבר מרבים אשה? תלמוד לומר: ״ואם המר ימיר״.</div>
+    <div class="trans" data-when="en">The Gemara asks: And as for Rabbi Yehuda, what does he do with the use of the doubled form in this verse: “If he shall substitute [hamer yamir]”? The Gemara answers: He requires it to include a woman among those who can effect substitution. As it is taught in a baraita: Since the entire matter of substitution is stated in the Torah only in the masculine form, what is the reason that we ultimately come to include a woman? The verse states: “And if he shall substitute [hamer yamir],” using a doubled form.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">10</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:3</span></div>
+    <div class="orig">וְרַבָּנַן? מִ״וְּאִם״, וְרַבִּי יְהוּדָה ״וְאִם״ לָא דָּרֵישׁ.</div>
+    <div class="trans" data-when="he">ורבנן (מניין להם אשה)? מן ״ואם״ — הוי״ו היתרה של ״ואם״ מרבה נשים. ורבי יהודה אינו דורש את ה״ואם״.</div>
+    <div class="trans" data-when="en">The Gemara asks: And as for the Rabbis, from where do they learn that a woman can perform substitution? The Gemara answers: They derive it from the extra “and” in the phrase: “And if he shall substitute” (Leviticus 27:10). But Rabbi Yehuda does not expound the extra “and” in the term “and if” at all.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-3">
+  <h2><span class="badge"><span data-when="he">סוגיה 3</span><span data-when="en">Sugya 3</span></span>
+      <span data-when="he">קטן במצוות: סוכה, לולב, ציצית, תפילין</span><span data-when="en">A minor in mitzvot: sukka, lulav, tzitzit, tefillin</span>
+      <span class="ref">Arakhin 2b:4-2b:7</span></h2>
+  <div class="lead"><span data-when="he">עוד ׳הכל חייבין׳ — בכל אחת מארבע המצוות ׳הכל׳ בא לרבות קטן שהגיע לדרגה המתאימה לה, ולכל אחת מקור במשנה או בברייתא.</span><span data-when="en">More “everyone is obligated” — in each of four mitzvot “everyone” includes a minor who has reached the level that mitzva needs, each with its source in a mishna or baraita.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① קושיא: ׳הכל חייבין בסוכה׳ — את מי?"}:::question
+  A1["① קטן שאינו צריך לאמו"]:::answer
+  Q2{"② קושיא: ׳הכל חייבין בלולב׳ — את מי?"}:::question
+  A2["② קטן היודע לנענע"]:::answer
+  Q3{"③ קושיא: ׳הכל חייבין בציצית׳ — את מי?"}:::question
+  A3["③ קטן היודע להתעטף"]:::answer
+  Q4{"④ קושיא: ׳הכל חייבין בתפילין׳ — את מי?"}:::question
+  A4["④ קטן היודע לשמור תפילין — אביו קונה לו"]:::answer
+  Q1 -->|תירוץ| A1
+  A1 --> Q2
+  Q2 -->|תירוץ| A2
+  A2 --> Q3
+  Q3 -->|תירוץ| A3
+  A3 --> Q4
+  Q4 -->|תירוץ| A4
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① Question: “everyone is obligated in sukka” — whom?"}:::question
+  A1["① A minor who does not need his mother"]:::answer
+  Q2{"② Question: “everyone is obligated in lulav” — whom?"}:::question
+  A2["② A minor who knows how to wave it"]:::answer
+  Q3{"③ Question: “everyone is obligated in tzitzit” — whom?"}:::question
+  A3["③ A minor who knows how to wrap himself"]:::answer
+  Q4{"④ Question: “everyone is obligated in tefillin” — whom?"}:::question
+  A4["④ A minor who can guard tefillin — his father buys him a pair"]:::answer
+  Q1 -->|answer| A1
+  A1 --> Q2
+  Q2 -->|answer| A2
+  A2 --> Q3
+  Q3 -->|answer| A3
+  A3 --> Q4
+  Q4 -->|answer| A4
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① ״הַכֹּל חַיָּיבִין בְּסוּכָּה״ — לְאֵיתוֹיֵי מַאי?"}:::question
+  A1["① לְאֵיתוֹיֵי קָטָן שֶׁאֵינוֹ צָרִיךְ לְאִמּוֹ"]:::answer
+  Q2{"② ״הַכֹּל חַיָּיבִין בְּלוּלָב״ — לְאֵיתוֹיֵי מַאי?"}:::question
+  A2["② לְאֵיתוֹיֵי קָטָן הַיּוֹדֵעַ לְנַעְנֵעַ"]:::answer
+  Q3{"③ ״הַכֹּל חַיָּיבִין בְּצִיצִית״ — לְאֵיתוֹיֵי מַאי?"}:::question
+  A3["③ לְאֵיתוֹיֵי קָטָן הַיּוֹדֵעַ לְהִתְעַטֵּף"]:::answer
+  Q4{"④ ״הַכֹּל חַיָּיבִין בִּתְפִילִּין״ — לְאֵיתוֹיֵי מַאי?"}:::question
+  A4["④ לְאֵיתוֹיֵי קָטָן הַיּוֹדֵעַ לִשְׁמוֹר תְּפִלִּין … אָבִיו לוֹקֵחַ לוֹ תְּפִלִּין"]:::answer
+  Q1 -->|תירוץ| A1
+  A1 --> Q2
+  Q2 -->|תירוץ| A2
+  A2 --> Q3
+  Q3 -->|תירוץ| A3
+  A3 --> Q4
+  Q4 -->|תירוץ| A4
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:4</span></div>
+    <div class="orig">״הַכֹּל חַיָּיבִין בְּסוּכָּה״ — לְאֵיתוֹיֵי מַאי? לְאֵיתוֹיֵי קָטָן שֶׁאֵינוֹ צָרִיךְ לְאִמּוֹ, דִּתְנַן: קָטָן שֶׁאֵינוֹ צָרִיךְ לְאִמּוֹ חַיָּיב בְּסוּכָּה.</div>
+    <div class="trans" data-when="he">״הכל חייבין בסוכה״ (בברייתא) — את מי בא לרבות? לרבות קטן שאינו צריך לאמו — ילד שמתעורר באמצע הלילה ואינו קורא לאמו; שכך שנינו במשנה: קטן שאינו צריך לאמו חייב בסוכה.</div>
+    <div class="trans" data-when="en">§ The Gemara asks: What is added by the statement of the following baraita: Everyone is obligated in the mitzva of sukka? The Gemara answers: This serves to add a minor who does not need his mother when he awakes in the middle of the night. As we learned in a mishna (Sukka 28a): A minor who does not need his mother is obligated in the mitzva of sukka.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:5</span></div>
+    <div class="orig">״הַכֹּל חַיָּיבִין בְּלוּלָב״ — לְאֵיתוֹיֵי מַאי? לְאֵיתוֹיֵי קָטָן הַיּוֹדֵעַ לְנַעְנֵעַ, דִּתְנַן: קָטָן הַיּוֹדֵעַ לְנַעְנֵעַ חַיָּיב בְּלוּלָב.</div>
+    <div class="trans" data-when="he">״הכל חייבין בלולב״ — את מי בא לרבות? לרבות קטן היודע לנענע את הלולב; שכך שנינו במשנה: קטן היודע לנענע חייב בלולב.</div>
+    <div class="trans" data-when="en">The Gemara further asks: What is added by the ruling of the following baraita: Everyone is obligated in the mitzva of lulav? The Gemara answers: This clause serves to add a minor who knows how to wave the lulav. As we learned in a mishna (Sukka 42a): A minor who knows how to wave the lulav is obligated in the mitzva of lulav.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:6</span></div>
+    <div class="orig">״הַכֹּל חַיָּיבִין בְּצִיצִית״ — לְאֵיתוֹיֵי מַאי? לְאֵיתוֹיֵי קָטָן הַיּוֹדֵעַ לְהִתְעַטֵּף, דְּתַנְיָא: קָטָן הַיּוֹדֵעַ לְהִתְעַטֵּף — חַיָּיב בְּצִיצִית.</div>
+    <div class="trans" data-when="he">״הכל חייבין בציצית״ — את מי בא לרבות? לרבות קטן היודע להתעטף (כפי שמתעטפים בטלית); שכך שנינו בברייתא: קטן היודע להתעטף חייב בציצית.</div>
+    <div class="trans" data-when="en">The Gemara continues to ask similar questions: What is added by the statement of a baraita: Everyone is obligated in the mitzva of ritual fringes? The Gemara explains that this serves to add a minor who knows how to wrap himself in a garment. As it is taught in a baraita: A minor who knows how to wrap himself in a garment is obligated in the mitzva of ritual fringes.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:7</span></div>
+    <div class="orig">״הַכֹּל חַיָּיבִין בִּתְפִילִּין״ — לְאֵיתוֹיֵי מַאי? לְאֵיתוֹיֵי קָטָן הַיּוֹדֵעַ לִשְׁמוֹר תְּפִלִּין, דְּתַנְיָא: קָטָן הַיּוֹדֵעַ לִשְׁמוֹר תְּפִלִּין — אָבִיו לוֹקֵחַ לוֹ תְּפִלִּין.</div>
+    <div class="trans" data-when="he">״הכל חייבין בתפילין״ — את מי בא לרבות? לרבות קטן היודע לשמור על קדושת התפילין (שלא יכניסן למקום מטונף ולא יעשה בהן דבר הפוגע בקדושתן); שכך שנינו בברייתא: קטן היודע לשמור תפילין — אביו קונה לו תפילין.</div>
+    <div class="trans" data-when="en">The Gemara asks: What is added by the ruling of a baraita: Everyone is obligated in the mitzva of phylacteries? The Gemara answers that it serves to add a minor who knows how to preserve the sanctity of phylacteries by maintaining a state of bodily cleanliness. As it is taught in a baraita: With regard to a minor who knows how to preserve the sanctity of phylacteries in a state of cleanliness, his father purchases phylacteries for him.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-4">
+  <h2><span class="badge"><span data-when="he">סוגיה 4</span><span data-when="en">Sugya 4</span></span>
+      <span data-when="he">הכל חייבין בראיה — חציו עבד, חיגר, סומא באחת מעיניו</span><span data-when="en">Everyone is obligated in re’iya — half-slave, lame, blind in one eye</span>
+      <span class="ref">Arakhin 2b:8-2b:16</span></h2>
+  <div class="lead"><span data-when="he">ראיה — החיוב לעלות לבית המקדש בשלושה רגלים. ׳הכל׳ בא לרבות חציו עבד וחציו בן חורין; לרבינא הפוטרו מציעים חיגר שנתרפא, ולמאן דאמר ׳כולן תשלומין לראשון׳ — סומא באחת מעיניו. ולבסוף חוזרים לחציו עבד: רבינא כמשנה ראשונה, ואחרי שחזרו בית הלל לדברי בית שמאי — חייב בראיה.</span><span data-when="en">Re’iya — the duty to go up to the Temple on the three Festivals. “Everyone” includes a half-slave half-free man; for Ravina, who exempts him, it is a lame man healed — and for the view that all days make up for the first, one blind in one eye. Finally it returns to the half-slave: Ravina follows the first Mishnah, and once Beit Hillel came round to Beit Shammai he is obligated.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① קושיא: ׳הכל חייבין בראיה׳ — את מי בא לרבות?"}:::question
+  A1["① תירוץ: חציו עבד וחציו בן חורין"]:::answer
+  Q2{"② ולרבינא הפוטר חציו עבד — את מי?"}:::question
+  A2["② חיגר ביום ראשון שנתרפא ביום שני"]:::answer
+  Q3{"③ קושיא: טוב לבעל ׳תשלומין זה לזה׳; ולבעל ׳כולן תשלומין לראשון׳ — את מי?"}:::question
+  A3["④ תירוץ: סומא באחת מעיניו — ודלא כהאי תנא"]:::answer
+  S1["⑤ יוחנן בן דהבאי בשם ר׳ יהודה: סומא באחת פטור — ׳יראה׳ ׳יראה׳: בשתי עיניו"]:::statement
+  A4["⑥ איבעית אימא: לעולם חציו עבד; רבינא — משנה ראשונה, כאן — משנה אחרונה"]:::answer
+  S2["⑦ בית הלל: עובד את רבו יום אחד ואת עצמו יום אחד"]:::statement
+  Q4{"⑧ בית שמאי: את עצמו לא תיקנתם — אינו יכול לישא לא שפחה ולא בת חורין"}:::question
+  C1["⑨ כופין את רבו לשחררו, וחזרו בית הלל — משנה אחרונה: חייב בראיה"]:::conclusion
+  Q1 -->|תירוץ| A1
+  A1 -.->|ולרבינא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -.->|הניחא| Q3
+  Q3 -->|תירוץ| A3
+  A3 -->|דתניא| S1
+  Q2 -->|איבעית אימא| A4
+  A4 -->|דתנן| S2
+  S2 -.->|בית שמאי| Q4
+  Q4 -->|מסקנה| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① Question: “everyone is obligated in re’iya” — to include whom?"}:::question
+  A1["① Answer: one who is half-slave, half-free"]:::answer
+  Q2{"② And for Ravina, who exempts a half-slave — whom?"}:::question
+  A2["② One lame on the first day and healed on the second"]:::answer
+  Q3{"③ Question: fine if each day makes up for the one before; if all make up for the first — whom?"}:::question
+  A3["④ Answer: one blind in one eye — not like this tanna"]:::answer
+  S1["⑤ Yoḥanan b. Dahavai for R. Yehuda: blind in one eye is exempt — “see”/“be seen”: with both eyes"]:::statement
+  A4["⑥ Alternatively: really the half-slave; Ravina — first Mishnah, here — final Mishnah"]:::answer
+  S2["⑦ Beit Hillel: he serves his master one day and himself one day"]:::statement
+  Q4{"⑧ Beit Shammai: you have not fixed his own lot — he can marry neither a maidservant nor a free woman"}:::question
+  C1["⑨ His master is forced to free him, and Beit Hillel retracted — the final Mishnah: he is obligated"]:::conclusion
+  Q1 -->|answer| A1
+  A1 -.->|Ravina| Q2
+  Q2 -->|answer| A2
+  A2 -.->|but| Q3
+  Q3 -->|answer| A3
+  A3 -->|as taught| S1
+  Q2 -->|alternatively| A4
+  A4 -->|as we learned| S2
+  S2 -.->|Beit Shammai| Q4
+  Q4 -->|outcome| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① ״הַכֹּל חַיָּיבִין בִּרְאִיָּיה״ — לְאֵיתוֹיֵי מַאי?"}:::question
+  A1["① לְאֵיתוֹיֵי מִי שֶׁחֶצְיוֹ עֶבֶד וְחֶצְיוֹ בֶּן חוֹרִין"]:::answer
+  Q2{"② וּלְרָבִינָא דְּאָמַר: מִי שֶׁחֶצְיוֹ עֶבֶד וְחֶצְיוֹ בֶּן חוֹרִין פָּטוּר מִן הָרְאִיָּיה"}:::question
+  A2["② לְאֵיתוֹיֵי חִיגֵּר בְּיוֹם רִאשׁוֹן וְנִתְפַּשֵּׁט בְּיוֹם שֵׁנִי"]:::answer
+  Q3{"③ הָנִיחָא לְמַאן דְּאָמַר: כּוּלָּן תַּשְׁלוּמִין זֶה לָזֶה … אֶלָּא לְמַאן דְּאָמַר: כּוּלָּן תַּשְׁלוּמִין לָרִאשׁוֹן — לְאֵיתוֹיֵי מַאי?"}:::question
+  A3["④ לְאֵיתוֹיֵי סוּמָא בְּאַחַת מֵעֵינָיו, וּדְלָא כִּי הַאי תַּנָּא"]:::answer
+  S1["⑤ סוּמָא בְּאַחַת מֵעֵינָיו פָּטוּר מִן הָרְאִיָּיה … מַה לִּרְאוֹת בִּשְׁתֵּי עֵינָיו — אַף לֵירָאוֹת בִּשְׁתֵּי עֵינָיו"]:::statement
+  A4["⑥ לְעוֹלָם לְאֵיתוֹיֵי מִי שֶׁחֶצְיוֹ עֶבֶד וְחֶצְיוֹ בֶּן חוֹרִין … כָּאן בְּמִשְׁנָה רִאשׁוֹנָה, כָּאן בְּמִשְׁנָה אַחֲרוֹנָה"]:::answer
+  S2["⑦ עוֹבֵד אֶת רַבּוֹ יוֹם אֶחָד, וְאֶת עַצְמוֹ יוֹם אֶחָד, דִּבְרֵי בֵּית הִלֵּל"]:::statement
+  Q4{"⑧ תִּיקַּנְתֶּם אֶת רַבּוֹ, וְאֶת עַצְמוֹ לֹא תִּיקַּנְתֶּם? … ״לֹא תֹהוּ בְרָאָהּ לָשֶׁבֶת יְצָרָהּ״"}:::question
+  C1["⑨ כּוֹפִין אֶת רַבּוֹ וְעוֹשֶׂה אוֹתוֹ בֶּן חוֹרִין … וְחָזְרוּ בֵּית הִלֵּל לְהוֹרוֹת כְּדִבְרֵי בֵּית שַׁמַּאי"]:::conclusion
+  Q1 -->|תירוץ| A1
+  A1 -.->|ולרבינא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -.->|הניחא| Q3
+  Q3 -->|תירוץ| A3
+  A3 -->|דתניא| S1
+  Q2 -->|איבעית אימא| A4
+  A4 -->|דתנן| S2
+  S2 -.->|בית שמאי| Q4
+  Q4 -->|מסקנה| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:8</span></div>
+    <div class="orig">״הַכֹּל חַיָּיבִין בִּרְאִיָּיה״ — לְאֵיתוֹיֵי מַאי? לְאֵיתוֹיֵי מִי שֶׁחֶצְיוֹ עֶבֶד וְחֶצְיוֹ בֶּן חוֹרִין.</div>
+    <div class="trans" data-when="he">״הכל חייבין בראיה״ (החיוב לעלות לבית המקדש בשלושה רגלים: פסח, שבועות וסוכות) — את מי בא לרבות? לרבות מי שחציו עבד וחציו בן חורין: עבד כנעני של שני שותפים, שאחד מהם שחררו — חציו בן חורין וחציו עדיין עבד של השותף השני; עבד גמור פטור מראיה, אבל זה חייב.</div>
+    <div class="trans" data-when="en">§ The Gemara further inquires: What is added by the statement of the mishna (Ḥagiga 2a): Everyone is obligated in the mitzva of appearance, i.e., the obligation to appear in the Temple and to sacrifice an offering on the three pilgrimage Festivals. The Gemara answers: The mishna serves to add one who is a half-slave half-freeman, e.g., a Canaanite slave who was owned jointly, and only one of his owners freed him.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:9</span></div>
+    <div class="orig">וּלְרָבִינָא דְּאָמַר: מִי שֶׁחֶצְיוֹ עֶבֶד וְחֶצְיוֹ בֶּן חוֹרִין פָּטוּר מִן הָרְאִיָּיה, לְאֵיתוֹיֵי חִיגֵּר בְּיוֹם רִאשׁוֹן וְנִתְפַּשֵּׁט בְּיוֹם שֵׁנִי.</div>
+    <div class="trans" data-when="he">ולרבינא, שאמר: מי שחציו עבד וחציו בן חורין פטור מן הראיה — את מי בא לרבות? לרבות מי שהיה חיגר ביום הראשון של החג ונתרפא ביום השני — שחייב בראיה.</div>
+    <div class="trans" data-when="en">The Gemara explains: And according to the opinion of Ravina, who said: One who is half-slave half-freeman is exempt from the mitzva of appearance in the Temple, that clause serves to add one who was lame on the first day of the Festival and was unable to travel, and was therefore exempt at the time, but who was healed on the second day of the Festival. This man is obligated to appear in the Temple before the end of the Festival.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:10</span></div>
+    <div class="orig">הָנִיחָא לְמַאן דְּאָמַר: כּוּלָּן תַּשְׁלוּמִין זֶה לָזֶה, אֶלָּא לְמַאן דְּאָמַר: כּוּלָּן תַּשְׁלוּמִין לָרִאשׁוֹן — לְאֵיתוֹיֵי מַאי?</div>
+    <div class="trans" data-when="he">קושיא: (במשנה שנינו: מי שלא חג ביום הראשון — חוגג והולך כל הרגל, ושאר הימים הם תשלומין.) זה טוב לשיטה ש״כולן תשלומין זה לזה״ — היום השני תשלומין לראשון, השלישי לשני וכן הלאה, כך שבכל יום יש חיוב ראיה חדש, ומי שנתרפא ביום השני חייב. אבל לשיטה ש״כולן תשלומין לראשון״ — מי שהיה חיגר ביום הראשון פטור, וממילא פטור בכל הימים שאחריו; ואם כן ״הכל״ — את מי בא לרבות?</div>
+    <div class="trans" data-when="en">The Gemara asks: This works out well according to the one who says that all seven days of a Festival rectify one another, i.e., the obligation to appear applies equally to all days of the Festival, not just the first. Consequently, one who was exempt on the first day is nevertheless obligated on the second day. But according to the one who says that the main obligation is on the first day and that all the remaining days merely rectify the first day, a person who was lame on the first day of the Festival remains exempt throughout the rest of the Festival. If so, what does the statement of the mishna in Ḥagiga 2a serve to add?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:11</span></div>
+    <div class="orig">לְאֵיתוֹיֵי סוּמָא בְּאַחַת מֵעֵינָיו, וּדְלָא כִּי הַאי תַּנָּא.</div>
+    <div class="trans" data-when="he">לרבות סומא באחת מעיניו (שחייב בראיה); ודלא כתנא הזה —</div>
+    <div class="trans" data-when="en">The Gemara answers: It serves to add one who is blind in one of his eyes, and teaches that he is obligated to appear in the Temple, whereas one who is entirely blind is exempt. The Gemara notes: And this ruling is not in accordance with the opinion of this tanna, Rabbi Yehuda.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:12</span></div>
+    <div class="orig">דְּתַנְיָא, יוֹחָנָן בֶּן דַּהֲבַאי אוֹמֵר מִשּׁוּם רַבִּי יְהוּדָה: סוּמָא בְּאַחַת מֵעֵינָיו פָּטוּר מִן הָרְאִיָּיה, שֶׁנֶּאֱמַר: ״יִרְאֶה״ ״יֵרָאֶה״, כְּדֶרֶךְ שֶׁבָּא לִרְאוֹת כָּךְ בָּא לֵירָאוֹת, מַה לִּרְאוֹת בִּשְׁתֵּי עֵינָיו — אַף לֵירָאוֹת בִּשְׁתֵּי עֵינָיו.</div>
+    <div class="trans" data-when="he">שכך שנינו בברייתא: יוחנן בן דהבאי אומר משום רבי יהודה: סומא באחת מעיניו פטור מן הראיה, שנאמר ״יֵרָאֶה״ (כך נקרא — ייראה, ייראו פניו), ונכתב שאפשר לקרוא ״יִרְאֶה״ (יראה, יביט): כדרך שבא לראות, כך בא להיראות. ה׳ רואה את הבאים בשתי עיניו — אף להיראות לפניו צריך בשתי עיניו; ולכן מי שיש לו עין אחת אינו חייב בראיה.</div>
+    <div class="trans" data-when="en">As it is taught in a baraita that Yoḥanan ben Dahavai says in the name of Rabbi Yehuda: One who is blind in one of his eyes is exempt from the mitzva of appearance, as it is stated: “Three times in the year all your males shall appear [yera’eh] before the Lord God” (Exodus 23:17). According to the way in which the verse is written, without vocalization, it can be read as yireh, meaning: Shall see, instead of yera’eh, meaning: Shall appear. This teaches that in the same manner that one comes to see, so he comes to appear, i.e., to be seen: Just as the usual way to see is with both of one’s eyes, so too, the obligation to appear applies only to one who comes with the sight of both his eyes. This is one possible explanation for what is added by the general statement of the mishna in Ḥagiga 2a, according to Ravina.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:13</span></div>
+    <div class="orig">וְאִיבָּעֵית אֵימָא: לְעוֹלָם לְאֵיתוֹיֵי מִי שֶׁחֶצְיוֹ עֶבֶד וְחֶצְיוֹ בֶּן חוֹרִין, וּדְקָא קַשְׁיָא לָךְ דְּרָבִינָא — לָא קַשְׁיָא: כָּאן בְּמִשְׁנָה רִאשׁוֹנָה, כָּאן בְּמִשְׁנָה אַחֲרוֹנָה.</div>
+    <div class="trans" data-when="he">ואם תרצה, אמור: לעולם ״הכל״ בא לרבות מי שחציו עבד וחציו בן חורין (שחייב בראיה), ומה שהקשית מרבינא (שפוטרו) — אינו קשה: כאן (רבינא) כמשנה ראשונה, כאן (״הכל חייבין״) כמשנה אחרונה.</div>
+    <div class="trans" data-when="en">And if you wish, say instead: Actually, that statement serves to include one who is half-slave and half-freeman. And with regard to what was difficult for you according to the opinion of Ravina, that he exempts such a person from the obligation of appearance, it is not difficult: Here the ruling is in accordance with the initial version of the mishna, whereas there it is in accordance with the ultimate version of the mishna.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:14</span></div>
+    <div class="orig">דִּתְנַן: מִי שֶׁחֶצְיוֹ עֶבֶד וְחֶצְיוֹ בֶּן חוֹרִין, עוֹבֵד אֶת רַבּוֹ יוֹם אֶחָד, וְאֶת עַצְמוֹ יוֹם אֶחָד, דִּבְרֵי בֵּית הִלֵּל.</div>
+    <div class="trans" data-when="he">שכך שנינו במשנה: מי שחציו עבד וחציו בן חורין — עובד את רבו יום אחד, ואת עצמו יום אחד (שהרי חציו בן חורין); אלו דברי בית הלל.</div>
+    <div class="trans" data-when="en">As we learned in a mishna (Pesaḥim 88a): One who is half-slave and half-freeman serves his master one day, as he is half a slave, and works for himself one day, since he is half free. This is the statement of Beit Hillel.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:15</span></div>
+    <div class="orig">אָמְרוּ לָהֶם בֵּית שַׁמַּאי: תִּיקַּנְתֶּם אֶת רַבּוֹ, וְאֶת עַצְמוֹ לֹא תִּיקַּנְתֶּם? לִישָּׂא שִׁפְחָה אֵינוֹ יָכוֹל, בַּת חוֹרִין אֵינוֹ יָכוֹל, יִבָּטֵל? וַהֲלֹא לֹא נִבְרָא הָעוֹלָם אֶלָּא לִפְרִיָּה וּרְבִיָּה, שֶׁנֶּאֱמַר: ״לֹא תֹהוּ בְרָאָהּ לָשֶׁבֶת יְצָרָהּ״!</div>
+    <div class="trans" data-when="he">אמרו להם בית שמאי: תיקנתם את רבו, ואת עצמו לא תיקנתם? מה יהיה עם נישואיו? לשאת שפחה (כנענית) אינו יכול — שחציו בן חורין, והרי הוא יהודי גמור; לשאת בת חורין (יהודייה) אינו יכול — שחציו עדיין עבד. וכי ייבטל ולא יישא כלל? והלא לא נברא העולם אלא לפריה ורביה, שנאמר: ״לא תהו בראה, לשבת יצרה״ — לא ברא ה׳ את העולם שיהיה ריק, אלא ליישוב.</div>
+    <div class="trans" data-when="en">Beit Shammai said to them: You have thereby remedied the situation of his master, who fully derives benefit from all his rights to the slave, but you have not remedied his own situation. How so? He cannot marry a maidservant, as half of him is free, and a free Jew may not marry a Canaanite maidservant. He is also unable to marry a free woman, as half of him is still a slave, and a Jewish woman may not marry a Canaanite slave. And if you say he should be idle, i.e., refrain from marrying, but isn’t it true that the world was created only for procreation, as it is stated: “For so said the Lord that created the heavens…Who formed the earth and made it, He established it. He did not create it to be a waste; He formed it to be inhabited” (Isaiah 45:18)?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">9</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:16</span></div>
+    <div class="orig">אֶלָּא, מִפְּנֵי תִּיקּוּן הָעוֹלָם, כּוֹפִין אֶת רַבּוֹ וְעוֹשֶׂה אוֹתוֹ בֶּן חוֹרִין, וְכוֹתֵב שְׁטָר עַל חֲצִי דָּמָיו, וְחָזְרוּ בֵּית הִלֵּל לְהוֹרוֹת כְּדִבְרֵי בֵּית שַׁמַּאי.</div>
+    <div class="trans" data-when="he">אלא, מפני תיקון העולם — כופים את רבו ומשחרר אותו לבן חורין, וכותב (העבד) שטר על חצי דמיו, שהוא חייב לרבו. ולאחר שהסבירו בית שמאי את דבריהם, חזרו בית הלל להורות כדברי בית שמאי — וזו ״משנה אחרונה״; ולפיה, שבה מסכימים בית שמאי ובית הלל, גם לרבינא חציו עבד וחציו בן חורין חייב בראיה.</div>
+    <div class="trans" data-when="en">Rather, for the betterment of the world, i.e., so that the slave will be able to engage in procreation, the court forces his master to make him a freeman by emancipating the half that he owns. And the slave writes a bill to his master accepting responsibility to pay half his value to him over time, as currently he has no property with which to redeem himself. And Beit Hillel ultimately retracted their opinion, to rule in accordance with the statement of Beit Shammai that a half-slave must be emancipated. The ruling of the mishna that a half-slave must appear in the Temple is in accordance with this opinion, which holds that the master must free him. Ravina’s statement that he is not obligated to appear in the Temple is in accordance with the initial mishna, according to which Beit Hillel held that the master is not forced to free the half-slave.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-5">
+  <h2><span class="badge"><span data-when="he">סוגיה 5</span><span data-when="en">Sugya 5</span></span>
+      <span data-when="he">שופר, מגילה וזימון</span><span data-when="en">Shofar, Megilla and zimmun</span>
+      <span class="ref">Arakhin 2b:17-3a:3</span></h2>
+  <div class="lead"><span data-when="he">עוד ׳הכל׳: בשופר — קטן שהגיע לחינוך; במגילה — נשים, שאף הן היו באותו הנס; בזימון — נשים ועבדים מזמנים לעצמם, וקטן היודע למי מברכין מצטרף.</span><span data-when="en">More “everyone”: in shofar — a minor who has reached training age; in the Megilla — women, who were also part of the miracle; in zimmun — women and slaves form their own, and a minor who knows to Whom we bless is counted.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① קושיא: ׳הכל חייבין בתקיעת שופר׳ — את מי?"}:::question
+  A1["① קטן שהגיע לחינוך — אין מעכבין אותו מלתקוע"]:::answer
+  Q2{"② קושיא: ׳הכל חייבין במקרא מגילה׳, ׳הכל כשרין לקרות׳ — את מי?"}:::question
+  A2["③ נשים — כרבי יהושע בן לוי: אף הן היו באותו הנס"]:::answer
+  Q3{"④ קושיא: ׳הכל חייבין בזימון׳ — את מי?"}:::question
+  A3["④ נשים ועבדים — מזמנים לעצמם"]:::answer
+  Q4{"⑤ קושיא: ׳הכל מצטרפין לזימון׳ — את מי?"}:::question
+  A4["⑤ קטן היודע למי מברכין — רב נחמן: מזמנין עליו"]:::answer
+  Q1 -->|תירוץ| A1
+  A1 --> Q2
+  Q2 -->|תירוץ| A2
+  A2 --> Q3
+  Q3 -->|תירוץ| A3
+  A3 --> Q4
+  Q4 -->|תירוץ| A4
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① Question: “everyone is obligated in shofar” — whom?"}:::question
+  A1["① A minor at training age — he is not stopped from blowing"]:::answer
+  Q2{"② Question: “everyone is obligated in / fit to read the Megilla” — whom?"}:::question
+  A2["③ Women — per R. Yehoshua b. Levi: they too were in that miracle"]:::answer
+  Q3{"④ Question: “everyone is obligated in zimmun” — whom?"}:::question
+  A3["④ Women and slaves — each form a zimmun of their own"]:::answer
+  Q4{"⑤ Question: “everyone joins a zimmun” — whom?"}:::question
+  A4["⑤ A minor who knows to Whom we bless — Rav Naḥman: he is counted"]:::answer
+  Q1 -->|answer| A1
+  A1 --> Q2
+  Q2 -->|answer| A2
+  A2 --> Q3
+  Q3 -->|answer| A3
+  A3 --> Q4
+  Q4 -->|answer| A4
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① ״הַכֹּל חַיָּיבִין בִּתְקִיעַת שׁוֹפָר״ — לְאֵיתוֹיֵי מַאי?"}:::question
+  A1["① לְאֵיתוֹיֵי קָטָן שֶׁהִגִּיעַ לְחִינּוּךְ … אֵין מְעַכְּבִין אֶת הַקָּטָן מִלִּתְקוֹעַ בְּיוֹם טוֹב"]:::answer
+  Q2{"② ״הַכֹּל חַיָּיבִין בְּמִקְרָא מְגִילָּה״, ״הַכֹּל כְּשֵׁרִין לִקְרוֹת אֶת הַמְּגִילָּה״ — לְאֵיתוֹיֵי"}:::question
+  A2["③ לְאֵתוֹיֵי נָשִׁים … נָשִׁים חַיָּיבוֹת בְּמִקְרָא מְגִילָּה, שֶׁאַף הֵן הָיוּ בְּאוֹתוֹ הַנֵּס"]:::answer
+  Q3{"④ ״הַכֹּל חַיָּיבִין בְּזִימּוּן״ — לְאֵתוֹיֵי מַאי?"}:::question
+  A3["④ לְאֵתוֹיֵי נָשִׁים וַעֲבָדִים … נָשִׁים מְזַמְּנוֹת לְעַצְמָן, וַעֲבָדִים מְזַמְּנִין לְעַצְמָן"]:::answer
+  Q4{"⑤ ״הַכֹּל מִצְטָרְפִין לְזִימּוּן״ — לְאֵתוֹיֵי מַאי?"}:::question
+  A4["⑤ לְאֵתוֹיֵי קָטָן הַיּוֹדֵעַ לְמִי מְבָרְכִין … יוֹדֵעַ לְמִי מְבָרְכִין — מְזַמְּנִין עָלָיו"]:::answer
+  Q1 -->|תירוץ| A1
+  A1 --> Q2
+  Q2 -->|תירוץ| A2
+  A2 --> Q3
+  Q3 -->|תירוץ| A3
+  A3 --> Q4
+  Q4 -->|תירוץ| A4
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:17</span></div>
+    <div class="orig">״הַכֹּל חַיָּיבִין בִּתְקִיעַת שׁוֹפָר״ — לְאֵיתוֹיֵי מַאי? לְאֵיתוֹיֵי קָטָן שֶׁהִגִּיעַ לְחִינּוּךְ, דִּתְנַן: אֵין מְעַכְּבִין אֶת הַקָּטָן מִלִּתְקוֹעַ בְּיוֹם טוֹב.</div>
+    <div class="trans" data-when="he">״הכל חייבין בתקיעת שופר״ — את מי בא לרבות? לרבות קטן שהגיע לחינוך; שכך שנינו במשנה: אין מעכבים את הקטן מלתקוע ביום טוב (ואף מעודדים ועוזרים לו, כהמשך המשנה).</div>
+    <div class="trans" data-when="en">§ The Gemara asks: What is added by the statement of the baraita: Everyone is obligated to sound the shofar? The Gemara answers: This serves to add a minor who reached the age of training in mitzvot. As we learned in a mishna (Rosh HaShana 32b): One need not prevent minors from sounding the shofar on the festival of Rosh HaShana, despite the fact that they are not obligated in mitzvot.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ב׳ ב — Arakhin 2b:18</span></div>
+    <div class="orig">״הַכֹּל חַיָּיבִין בְּמִקְרָא מְגִילָּה״, ״הַכֹּל כְּשֵׁרִין לִקְרוֹת אֶת הַמְּגִילָּה״ — לְאֵיתוֹיֵי</div>
+    <div class="trans" data-when="he">״הכל חייבין במקרא מגילה״ (בברייתא), ״הכל כשרין לקרות את המגילה״ (במשנה) — באים לרבות</div>
+    <div class="trans" data-when="en">The Gemara asks: With regard to the ruling of the baraita: Everyone is obligated in the mitzva of reading the Megilla, the Scroll of Esther, and the statement of the mishna (Megilla 19b): Everyone is fit to read the Megilla, these serve to add</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ג׳ א — Arakhin 3a:1</span></div>
+    <div class="orig">מַאי? לְאֵתוֹיֵי נָשִׁים, וְכִדְרַבִּי יְהוֹשֻׁעַ בֶּן לֵוִי, דְּאָמַר רַבִּי יְהוֹשֻׁעַ בֶּן לֵוִי: נָשִׁים חַיָּיבוֹת בְּמִקְרָא מְגִילָּה, שֶׁאַף הֵן הָיוּ בְּאוֹתוֹ הַנֵּס.</div>
+    <div class="trans" data-when="he">— את מי? לרבות נשים: שחייבות, ואף כשרות לקרוא את המגילה לאנשים; וכרבי יהושע בן לוי, שאמר רבי יהושע בן לוי: נשים חייבות במקרא מגילה, שאף הן היו באותו הנס.</div>
+    <div class="trans" data-when="en">what? The Gemara answers: They serve to add women, and this is in accordance with the opinion of Rabbi Yehoshua ben Levi. As Rabbi Yehoshua ben Levi says: Women are obligated in the mitzva of reading the Megilla, as they too were participants in that miracle.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ג׳ א — Arakhin 3a:2</span></div>
+    <div class="orig">״הַכֹּל חַיָּיבִין בְּזִימּוּן״ — לְאֵתוֹיֵי מַאי? לְאֵתוֹיֵי נָשִׁים וַעֲבָדִים, דְּתַנְיָא: נָשִׁים מְזַמְּנוֹת לְעַצְמָן, וַעֲבָדִים מְזַמְּנִין לְעַצְמָן.</div>
+    <div class="trans" data-when="he">״הכל חייבין בזימון״ (שלושה שאכלו יחד חייבים לזמן) — את מי בא לרבות? לרבות נשים ועבדים; שכך שנינו בברייתא: נשים מזמנות לעצמן, ועבדים מזמנים לעצמם — אך אינם מצטרפים אלו עם אלו או עם אנשים, שכפי שמפרש רש״י, יש חלקים בברכת המזון שאינם שייכים לנשים ולעבדים.</div>
+    <div class="trans" data-when="en">The Gemara asks: What is added by the ruling of the baraita: Everyone is obligated to form a zimmun and recite Grace after Meals as a group? The Gemara answers: The baraita serves to add women and slaves. As it is taught in a baraita: Women form a zimmun for themselves and slaves form a zimmun for themselves.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ג׳ א — Arakhin 3a:3</span></div>
+    <div class="orig">״הַכֹּל מִצְטָרְפִין לְזִימּוּן״ — לְאֵתוֹיֵי מַאי? לְאֵתוֹיֵי קָטָן הַיּוֹדֵעַ לְמִי מְבָרְכִין, דְּאָמַר רַב נַחְמָן: יוֹדֵעַ לְמִי מְבָרְכִין — מְזַמְּנִין עָלָיו.</div>
+    <div class="trans" data-when="he">״הכל מצטרפין לזימון״ — את מי בא לרבות? לרבות קטן היודע למי מברכים (שמודים לה׳); שאמר רב נחמן: היודע למי מברכים — מזמנים עליו (שניים גדולים וקטן זה מצטרפים לזימון).</div>
+    <div class="trans" data-when="en">The Gemara further inquires: What is added by the baraita: Everyone is included in a zimmun? This serves to add a minor who knows to Whom one recites a blessing. As Rav Naḥman says: A minor who knows to Whom one recites a blessing is included in a zimmun.</div>
+  </div>
+</section>
+
+  <footer>
+    <span data-when="he">נבנה ממקור ספריא (Sefaria) · מהדורת William Davidson · המפה היא סיכום לימודי ואינה תחליף ללימוד המקור</span>
+    <span data-when="en">Built from Sefaria · William Davidson Edition · this map is a study aid, not a substitute for the source</span>
+  </footer>
+</div>
+
+<button class="report-pill" type="button" data-feedback-path="/feedback"></button>
+<div class="report-modal" role="dialog" aria-modal="true">
+  <div class="report-dialog">
+    <button class="report-close" type="button" aria-label="close">×</button>
+    <iframe title="report a correction" src="about:blank"></iframe>
+  </div>
+</div>
+
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad:false, securityLevel:'loose', theme:'base',
+    themeVariables:{ fontFamily:'Frank Ruhl Libre, Heebo, serif', fontSize:'15px' },
+    flowchart:{ htmlLabels:true, useMaxWidth:true, curve:'basis', nodeSpacing:45, rankSpacing:55 }
+  });
+
+  const meta = (n) => document.querySelector('meta[name="' + n + '"]')?.content || '';
+  // page language defaults from the URL's trailing /he|/en leaf (ADR 0006), else he.
+  let pageLang = ((location.pathname.match(/\/(he|en)\/?$/i) || [])[1] || 'he').toLowerCase();
+
+  const LABELS = {
+    he:{ showOrig:'הצג ארמית (מקור) ⇄', showMeaning:'הצג עברית ⇄', report:'דווחו על טעות' },
+    en:{ showOrig:'Show Aramaic (source) ⇄', showMeaning:'Show English ⇄', report:'Report a correction' }
+  };
+
+  let _seq = 0;
+  async function renderChart(chart){
+    const view = chart.dataset.view || 'meaning';            // 'meaning' | 'original'
+    const lang = view === 'original' ? 'ar' : pageLang;
+    const holder = chart.querySelector('.src-' + lang) || chart.querySelector('.src-he');
+    const target = chart.querySelector('.mermaid-target');
+    if(!holder || !target) return;
+    try{
+      const { svg, bindFunctions } = await mermaid.render('mm' + (_seq++), holder.textContent.trim());
+      target.innerHTML = svg;
+      if(bindFunctions) bindFunctions(target);              // overview click→section links
+    }catch(e){
+      target.innerHTML = '<pre style="color:#b91c1c;direction:ltr;text-align:left">Mermaid error: ' + (e && e.message || e) + '</pre>';
+    }
+    target.style.direction = (lang === 'en') ? 'ltr' : 'rtl';
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn) btn.textContent = (view === 'original') ? LABELS[pageLang].showMeaning : LABELS[pageLang].showOrig;
+  }
+
+  function applyPageLang(){
+    // page language is path-driven (/he|/en) at load — no on-page switch.
+    document.documentElement.lang = pageLang;
+    document.documentElement.dir = (pageLang === 'he') ? 'rtl' : 'ltr';
+    document.body.dataset.lang = pageLang;
+    const rp = document.querySelector('.report-pill');
+    if(rp) rp.textContent = LABELS[pageLang].report;
+    for(const chart of document.querySelectorAll('.chart')) renderChart(chart);
+  }
+
+  // wire per-chart toggles (only charts that actually carry an Aramaic source)
+  for(const chart of document.querySelectorAll('.chart')){
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn && chart.querySelector('.src-ar')){
+      btn.addEventListener('click', () => {
+        chart.dataset.view = (chart.dataset.view === 'original') ? 'meaning' : 'original';
+        renderChart(chart);
+      });
+    } else if(btn){ btn.remove(); }   // e.g. the overview has no Aramaic original
+  }
+
+  // report-a-correction modal (iframe lazy-loaded; ref from metadata, lang = page lang;
+  // embed=1 signals the site to render /feedback in chrome-free embed mode for the modal)
+  const pill = document.querySelector('.report-pill');
+  const modal = document.querySelector('.report-modal');
+  if(pill && modal){
+    const frame = modal.querySelector('iframe');
+    const base = pill.dataset.feedbackPath || '/feedback';
+    const open = () => {
+      const ref = encodeURIComponent(meta('gemara-map:sefaria-ref'));
+      frame.src = base + '?ref=' + ref + '&lang=' + pageLang + '&embed=1';
+      modal.classList.add('open');
+    };
+    const close = () => { modal.classList.remove('open'); frame.src = 'about:blank'; };
+    pill.addEventListener('click', open);
+    modal.addEventListener('click', (e) => { if(e.target === modal) close(); });
+    modal.querySelector('.report-close')?.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape') close(); });
+  }
+
+  applyPageLang();
+</script>
+
+
+<style id="xref-crosslink-style">
+  /* Cross-link: shapes <-> their reference entries + mobile toggle visibility.
+     Behavior layered on the existing circled-numeral (①) <-> .num correspondence;
+     no authored-content change. */
+  section.sugya .chart .node,
+  section.sugya .chart .node * { cursor: pointer; }
+  section.sugya .quote > div:first-child { cursor: pointer; }
+  section.sugya .quote > div:first-child:hover .ref { text-decoration: underline; }
+  /* On touch devices the meaning<->original toggle should stay faint/translucent
+     (like the "report a correction" pill), not solid. The template bumps it to
+     full opacity on :hover/:focus — which a tap latches on mobile, leaving it
+     stuck opaque — so pin it transparent and neutralize that bump here. */
+  @media (hover: none) {
+    .chart .lang-toggle,
+    .chart .lang-toggle:hover,
+    .chart .lang-toggle:focus,
+    .chart .lang-toggle:focus-visible {
+      opacity: .55;
+      color: var(--ink-2);
+      border-color: var(--border);
+    }
+  }
+  @keyframes xref-cite-flash {
+    0%   { background: #fde68a; }
+    100% { background: transparent; }
+  }
+  .xref-flash-cite { animation: xref-cite-flash 1.3s ease-out; border-radius: 4px; }
+  @keyframes xref-node-flash {
+    0%, 100% { filter: none; }
+    35%      { filter: drop-shadow(0 0 0.5rem #d97706); }
+  }
+  .xref-flash-node { animation: xref-node-flash 1.2s ease-out; }
+  @media (prefers-reduced-motion: reduce) {
+    .xref-flash-cite, .xref-flash-node { animation: none; }
+  }
+</style>
+<script id="xref-crosslink">
+(function () {
+  // Circled numerals ①..⑳ (U+2460..U+2473) -> 1..20
+  var CIRCLED = {};
+  for (var i = 0; i < 20; i++) CIRCLED[String.fromCharCode(0x2460 + i)] = i + 1;
+
+  function numFromText(t) {
+    if (!t) return null;
+    for (var i = 0; i < t.length; i++) {
+      if (CIRCLED[t.charAt(i)] != null) return CIRCLED[t.charAt(i)];
+    }
+    return null;
+  }
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function scrollToEl(el) {
+    if (el) el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }
+  function flash(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.getBoundingClientRect();   // restart the animation
+    el.classList.add(cls);
+    setTimeout(function () { el.classList.remove(cls); }, 1400);
+  }
+  function nodeAncestor(chart, target) {
+    var el = target;
+    while (el && el !== chart) {
+      if (el.classList && el.classList.contains('node')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function findNode(chart, n) {
+    var ns = chart.querySelectorAll('.node');
+    for (var i = 0; i < ns.length; i++) {
+      if (numFromText(ns[i].textContent) === n) return ns[i];
+    }
+    return null;
+  }
+  function findQuote(sec, n) {
+    var qs = sec.querySelectorAll('.quote');
+    for (var i = 0; i < qs.length; i++) {
+      var b = qs[i].querySelector('.num');
+      if (b && parseInt(b.textContent, 10) === n) return qs[i];
+    }
+    return null;
+  }
+  function selectionInside(el) {
+    var s = window.getSelection && window.getSelection();
+    return !!(s && !s.isCollapsed && s.anchorNode && el.contains(s.anchorNode));
+  }
+  function isToggle(t) { return !!(t && t.closest && t.closest('.lang-toggle')); }
+
+  function wire(sec) {
+    var chart = sec.querySelector('.chart');
+    if (!chart || chart.getAttribute('data-xref') === '1') return;
+    chart.setAttribute('data-xref', '1');
+
+    // Shape -> citation. Delegated on the stable .chart container, so it
+    // survives the meaning<->original re-render with no re-binding. Pointer
+    // events + a tap test (ignore drags/scrolls) make it work for touch as
+    // well as mouse — plain `click` does not fire on SVG nodes in iOS Safari.
+    function go(node) {
+      if (!node) return;
+      var n = numFromText(node.textContent);
+      if (n == null) return;
+      var q = findQuote(sec, n);
+      if (q) { scrollToEl(q); flash(q, 'xref-flash-cite'); }
+    }
+    if (window.PointerEvent) {
+      var sx = 0, sy = 0, moved = false, downNode = null;
+      chart.addEventListener('pointerdown', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        downNode = nodeAncestor(chart, e.target);
+        sx = e.clientX; sy = e.clientY; moved = false;
+      }, true);
+      chart.addEventListener('pointermove', function (e) {
+        if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) moved = true;
+      }, true);
+      chart.addEventListener('pointerup', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        var up = nodeAncestor(chart, e.target);
+        if (!moved && up && up === downNode) go(up);
+        downNode = null;
+      }, true);
+      chart.addEventListener('pointercancel', function () { downNode = null; });
+    } else {
+      chart.addEventListener('click', function (e) {
+        if (isToggle(e.target)) return;
+        go(nodeAncestor(chart, e.target));
+      });
+    }
+
+    // Citation head line (number badge + ref) -> its shape. Delegated on the
+    // section; body text (orig/translation) stays selectable. `click` is fine
+    // here — the head line is ordinary HTML, which taps fine on mobile.
+    sec.addEventListener('click', function (e) {
+      var quote = e.target.closest && e.target.closest('.quote');
+      if (!quote) return;
+      var head = quote.firstElementChild;
+      if (!head || !head.contains(e.target)) return;   // clicked the body text
+      if (selectionInside(head)) return;
+      var b = head.querySelector('.num');
+      if (!b) return;
+      var n = parseInt(b.textContent, 10);
+      if (isNaN(n)) return;
+      var node = findNode(chart, n);
+      if (node) { scrollToEl(node); flash(node, 'xref-flash-node'); }
+    });
+  }
+
+  function start() {
+    var secs = document.querySelectorAll('section.sugya');
+    for (var i = 0; i < secs.length; i++) wire(secs[i]);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
+</script>
+
+</body>
+</html>
