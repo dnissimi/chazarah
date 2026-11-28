@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<!--
+  gemara-map template — bilingual (HE⇄EN), site-aligned, self-describing.
+  Fill the placeholders and write the result as one self-contained .html file
+  that serves both /he and /en (ADR 0006: client JS defaults from the URL leaf).
+
+  TWO orthogonal toggles:
+   - page HE⇄EN (whole page): the authored layer — node "meaning" labels, the
+     citation translation column, and all chrome. Default from the URL's trailing
+     /he|/en (fallback he); also flips <html lang>/dir.
+   - per-chart meaning⇄original: flips that chart's node labels to the VERBATIM
+     Aramaic original (available on both language pages).
+  ⇒ each sugya chart carries THREE graph sources: src-he, src-en, src-ar.
+
+  Placeholders:
+    META          -> the gemara-map: <meta> block + <meta name="description"> (he blurb).
+    TITLE         -> structural <title> (Hebrew).
+    TITLE_HE / TITLE_EN, SUBTITLE_HE / SUBTITLE_EN, TAKEAWAY_HE / TAKEAWAY_EN.
+    OVERVIEW      -> overview <section> (src-he + src-en, no toggle) or "" for a single sugya.
+    SECTIONS      -> one sugya section per sugya (see SKILL.md for the shape).
+    FEEDBACK      -> the report-a-correction pill+modal markup, or "" when no feedback_path.
+  (All written WITHOUT the double-brace tokens in this comment on purpose, so a
+  global string-replace won't match here. The live tokens appear once below.)
+-->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מפת הסוגיא — ערכין י׳</title>
+<meta name="description" content="המשנה קובעת את מספר התקיעות וכלי השיר במקדש; ר׳ יהודה חולק כי לדעתו תקיעה־תרועה־תקיעה הן אחת. שנים עשר ימי החליל הם ימי ההלל השלם, ומכאן מה מחייב הלל — קרבנות חלוקים, ׳מועד׳, קדושת מלאכה או נס — ולמה לא בר״ה, יוה״כ ופורים. ולבסוף: כלי המקדש המקוריים היו הטובים ביותר, וכל ניסיון לשפרם גרע.">
+<meta name="gemara-map:corpus" content="talmud">
+<meta name="gemara-map:book" content="arakhin">
+<meta name="gemara-map:location" content="10">
+<meta name="gemara-map:sefaria-ref" content="Arakhin 10">
+<meta name="gemara-map:topic-he" content="תקיעות, כלי שיר והלל במקדש">
+<meta name="gemara-map:topic-en" content="Temple trumpets, flutes and Hallel">
+<meta name="gemara-map:title-he" content="מפת הסוגיא — ערכין י׳">
+<meta name="gemara-map:title-en" content="Sugya map — Arakhin 10">
+<meta name="gemara-map:blurb-he" content="המשנה קובעת את מספר התקיעות וכלי השיר במקדש; ר׳ יהודה חולק כי לדעתו תקיעה־תרועה־תקיעה הן אחת. שנים עשר ימי החליל הם ימי ההלל השלם, ומכאן מה מחייב הלל — קרבנות חלוקים, ׳מועד׳, קדושת מלאכה או נס — ולמה לא בר״ה, יוה״כ ופורים. ולבסוף: כלי המקדש המקוריים היו הטובים ביותר, וכל ניסיון לשפרם גרע.">
+<meta name="gemara-map:blurb-en" content="The Mishnah fixes the number of Temple trumpet blasts and instruments; R. Yehuda differs because for him tekia-terua-tekia is one. The flute’s twelve days are the days of full Hallel, which leads to what calls for Hallel — distinct offerings, an “appointed day,” sanctity against labor, or a miracle — and why not on Rosh HaShana, Yom Kippur and Purim. Finally: the original Temple vessels were the best, and every attempt to improve them detracted.">
+<meta name="gemara-map:sugya-count" content="5">
+<meta name="gemara-map:languages" content="he,en">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=David+Libre:wght@400;500;700&family=Frank+Ruhl+Libre:wght@400;500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* bone palette — aligned to the Chazarah site (src/styles/global.css) */
+    --bg:#f1ece2; --ink:#1c1815; --ink-2:#574f48; --muted:#8a8278;
+    --card:#f8f3e8; --border:#e3dccd;
+    --accent:#2a3a6b; --accent-soft:#3d4f7e;   /* structural chrome only */
+    /* functional node colors — carry meaning, match the legend; do NOT site-align */
+    --mishnah:#fde68a;  --mishnah-line:#b45309;
+    --statement:#e0e7ff;--statement-line:#3730a3;
+    --question:#fecaca; --question-line:#b91c1c;
+    --answer:#bbf7d0;   --answer-line:#15803d;
+    --proof:#ddd6fe;    --proof-line:#6d28d9;
+    --conclusion:#fef08a;--conclusion-line:#a16207;
+    --font-display:'David Libre',Georgia,serif;       /* h1 only (dominant header) */
+    --font-serif:'Frank Ruhl Libre',Georgia,serif;    /* reading content + h2/h3 */
+    --font-body:'Heebo','Segoe UI',Arial,sans-serif;  /* UI/body */
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--font-body); line-height:1.7}
+  body[data-lang="he"]{direction:rtl} body[data-lang="en"]{direction:ltr}
+  /* bilingual chrome: show only the active language */
+  [data-when]{display:none}
+  body[data-lang="he"] [data-when="he"]{display:revert}
+  body[data-lang="en"] [data-when="en"]{display:revert}
+
+  .wrap{max-width:1040px; margin:0 auto; padding:28px 20px 110px}
+  header{text-align:center; margin-bottom:18px}
+  h1{font-family:var(--font-display); font-size:2rem; margin:0 0 6px; color:var(--ink)}
+  .subtitle{color:var(--muted); font-size:.95rem}
+  .takeaway{background:#fffdf6; border:1px solid var(--accent-soft); border-radius:12px; padding:14px 18px; margin:18px 0; font-size:1.05rem}
+  .takeaway b{font-family:var(--font-serif)}
+  .legend{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:16px 0 24px; font-size:.85rem}
+  .legend span.chip{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; border:1px solid var(--border); background:var(--card)}
+  .swatch{width:13px; height:13px; border-radius:3px; display:inline-block}
+  .chart{position:relative; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; overflow-x:auto; box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .mermaid-target{display:flex; justify-content:center; min-height:40px}
+  .chart .nodeLabel,.chart .edgeLabel{font-family:var(--font-serif) !important}
+  /* per-chart Aramaic toggle — low-contrast until hover, like .report-pill */
+  .lang-toggle{position:absolute; top:10px; inset-inline-start:10px; z-index:2; cursor:pointer; font-family:var(--font-body); font-size:.72rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:3px 10px; opacity:.4; transition:opacity .15s ease, color .15s ease, border-color .15s ease}
+  .lang-toggle:hover, .lang-toggle:focus-visible{opacity:1; color:var(--accent); border-color:var(--accent); outline:none}
+  .overview h2{text-align:center}
+  section.sugya{margin-top:34px; padding-top:6px}
+  section.sugya h2{font-family:var(--font-serif); margin:0 0 4px; border-bottom:2px solid var(--border); padding-bottom:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .badge{background:var(--accent); color:#fff; font-size:.8rem; font-weight:700; border-radius:999px; padding:2px 12px}
+  section.sugya h2 .ref{margin-inline-start:auto; color:var(--muted); font-size:.8rem; font-weight:400}
+  .lead{color:var(--ink-2); margin:8px 0 14px}
+  h2,h3{font-family:var(--font-serif)}
+  h3{color:var(--muted); margin:18px 0 10px; font-size:1rem}
+  .quote{background:var(--card); border:1px solid var(--border); border-inline-start:5px solid var(--accent); border-radius:10px; padding:12px 16px; margin:0 0 12px}
+  .quote .num{display:inline-block; min-width:1.7em; height:1.7em; line-height:1.7em; text-align:center; background:var(--accent); color:#fff; border-radius:50%; font-weight:700; font-size:.85rem; margin-inline-end:8px}
+  .quote .ref{color:var(--muted); font-size:.8rem}
+  .quote .orig{font-family:var(--font-serif); font-size:1.15rem; margin:6px 0 6px; direction:rtl; text-align:right}
+  .quote .trans{color:var(--ink-2)}
+  .quote .trans[data-when="he"]{direction:rtl; text-align:right}
+  .quote .trans[data-when="en"]{direction:ltr; text-align:left}
+  .quote .trans[data-when="he"]:before{content:"תרגום: "; color:var(--muted); font-weight:500}
+  .quote .trans[data-when="en"]:before{content:"Davidson (Sefaria): "; color:var(--muted); font-weight:500}
+  footer{text-align:center; color:var(--muted); font-size:.8rem; margin-top:44px}
+
+  /* report-a-correction affordance */
+  .report-pill{position:fixed; bottom:16px; inset-inline-end:16px; z-index:20; cursor:pointer; font-family:var(--font-body); font-size:.82rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:8px 16px; box-shadow:0 2px 6px rgba(0,0,0,.08); opacity:.55; transition:opacity .15s}
+  .report-pill:hover{opacity:1; border-color:var(--accent)}
+  .report-modal{position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:rgba(28,24,21,.45)}
+  .report-modal.open{display:flex}
+  .report-dialog{position:relative; width:min(680px,94vw); height:min(720px,90vh); background:var(--card); border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.3); overflow:hidden}
+  .report-dialog iframe{width:100%; height:100%; border:0}
+  .report-close{position:absolute; top:8px; inset-inline-end:10px; z-index:2; cursor:pointer; font-size:1.4rem; line-height:1; border:0; background:transparent; color:var(--ink-2)}
+</style>
+</head>
+<body data-lang="he">
+
+<div class="wrap">
+  <header>
+    <h1><span data-when="he">מפת הסוגיא — ערכין י׳</span><span data-when="en">Sugya map — Arakhin 10</span></h1>
+    <div class="subtitle"><span data-when="he">ערכין י׳ א:ב׳-י״א א:א׳ · Arakhin 10a:2-11a:1 · מקור: ספריא (William Davidson)</span><span data-when="en">Arakhin 10a:2-11a:1 · ערכין י׳ א:ב׳-י״א א:א׳ · Source: Sefaria (William Davidson)</span></div>
+  </header>
+
+  <div class="takeaway">
+    <span data-when="he"><b>שורה תחתונה:</b> המשנה קובעת את מספר התקיעות וכלי השיר במקדש; ר׳ יהודה חולק כי לדעתו תקיעה־תרועה־תקיעה הן אחת. שנים עשר ימי החליל הם ימי ההלל השלם, ומכאן מה מחייב הלל — קרבנות חלוקים, ׳מועד׳, קדושת מלאכה או נס — ולמה לא בר״ה, יוה״כ ופורים. ולבסוף: כלי המקדש המקוריים היו הטובים ביותר, וכל ניסיון לשפרם גרע.</span>
+    <span data-when="en"><b>Bottom line:</b> The Mishnah fixes the number of Temple trumpet blasts and instruments; R. Yehuda differs because for him tekia-terua-tekia is one. The flute’s twelve days are the days of full Hallel, which leads to what calls for Hallel — distinct offerings, an “appointed day,” sanctity against labor, or a miracle — and why not on Rosh HaShana, Yom Kippur and Purim. Finally: the original Temple vessels were the best, and every attempt to improve them detracted.</span>
+  </div>
+
+  <div class="legend">
+    <span class="chip"><i class="swatch" style="background:var(--mishnah)"></i><span data-when="he">משנה</span><span data-when="en">Mishnah</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--statement)"></i><span data-when="he">מימרא / דעה</span><span data-when="en">Statement</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--question)"></i><span data-when="he">קושיא / מיתיבי</span><span data-when="en">Question / objection</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--answer)"></i><span data-when="he">תירוץ / יישוב</span><span data-when="en">Answer</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--proof)"></i><span data-when="he">ראיה / תא שמע</span><span data-when="en">Proof</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--conclusion)"></i><span data-when="he">מסקנה</span><span data-when="en">Conclusion</span></span>
+  </div>
+
+  <section class="overview">
+  <h2><span data-when="he">מפת־על — סדר הסוגיות</span><span data-when="en">Overview — the sugyot in order</span></h2>
+  <div class="chart">
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef mishnah fill:#fde68a,stroke:#b45309,color:#1f2937;
+  O1(["1 · המשנה: תקיעות וכלי השיר במקדש"]):::mishnah
+  O2["2 · מספר התקיעות: ר׳ יהודה ורבנן, ורב כהנא"]:::statement
+  O3["3 · שנים עשר ימי החליל — ימי ההלל השלם"]:::statement
+  O4["4 · חליל ואבוב, וכלי המקדש שתיקונם קלקלם"]:::statement
+  O5["5 · השילוח, ההרדולים והמגריפה"]:::statement
+  O1 --> O2
+  O2 --> O3
+  O3 --> O4
+  O4 --> O5
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+  click O4 "#sugya-4"
+  click O5 "#sugya-5"
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef mishnah fill:#fde68a,stroke:#b45309,color:#1f2937;
+  O1(["1 · The Mishnah: trumpet blasts and Temple instruments"]):::mishnah
+  O2["2 · Counting the blasts: R. Yehuda vs. the Rabbis, and Rav Kahana"]:::statement
+  O3["3 · The flute’s twelve days — the days of full Hallel"]:::statement
+  O4["4 · Ḥalil and abuv, and the Temple vessels that repairs spoiled"]:::statement
+  O5["5 · The Siloam spring, the hirdolim and the magreifa"]:::statement
+  O1 --> O2
+  O2 --> O3
+  O3 --> O4
+  O4 --> O5
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+  click O4 "#sugya-4"
+  click O5 "#sugya-5"
+    </script>
+  </div>
+</section>
+
+  <section class="sugya" id="sugya-1">
+  <h2><span class="badge"><span data-when="he">סוגיה 1</span><span data-when="en">Sugya 1</span></span>
+      <span data-when="he">המשנה: תקיעות וכלי השיר במקדש</span><span data-when="en">The Mishnah: trumpet blasts and Temple instruments</span>
+      <span class="ref">Arakhin 10a:2-10a:4</span></h2>
+  <div class="lead"><span data-when="he">המשנה קובעת מינימום ומקסימום לתקיעות שבכל יום במקדש (21 עד 48, כמפורט במשנה בסוף מסכת סוכה) ולכלי השיר — נבלים וחלילים; מונה את 12 הימים שבהם החליל מכה לפני המזבח; ומביאה מחלוקת מי היו המנגנים.</span><span data-when="en">The Mishnah sets a daily minimum and maximum for the Temple trumpet blasts (21 to 48, detailed in the Mishnah at the end of Sukkah) and for the instruments — lyres and flutes; lists the 12 days on which the flute plays before the altar; and brings a dispute over who the players were.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① משנה: לא פחות מ־21 תקיעות ביום, ולא יותר מ־48"]):::mishnah
+  M2(["② נבלים: 2 עד 6; חלילים: 2 עד 12"]):::mishnah
+  M3(["② 12 ימים בשנה החליל מכה לפני המזבח: שני הפסחים, יו״ט ראשון של פסח, שבועות, 8 ימי החג"]):::mishnah
+  M4(["② אבוב של קנה ולא של נחושת — קולו ערב; ומסיימים באבוב יחידי"]):::mishnah
+  S1["③ ר׳ מאיר: עבדי כהנים היו"]:::statement
+  S2["③ ר׳ יוסי: משפחות מיוחסות שהשיאו לכהונה"]:::statement
+  S3["③ ר׳ חנינא בן אנטיגנוס: לויים היו"]:::statement
+  M1 -->|כלי השיר| M2
+  M2 -->|החליל| M3
+  M3 --> M4
+  M4 -->|מי ניגן?| S1
+  M4 -->|מי ניגן?| S2
+  M4 -->|מי ניגן?| S3
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① Mishnah: no fewer than 21 blasts a day, no more than 48"]):::mishnah
+  M2(["② Lyres: 2 to 6; flutes: 2 to 12"]):::mishnah
+  M3(["② 12 days a year the flute plays before the altar: both Pesach slaughterings, first day of Pesach, Shavuot, the 8 days of Sukkot"]):::mishnah
+  M4(["② A reed flute, not copper — its sound is sweet; and the finale on a single flute"]):::mishnah
+  S1["③ R. Meir: they were slaves of the priests"]:::statement
+  S2["③ R. Yosei: pedigreed families who married into the priesthood"]:::statement
+  S3["③ R. Ḥanina b. Antigonus: they were Levites"]:::statement
+  M1 -->|instruments| M2
+  M2 -->|the flute| M3
+  M3 --> M4
+  M4 -->|who played?| S1
+  M4 -->|who played?| S2
+  M4 -->|who played?| S3
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① אֵין פּוֹחֲתִין מֵעֶשְׂרִים וְאַחַת תְּקִיעוֹת בַּמִּקְדָּשׁ, וְלֹא מוֹסִיפִין עַל אַרְבָּעִים וּשְׁמֹנֶה"]):::mishnah
+  M2(["② אֵין פּוֹחֲתִין מִשְּׁנֵי נְבָלִים, וְלֹא מוֹסִיפִין עַל שִׁשָּׁה … אֵין פּוֹחֲתִין מִשְּׁנֵי חֲלִילִין, וְלֹא מוֹסִיפִין עַל שְׁנֵים עָשָׂר"]):::mishnah
+  M3(["② וּבִשְׁנֵים עָשָׂר יוֹם בַּשָּׁנָה הֶחָלִיל מַכֶּה לִפְנֵי הַמִּזְבֵּחַ"]):::mishnah
+  M4(["② וְלֹא הָיָה מַכֶּה בְּאַבּוּב שֶׁל נְחֹשֶׁת, אֶלָּא בְּאַבּוּב שֶׁל קָנֶה, מִפְּנֵי שֶׁקּוֹלוֹ עָרֵב … וְלֹא הָיָה מְחַלֵּק אֶלָּא בְּאַבּוּב יְחִידִי"]):::mishnah
+  S1["③ וְעַבְדֵי כֹּהֲנִים הָיוּ, דִּבְרֵי רַבִּי מֵאִיר"]:::statement
+  S2["③ רַבִּי יוֹסֵי אוֹמֵר: מִשְׁפַּחַת בֵּית פְּגָרִים וּבֵית צִיפְּרָא מֵעֶמָּאוּם הָיוּ מַשִּׂיאִין לַכְּהוּנָּה"]:::statement
+  S3["③ רַבִּי חֲנִינָא בֶּן אַנְטִיגְנוֹס אוֹמֵר: לְוִיִּם הָיוּ"]:::statement
+  M1 -->|כלי השיר| M2
+  M2 -->|החליל| M3
+  M3 --> M4
+  M4 -->|מי ניגן?| S1
+  M4 -->|מי ניגן?| S2
+  M4 -->|מי ניגן?| S3
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י׳ א — Arakhin 10a:2</span></div>
+    <div class="orig">מַתְנִי׳ אֵין פּוֹחֲתִין מֵעֶשְׂרִים וְאַחַת תְּקִיעוֹת בַּמִּקְדָּשׁ, וְלֹא מוֹסִיפִין עַל אַרְבָּעִים וּשְׁמֹנֶה.</div>
+    <div class="trans" data-when="he">במקדש תוקעים בכל יום לא פחות מעשרים ואחת תקיעות ולא יותר מארבעים ושמונה (המשנה בסוף מסכת סוכה מפרטת מתי תוקעים 21 ומתי מגיעים ל־48).</div>
+    <div class="trans" data-when="en">MISHNA: No fewer than twenty-one trumpet blasts are sounded daily in the Temple, as each day three blasts were sounded for the opening of the gates in the morning, nine for the daily morning offering, and nine for the daily afternoon offering, totaling twenty-one. And no more than forty-eight are ever sounded on a single day. This would occur on the Friday of Sukkot, when they would sound an additional twelve blasts during the ritual of drawing the water for the water libation; nine for the additional offerings; three to signal the population to cease their work before Shabbat; and three more to mark the beginning of Shabbat.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י׳ א — Arakhin 10a:3</span></div>
+    <div class="orig">אֵין פּוֹחֲתִין מִשְּׁנֵי נְבָלִים, וְלֹא מוֹסִיפִין עַל שִׁשָּׁה. אֵין פּוֹחֲתִין מִשְּׁנֵי חֲלִילִין, וְלֹא מוֹסִיפִין עַל שְׁנֵים עָשָׂר, וּבִשְׁנֵים עָשָׂר יוֹם בַּשָּׁנָה הֶחָלִיל מַכֶּה לִפְנֵי הַמִּזְבֵּחַ: בִּשְׁחִיטַת פֶּסַח רִאשׁוֹן, וּבִשְׁחִיטַת פֶּסַח שֵׁנִי, וְיוֹם טוֹב הָרִאשׁוֹן שֶׁל פֶּסַח, וּבְיוֹם טוֹב שֶׁל עֲצֶרֶת, וּבִשְׁמוֹנַת יְמֵי הֶחָג. וְלֹא הָיָה מַכֶּה בְּאַבּוּב שֶׁל נְחֹשֶׁת, אֶלָּא בְּאַבּוּב שֶׁל קָנֶה, מִפְּנֵי שֶׁקּוֹלוֹ עָרֵב; וְלֹא הָיָה מְחַלֵּק אֶלָּא בְּאַבּוּב יְחִידִי, מִפְּנֵי שֶׁהוּא מְחַלֵּיק יָפֶה.</div>
+    <div class="trans" data-when="he">בכלי השיר שמנגנים בכל יום במקדש: לא פחות משני נבלים ולא יותר משישה (ורש״י כותב שאין אנו יודעים מדוע); לא פחות משני חלילים ולא יותר משנים עשר. ושנים עשר ימים בשנה החליל ״מכה״ (מנגנים בהקשה על נקביו) לפני המזבח: בשחיטת פסח ראשון, בשחיטת פסח שני, ביום טוב ראשון של פסח, בשבועות, ובשמונת ימי סוכות. ולא ניגנו באבוב (חליל) של נחושת אלא באבוב של קנה, מפני שקולו ערב; ואת הסיום עשו באבוב יחיד — שאר הכלים פוסקים — מפני שהוא מסיים יפה.</div>
+    <div class="trans" data-when="en">When accompanying their song with instruments, the Levites do not use fewer than two lyres and do not use more than six. When flutes are played, they do not use fewer than two flutes and do not use more than twelve. And there are twelve days during the year when the flute plays before the altar: At the time of the slaughter of the first Paschal offering, on the fourteenth of Nisan; and at the time of the slaughter of the second Paschal offering, on the fourteenth of Iyyar; and on the first festival day of Passover; and on the festival of Shavuot; and on all eight days of the festival of Sukkot. And one would not play with a copper flute; rather, one would play with a flute of reed, because its sound is more pleasant. And one would conclude the music only with a single flute, because it concludes the music nicely.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י׳ א — Arakhin 10a:4</span></div>
+    <div class="orig">וְעַבְדֵי כֹּהֲנִים הָיוּ, דִּבְרֵי רַבִּי מֵאִיר; רַבִּי יוֹסֵי אוֹמֵר: מִשְׁפַּחַת בֵּית פְּגָרִים וּבֵית צִיפְּרָא מֵעֶמָּאוּם הָיוּ מַשִּׂיאִין לַכְּהוּנָּה; רַבִּי חֲנִינָא בֶּן אַנְטִיגְנוֹס אוֹמֵר: לְוִיִּם הָיוּ.</div>
+    <div class="trans" data-when="he">מי ניגנו? עבדי הכהנים — דברי רבי מאיר. רבי יוסי אומר: משפחות בית פגרים ובית ציפרא מעמאום, משפחות מיוחסות שהיו משיאות לכהונה (ולא עבדים). רבי חנינא בן אנטיגנוס אומר: לויים היו.</div>
+    <div class="trans" data-when="en">The Temple musicians were slaves of priests; this is the statement of Rabbi Meir. Rabbi Yosei says: The musicians were not slaves, but Israelites from the family of the house of Pegarim and the family of the house of Tzippara from the city of Emaum, and their lineage was sufficiently pure that they would marry their daughters to members of the priesthood. Rabbi Ḥanina ben Antigonus says: They were Levites.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-2">
+  <h2><span class="badge"><span data-when="he">סוגיה 2</span><span data-when="en">Sugya 2</span></span>
+      <span data-when="he">מספר התקיעות: ר׳ יהודה ורבנן, ורב כהנא</span><span data-when="en">Counting the blasts: R. Yehuda vs. the Rabbis, and Rav Kahana</span>
+      <span class="ref">Arakhin 10a:5-10a:11</span></h2>
+  <div class="lead"><span data-when="he">המשנה אינה כר׳ יהודה (7 עד 16): לדעתו תקיעה־תרועה־תקיעה הן יחידה אחת, ולרבנן כל קול לחוד. כל צד מביא פסוק ומיישב את פסוק חברו; ורב כהנא — ״אין בין תקיעה לתרועה ולא כלום״ — מוכח מלשונו שהוא כר׳ יהודה.</span><span data-when="en">The Mishnah is not like R. Yehuda (7 to 16): for him tekia-terua-tekia is one unit, for the Rabbis each sound is separate. Each side brings a verse and explains away the other’s; and Rav Kahana — “no gap at all between tekia and terua” — is shown by his wording to follow R. Yehuda.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① המשנה אינה כר׳ יהודה: לדבריו לא פחות מ־7 ולא יותר מ־16"]:::statement
+  Q1{"② במה נחלקו?"}:::question
+  A1["② ר׳ יהודה: תקיעה־תרועה־תקיעה — אחת; 21 חלקי 3 = 7"]:::answer
+  A2["② רבנן: כל קול לעצמו"]:::answer
+  Q2{"③ מה טעמו של ר׳ יהודה?"}:::question
+  A3["③ ׳ותקעתם תרועה׳ / ׳תרועה יתקעו׳ — הלשון המהופכת: הכול אחד"]:::answer
+  A4["③ ורבנן: הפסוק מלמד שצריך תקיעה לפני התרועה ואחריה"]:::answer
+  Q3{"④ ומה טעמם של רבנן?"}:::question
+  A5["④ ׳תתקעו ולא תריעו׳ — וכי התורה תצווה חצי מצוה?"]:::answer
+  A6["④ ור׳ יהודה: שם זה רק סימן לכינוס, לא מצוה"]:::answer
+  S2["⑤ רב כהנא: אין הפסק בין תקיעה לתרועה — כר׳ יהודה"]:::statement
+  Q4{"⑤ פשיטא!"}:::question
+  A7["⑥ הוה אמינא: אף כרבנן, ורק לאפוקי מר׳ יוחנן — 9 תקיעות ב־9 שעות; קמ״ל"]:::answer
+  Q5{"⑦ ואימא הכי נמי — כרבנן!"}:::question
+  C1["⑦ אם כן, מה ׳ולא כלום׳? — אפס הפסק: כר׳ יהודה"]:::conclusion
+  S1 --> Q1
+  Q1 -->|מחלוקת| A1
+  Q1 -->|מחלוקת| A2
+  A1 -->|טעם| Q2
+  Q2 --> A3
+  A3 -.->|דחייה| A4
+  A2 -->|טעם| Q3
+  Q3 --> A5
+  A5 -.->|דחייה| A6
+  A1 -->|כמאן?| S2
+  S2 -->|קושיא| Q4
+  Q4 -->|תירוץ| A7
+  A7 -.->|קושיא| Q5
+  Q5 -->|תירוץ| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① The Mishnah is not like R. Yehuda: for him no fewer than 7, no more than 16"]:::statement
+  Q1{"② What is the dispute?"}:::question
+  A1["② R. Yehuda: tekia-terua-tekia is one; 21 ÷ 3 = 7"]:::answer
+  A2["② The Rabbis: each sound on its own"]:::answer
+  Q2{"③ What is R. Yehuda’s reason?"}:::question
+  A3["③ “Sound a terua” / “a terua they will sound” — the inverted wording: all one"]:::answer
+  A4["③ The Rabbis: the verse teaches a tekia before and after the terua"]:::answer
+  Q3{"④ And what is the Rabbis’ reason?"}:::question
+  A5["④ “Sound a tekia and not a terua” — would the Torah command half a mitzva?"]:::answer
+  A6["④ R. Yehuda: there it is just a signal to gather, not a mitzva"]:::answer
+  S2["⑤ Rav Kahana: no pause between tekia and terua — like R. Yehuda"]:::statement
+  Q4{"⑤ Obvious!"}:::question
+  A7["⑥ One might think: even like the Rabbis, only excluding R. Yoḥanan — 9 blasts over 9 hours; so we are taught"]:::answer
+  Q5{"⑦ Say it is so — like the Rabbis!"}:::question
+  C1["⑦ If so, why “at all”? — zero pause: like R. Yehuda"]:::conclusion
+  S1 --> Q1
+  Q1 -->|dispute| A1
+  Q1 -->|dispute| A2
+  A1 -->|reason| Q2
+  Q2 --> A3
+  A3 -.->|rebuttal| A4
+  A2 -->|reason| Q3
+  Q3 --> A5
+  A5 -.->|rebuttal| A6
+  A1 -->|whose view?| S2
+  S2 -->|objection| Q4
+  Q4 -->|answer| A7
+  A7 -.->|objection| Q5
+  Q5 -->|answer| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① מַתְנִיתִין דְּלָא כְּרַבִּי יְהוּדָה … לֹא יִפְחוֹת מִשֶּׁבַע, וְלֹא יוֹסִיף עַל שֵׁשׁ עֶשְׂרֵה"]:::statement
+  Q1{"② בְּמַאי קָמִיפַּלְגִי?"}:::question
+  A1["② רַבִּי יְהוּדָה סָבַר: תְּקִיעָה תְּרוּעָה וּתְקִיעָה חֲדָא הִיא"]:::answer
+  A2["② וְרַבָּנַן סָבְרִי: תְּקִיעָה לְחוּד, וּתְרוּעָה לְחוּד, וּתְקִיעָה לְחוּד"]:::answer
+  Q2{"③ מַאי טַעְמָא דְּרַבִּי יְהוּדָה?"}:::question
+  A3["③ כְּתִיב ״וּתְקַעְתֶּם תְּרוּעָה״, וּכְתִיב ״תְּרוּעָה יִתְקְעוּ״ … שְׁמַע מִינַּהּ: תְּקִיעָה תְּרוּעָה וּתְקִיעָה — חֲדָא הִיא"]:::answer
+  A4["③ וְרַבָּנַן? הַהוּא לִפְשׁוּטָה לְפָנֶיהָ וּפְשׁוּטָה לְאַחֲרֶיהָ הוּא דַּאֲתָא"]:::answer
+  Q3{"④ וְרַבָּנַן מַאי טַעְמָא?"}:::question
+  A5["④ ״וּבְהַקְהִיל אֶת הַקָּהָל תִּתְקְעוּ וְלֹא תָרִיעוּ״ … אָמַר רַחֲמָנָא עֲבֵיד פַּלְגָא דְּמִצְוָה?"]:::answer
+  A6["④ וְרַבִּי יְהוּדָה — סִימָנָא בְּעָלְמָא הוּא"]:::answer
+  S2["⑤ כְּמַאן אָזְלָא הָא דְּאָמַר רַב כָּהֲנָא: אֵין בֵּין תְּקִיעָה לִתְרוּעָה וְלֹא כְּלוּם? … כְּרַבִּי יְהוּדָה"]:::statement
+  Q4{"⑤ פְּשִׁיטָא!"}:::question
+  A7["⑥ מַהוּ דְּתֵימָא: אֲפִילּוּ כְּרַבָּנַן אָתְיָא … שָׁמַע תֵּשַׁע תְּקִיעוֹת בְּתֵשַׁע שָׁעוֹת בַּיּוֹם — יָצָא. קָא מַשְׁמַע לַן"]:::answer
+  Q5{"⑦ וְאֵימָא הָכִי נָמֵי!"}:::question
+  C1["⑦ אִם כֵּן, מַאי ״וְלֹא כְּלוּם״?"]:::conclusion
+  S1 --> Q1
+  Q1 -->|מחלוקת| A1
+  Q1 -->|מחלוקת| A2
+  A1 -->|טעם| Q2
+  Q2 --> A3
+  A3 -.->|דחייה| A4
+  A2 -->|טעם| Q3
+  Q3 --> A5
+  A5 -.->|דחייה| A6
+  A1 -->|כמאן?| S2
+  S2 -->|קושיא| Q4
+  Q4 -->|תירוץ| A7
+  A7 -.->|קושיא| Q5
+  Q5 -->|תירוץ| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י׳ א — Arakhin 10a:5</span></div>
+    <div class="orig">גּמ׳: מַתְנִיתִין דְּלָא כְּרַבִּי יְהוּדָה, דְּתַנְיָא: רַבִּי יְהוּדָה אוֹמֵר: לֹא יִפְחוֹת מִשֶּׁבַע, וְלֹא יוֹסִיף עַל שֵׁשׁ עֶשְׂרֵה.</div>
+    <div class="trans" data-when="he">גמרא: משנתנו אינה כרבי יהודה, שהרי שנינו בברייתא: רבי יהודה אומר — לא פחות משבע תקיעות ביום במקדש ולא יותר משש עשרה.</div>
+    <div class="trans" data-when="en">GEMARA: The mishna teaches that no fewer than twenty-one trumpet blasts are sounded daily in the Temple and no more than forty-eight. The Gemara notes: The mishna is not in accordance with the opinion of Rabbi Yehuda, as it is taught in a baraita that Rabbi Yehuda says: One may not blow fewer than seven blasts, and one may not blow more than sixteen blasts.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י׳ א — Arakhin 10a:6</span></div>
+    <div class="orig">בְּמַאי קָמִיפַּלְגִי? רַבִּי יְהוּדָה סָבַר: תְּקִיעָה תְּרוּעָה וּתְקִיעָה חֲדָא הִיא, וְרַבָּנַן סָבְרִי: תְּקִיעָה לְחוּד, וּתְרוּעָה לְחוּד, וּתְקִיעָה לְחוּד.</div>
+    <div class="trans" data-when="he">במה נחלקו? רבי יהודה סובר: תקיעה־תרועה־תקיעה נחשבות כאחת (ולכן המינימום שלו שבע — עשרים ואחת חלקי שלוש); ורבנן סוברים: התקיעה לחוד, התרועה לחוד והתקיעה לחוד — שלושה קולות נפרדים, ולכן המינימום עשרים ואחת.</div>
+    <div class="trans" data-when="en">The Gemara asks: With regard to what principle do the tanna of the mishna and Rabbi Yehuda disagree? The Gemara explains that Rabbi Yehuda holds: A series of blasts consisting of tekia, terua, tekia is counted as one unit. And the Rabbis hold: A tekia is counted as a discrete unit and a terua is also counted as a discrete unit, and the final tekia is again counted as a discrete unit. They agree with regard to the sequence and the number of the blasts; their disgreement is only with regard to how the blasts are tallied.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י׳ א — Arakhin 10a:7</span></div>
+    <div class="orig">מַאי טַעְמָא דְּרַבִּי יְהוּדָה? כְּתִיב ״וּתְקַעְתֶּם תְּרוּעָה״, וּכְתִיב ״תְּרוּעָה יִתְקְעוּ״ (לָכֶם), שְׁמַע מִינַּהּ: תְּקִיעָה תְּרוּעָה וּתְקִיעָה — חֲדָא הִיא. וְרַבָּנַן? הַהוּא לִפְשׁוּטָה לְפָנֶיהָ וּפְשׁוּטָה לְאַחֲרֶיהָ הוּא דַּאֲתָא.</div>
+    <div class="trans" data-when="he">מה טעמו של רבי יהודה? כתוב ״ותקעתם תרועה״ וכתוב ״תרועה יתקעו״ — מהלשון המהופכת למד: תקיעה, תרועה ותקיעה הן דבר אחד. ורבנן? הפסוק ההוא בא רק ללמד שצריך פשוטה (תקיעה — קול ישר) לפני התרועה ופשוטה אחריה, אך הקולות נפרדים.</div>
+    <div class="trans" data-when="en">The Gemara asks: What is the reasoning of Rabbi Yehuda? As it is written in the verse: “And you shall sound [utkatem] a terua” (Numbers 10:5), and it is written: “A terua they will sound [yitke’u]” (Numbers 10:6). Conclude from the fact that the Torah uses a verb from the root tekia when referring to a terua that a tekia, terua, and tekia together constitute one unit. And how do the Rabbis interpret these verses? They explain that these verses come to teach that each terua blast is accompanied by a plain blast, a tekia, preceding it and another plain blast following it.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין י׳ א — Arakhin 10a:8</span></div>
+    <div class="orig">וְרַבָּנַן מַאי טַעְמָא? דִּכְתִיב: ״וּבְהַקְהִיל אֶת הַקָּהָל תִּתְקְעוּ וְלֹא תָרִיעוּ״, וְאִי סָלְקָא דַעְתָּךְ תְּקִיעָה תְּרוּעָה וּתְקִיעָה חֲדָא הִיא, אָמַר רַחֲמָנָא עֲבֵיד פַּלְגָא דְּמִצְוָה? וְרַבִּי יְהוּדָה — סִימָנָא בְּעָלְמָא הוּא.</div>
+    <div class="trans" data-when="he">ומה טעמם של רבנן? שכתוב ״ובהקהיל את הקהל תתקעו ולא תריעו״; ואם תעלה על דעתך שתקיעה־תרועה־תקיעה הן אחת — וכי התורה אומרת ״עשה חצי מצוה״? מכאן שתקיעה בלי תרועה היא מצוה בפני עצמה. ורבי יהודה? שם זה רק סימן בעלמא — לקרוא לכולם להתכנס, ואינו מצוה.</div>
+    <div class="trans" data-when="en">The Gemara asks: And what is the reasoning of the Rabbis? As it is written: “And when congregating the people you shall sound a tekia and shall not sound a terua” (Numbers 10:7). And if it enters your mind that a series of tekia, terua, and tekia are considered one unit, would the Merciful One say to perform only half a mitzva? Rather, each sound constitutes a separate mitzva. The Gemara asks: And how does Rabbi Yehuda explain this verse? The Gemara answers: That single tekia mentioned in the context of congregating the people was blown merely as a signal to the people to assemble, not for the purpose of fulfilling a mitzva, which, in Rabbi Yehuda’s opinion, always comes in units of three sounds.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין י׳ א — Arakhin 10a:9</span></div>
+    <div class="orig">כְּמַאן אָזְלָא הָא דְּאָמַר רַב כָּהֲנָא: אֵין בֵּין תְּקִיעָה לִתְרוּעָה וְלֹא כְּלוּם? כְּמַאן? כְּרַבִּי יְהוּדָה. פְּשִׁיטָא!</div>
+    <div class="trans" data-when="he">כדעת מי הולך מה שאמר רב כהנא: אין בין תקיעה לתרועה כלום (אין שום הפסק ביניהן)? כרבי יהודה — שהכול דבר אחד. ומקשה הגמרא: פשיטא!</div>
+    <div class="trans" data-when="en">The Gemara asks: In accordance with whose opinion is that which Rav Kahana said? As Rav Kahana said: There is to be no pause between a tekia and a terua at all, but rather they are sounded in one continuous series of blasts. In accordance with whose opinion is this statement? It is in accordance with the opinion of Rabbi Yehuda. The Gemara asks: Isn’t that obvious? Why was it necessary to point this out?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין י׳ א — Arakhin 10a:10</span></div>
+    <div class="orig">מַהוּ דְּתֵימָא: אֲפִילּוּ כְּרַבָּנַן אָתְיָא, וּלְאַפּוֹקֵי מִדְּרַבִּי יוֹחָנָן דְּאָמַר: שָׁמַע תֵּשַׁע תְּקִיעוֹת בְּתֵשַׁע שָׁעוֹת בַּיּוֹם — יָצָא. קָא מַשְׁמַע לַן.</div>
+    <div class="trans" data-when="he">מהו שתאמר: דבריו אפילו כרבנן (שהקולות נפרדים ומותר הפסק, רק לא הפסק גדול), ובא רק להוציא מדעת רבי יוחנן שאמר: שמע תשע תקיעות בתשע שעות ביום — יצא. קמ״ל — שהוא באמת כרבי יהודה.</div>
+    <div class="trans" data-when="en">The Gemara answers: It is not obvious that Rav Kahana’s statement is in accordance with the opinion of Rabbi Yehuda. Lest you say that Rav Kahana comes to teach his halakha even in accordance with the opinion of the Rabbis, and that he is coming to exclude only the opinion of Rabbi Yoḥanan, who says: If one heard nine blasts in nine different hours on the day of Rosh HaShana, despite the considerable gap between them, he has fulfilled his obligation. One might have thought that Rav Kahana meant only that there should not be such long gaps between the sounds. Therefore, the Gemara teaches us that Rav Kahana’s ruling is in accordance with the opinion of Rabbi Yehuda, as he does not allow any pause at all between the shofar blasts.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין י׳ א — Arakhin 10a:11</span></div>
+    <div class="orig">וְאֵימָא הָכִי נָמֵי! אִם כֵּן, מַאי ״וְלֹא כְּלוּם״?</div>
+    <div class="trans" data-when="he">ואימא הכי נמי — שרב כהנא אכן כרבנן! עונה הגמרא: אם כן, מה פירוש ״ולא כלום״ — שאין שום הפסק? על כרחך כרבי יהודה.</div>
+    <div class="trans" data-when="en">The Gemara asks: And how do you know that this was Rav Kahana’s intent? One can say it is indeed so, that Rav Kahana holds in accordance with the opinion of the Rabbis and he merely excludes the opinion of Rabbi Yoḥanan. The Gemara answers that if so, what is the meaning of the phrase “at all” when Rav Kahana said that there is no pause between a tekia and a terua at all? This phrase indicates that Rav Kahana does not allow even a slight pause between blasts, which is in accordance with the opinion of Rabbi Yehuda.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-3">
+  <h2><span class="badge"><span data-when="he">סוגיה 3</span><span data-when="en">Sugya 3</span></span>
+      <span data-when="he">שנים עשר ימי החליל — ימי ההלל השלם</span><span data-when="en">The flute’s twelve days — the days of full Hallel</span>
+      <span class="ref">Arakhin 10a:12-10b:9</span></h2>
+  <div class="lead"><span data-when="he">החליל מנגן בימים שבהם היחיד גומר את ההלל. מכאן הגמרא בוחנת מה מחייב הלל: ימים חלוקים בקרבנותיהם, שנקראים ׳מועד׳ ומקודשים באיסור מלאכה — ור״ה ויוה״כ יוצאים מן הכלל משום שספרי חיים ומתים פתוחים. חנוכה — משום הנס; ולפורים שלושה טעמים: נס בחו״ל, ׳קרייתה זו היא הלילא׳, ו׳אכתי עבדי אחשורוש אנן׳.</span><span data-when="en">The flute plays on the days on which an individual completes the full Hallel. From here the Gemara examines what calls for Hallel: days distinct in their offerings, called “appointed,” and sanctified against labor — with Rosh HaShana and Yom Kippur excluded because the books of life and death are open. Hanukkah — because of the miracle; and for Purim three reasons: a miracle abroad, “its reading is its Hallel,” and “we are still Ahasuerus’s servants.”</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① מה מיוחד ב־12 ימי החליל?"}:::question
+  A1["① בהם היחיד גומר את ההלל"]:::answer
+  S1["② ר׳ יוחנן משום רשב״י: 18 ימי הלל שלם בארץ, 21 בגולה"]:::statement
+  Q2{"③ מדוע בסוכות כל יום, ובפסח לא?"}:::question
+  A2["④ סוכות — קרבנות שונים בכל יום; פסח — אותם קרבנות"]:::answer
+  Q3{"⑤ שבת חלוקה בקרבנותיה — שיאמרו!"}:::question
+  A3["⑤ אינה נקראת ׳מועד׳"]:::answer
+  Q4{"⑥ ראש חודש נקרא ׳מועד׳ — שיאמרו!"}:::question
+  A4["⑥ אינו מקודש באיסור מלאכה — ׳כליל התקדש חג׳"]:::answer
+  Q5{"⑦ ר״ה ויוה״כ — מועד ומקודשים — שיאמרו!"}:::question
+  A5["⑦ משום דברי ר׳ אבהו"]:::answer
+  S2["⑧ ר׳ אבהו: מלך יושב על כסא הדין וספרי חיים ומתים פתוחים — וישראל אומרים שירה?"]:::statement
+  Q6{"⑨ חנוכה — בלי כל אלה, ואומרים!"}:::question
+  A6["⑨ משום הנס"]:::answer
+  Q7{"⑨ פורים — יש בו נס — שיאמרו!"}:::question
+  A7["⑨ ר׳ יצחק: אין אומרים שירה על נס שבחו״ל"]:::answer
+  Q8{"⑩ רנב״י: והרי יציאת מצרים — נס בחו״ל, ואומרים הלל!"}:::question
+  A8["⑩ ברייתא: עד שנכנסו לארץ — הוכשרו כל הארצות; משנכנסו — לא"]:::answer
+  A9["⑪ רב נחמן: קריאת המגילה — היא ההלל"]:::answer
+  A10["⑪ רבא: ׳הללו עבדי ה׳׳ — ובפורים עדיין עבדי אחשורוש"]:::answer
+  Q9{"⑫ ולרב נחמן: והרי משנכנסו לארץ לא הוכשרו הארצות!"}:::question
+  A11["⑫ כיון שגלו — חזרו להיתרן הראשון"]:::answer
+  Q1 -->|תירוץ| A1
+  A1 -->|מקור| S1
+  S1 -->|קושיא| Q2
+  Q2 --> A2
+  A2 -.->|קושיא| Q3
+  Q3 --> A3
+  A3 -.->|קושיא| Q4
+  Q4 --> A4
+  A4 -.->|קושיא| Q5
+  Q5 --> A5
+  A5 --> S2
+  S2 -.->|קושיא| Q6
+  Q6 --> A6
+  A6 -.->|קושיא| Q7
+  Q7 -->|תירוץ| A7
+  A7 -.->|קושיא| Q8
+  Q8 --> A8
+  Q7 -->|תירוץ אחר| A9
+  Q7 -->|תירוץ אחר| A10
+  A9 -.->|קושיא| Q9
+  Q9 --> A11
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① What is special about the flute’s 12 days?"}:::question
+  A1["① On them the individual completes the Hallel"]:::answer
+  S1["② R. Yoḥanan citing R. Shimon b. Yehotzadak: 18 days of full Hallel in the Land, 21 abroad"]:::statement
+  Q2{"③ Why on Sukkot every day, but not on Pesach?"}:::question
+  A2["④ Sukkot — different offerings each day; Pesach — the same offerings"]:::answer
+  Q3{"⑤ Shabbat has its own offerings — let them say it!"}:::question
+  A3["⑤ It is not called an “appointed day”"]:::answer
+  Q4{"⑥ Rosh Ḥodesh is called “appointed” — let them say it!"}:::question
+  A4["⑥ It is not sanctified against labor — “the night a festival is sanctified”"]:::answer
+  Q5{"⑦ Rosh HaShana and Yom Kippur — appointed and sanctified — let them say it!"}:::question
+  A5["⑦ Because of R. Abbahu’s teaching"]:::answer
+  S2["⑧ R. Abbahu: the King sits in judgment with the books of life and death open — and Israel should sing?"]:::statement
+  Q6{"⑨ Hanukkah has none of these — yet it is said!"}:::question
+  A6["⑨ Because of the miracle"]:::answer
+  Q7{"⑨ Purim has a miracle — let them say it!"}:::question
+  A7["⑨ R. Yitzḥak: no song for a miracle outside the Land"]:::answer
+  Q8{"⑩ Rav Naḥman b. Yitzḥak: the Exodus was a miracle abroad — yet Hallel is said!"}:::question
+  A8["⑩ Baraita: before entering the Land, every land was fit for song; after — not"]:::answer
+  A9["⑪ Rav Naḥman: reading the Megilla is its Hallel"]:::answer
+  A10["⑪ Rava: “Praise, servants of the Lord” — and at Purim we were still Ahasuerus’s servants"]:::answer
+  Q9{"⑫ For Rav Naḥman: but after entering the Land, other lands are unfit!"}:::question
+  A11["⑫ Once they were exiled — the original permission returned"]:::answer
+  Q1 -->|answer| A1
+  A1 -->|source| S1
+  S1 -->|question| Q2
+  Q2 --> A2
+  A2 -.->|objection| Q3
+  Q3 --> A3
+  A3 -.->|objection| Q4
+  Q4 --> A4
+  A4 -.->|objection| Q5
+  Q5 --> A5
+  A5 --> S2
+  S2 -.->|objection| Q6
+  Q6 --> A6
+  A6 -.->|objection| Q7
+  Q7 -->|answer| A7
+  A7 -.->|objection| Q8
+  Q8 --> A8
+  Q7 -->|another answer| A9
+  Q7 -->|another answer| A10
+  A9 -.->|objection| Q9
+  Q9 --> A11
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① מַאי שְׁנָא הָנֵי?"}:::question
+  A1["① הוֹאִיל וְיָחִיד גּוֹמֵר בָּהֶן אֶת הַהַלֵּל"]:::answer
+  S1["② שְׁמוֹנָה עָשָׂר יָמִים שֶׁהַיָּחִיד גּוֹמֵר בָּהֶן אֶת הַהַלֵּל … וּבַגּוֹלָה עֶשְׂרִים וְאֶחָד"]:::statement
+  Q2{"③ מַאי שְׁנָא בְּחַג דְּאָמְרִינַן כֹּל יוֹמָא, וּמַאי שְׁנָא בְּפֶסַח דְּלָא אָמְרִינַן"}:::question
+  A2["④ דְּחַג חֲלוּקִין בְּקׇרְבְּנוֹתֵיהֶן, דְּפֶסַח אֵין חֲלוּקִין בְּקׇרְבְּנוֹתֵיהֶן"]:::answer
+  Q3{"⑤ שַׁבָּת דַּחֲלוּקָה בְּקָרְבְּנוֹתֶיהָ, לֵימָא!"}:::question
+  A3["⑤ לָא אִיקְּרִי ״מוֹעֵד״"]:::answer
+  Q4{"⑥ רֹאשׁ חוֹדֶשׁ דְּאִיקְּרִי ״מוֹעֵד״, לֵימָא!"}:::question
+  A4["⑥ לָא אִיקַּדַּישׁ בַּעֲשִׂיַּית מְלָאכָה … לַיְלָה הַמְקוּדָּשׁ לֶחָג טָעוּן שִׁירָה"]:::answer
+  Q5{"⑦ רֹאשׁ הַשָּׁנָה וְיוֹם הַכִּיפּוּרִים, דְּאִיקְּרוֹ ״מוֹעֵד״, וְאִיקַּדּוּשׁ בַּעֲשִׂיַּית מְלָאכָה, לֵימָא!"}:::question
+  A5["⑦ מִשּׁוּם דְּרַבִּי אֲבָהוּ"]:::answer
+  S2["⑧ אֶפְשָׁר, מֶלֶךְ יוֹשֵׁב עַל כִּסֵּא הַדִּין, וְסִפְרֵי חַיִּים וְסִפְרֵי מֵתִים פְּתוּחִין לְפָנָיו, וְיִשְׂרָאֵל אוֹמְרִים שִׁירָה לְפָנַי?"]:::statement
+  Q6{"⑨ וְהָא חֲנוּכָּה דְּלָא הָכִי וְלָא הָכִי, וְקָאָמַר!"}:::question
+  A6["⑨ מִשּׁוּם נִיסָּא"]:::answer
+  Q7{"⑨ פּוּרִים דְּאִיכָּא נִיסָּא, לֵימָא!"}:::question
+  A7["⑨ לְפִי שֶׁאֵין אוֹמְרִים שִׁירָה עַל נֵס שֶׁבְּחוּצָה לָאָרֶץ"]:::answer
+  Q8{"⑩ וַהֲרֵי יְצִיאַת מִצְרַיִם, דְּנֵס שֶׁבְּחוּצָה לָאָרֶץ הוּא, וְאָמְרִינַן הַלֵּל!"}:::question
+  A8["⑩ עַד שֶׁלֹּא נִכְנְסוּ יִשְׂרָאֵל לָאָרֶץ — הוּכְשְׁרוּ כׇּל הָאֲרָצוֹת לוֹמַר שִׁירָה … מִשֶּׁנִּכְנְסוּ לְאָרֶץ — לֹא הוּכְשְׁרוּ"]:::answer
+  A9["⑪ רַב נַחְמָן אָמַר: קְרִיָּיתָהּ זוֹ הִיא הַלֵּילָאּ"]:::answer
+  A10["⑪ ״הַלְלוּ עַבְדֵי ה׳״ — וְלֹא עַבְדֵי פַרְעֹה … אַכַּתִּי עַבְדֵי אֲחַשְׁוֵרוֹשׁ אֲנַן!"]:::answer
+  Q9{"⑫ וּלְרַב נַחְמָן … מִשֶּׁנִּכְנְסוּ לְאָרֶץ לֹא הוּכְשְׁרוּ כׇּל אֲרָצוֹת לוֹמַר שִׁירָה"}:::question
+  A11["⑫ כֵּיוָן שֶׁגָּלוּ חָזְרוּ לְהֶיתֵּירָן הָרִאשׁוֹן"]:::answer
+  Q1 -->|תירוץ| A1
+  A1 -->|מקור| S1
+  S1 -->|קושיא| Q2
+  Q2 --> A2
+  A2 -.->|קושיא| Q3
+  Q3 --> A3
+  A3 -.->|קושיא| Q4
+  Q4 --> A4
+  A4 -.->|קושיא| Q5
+  Q5 --> A5
+  A5 --> S2
+  S2 -.->|קושיא| Q6
+  Q6 --> A6
+  A6 -.->|קושיא| Q7
+  Q7 -->|תירוץ| A7
+  A7 -.->|קושיא| Q8
+  Q8 --> A8
+  Q7 -->|תירוץ אחר| A9
+  Q7 -->|תירוץ אחר| A10
+  A9 -.->|קושיא| Q9
+  Q9 --> A11
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י׳ א — Arakhin 10a:12</span></div>
+    <div class="orig">שְׁנֵים עָשָׂר יוֹם בַּשָּׁנָה מַכֶּה בֶּחָלִיל וְכוּ׳. מַאי שְׁנָא הָנֵי? הוֹאִיל וְיָחִיד גּוֹמֵר בָּהֶן אֶת הַהַלֵּל.</div>
+    <div class="trans" data-when="he">״שנים עשר יום בשנה מכה בחליל וכו׳״ — מה מיוחד בימים האלה? משום שבהם היחיד גומר את ההלל (אומרים הלל שלם).</div>
+    <div class="trans" data-when="en">§ The mishna teaches that there are twelve days during the year when the flute plays before the altar, and it proceeds to list them. The Gemara asks: What is different about these days enumerated in the mishna that the flute is played before the altar specifically on those occasions? The Gemara answers: They are unique, since these are the days on which the individual completes the full hallel.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י׳ א — Arakhin 10a:13</span></div>
+    <div class="orig">דְּאָמַר רַבִּי יוֹחָנָן מִשּׁוּם רַבִּי שִׁמְעוֹן בֶּן יְהוֹצָדָק: שְׁמוֹנָה עָשָׂר יָמִים שֶׁהַיָּחִיד גּוֹמֵר בָּהֶן אֶת הַהַלֵּל: שְׁמוֹנָה יְמֵי הַחַג, וּשְׁמוֹנָה יְמֵי חֲנוּכָּה, וְיוֹם טוֹב הָרִאשׁוֹן שֶׁל פֶּסַח, וְיוֹם טוֹב (הָרִאשׁוֹן) שֶׁל עֲצֶרֶת; וּבַגּוֹלָה עֶשְׂרִים וְאֶחָד: תִּשְׁעָה יְמֵי הַחַג, וּשְׁמוֹנָה יְמֵי חֲנוּכָּה, וּשְׁנֵי יָמִים טוֹבִים שֶׁל פֶּסַח, וּשְׁנֵי יָמִים טוֹבִים שֶׁל עֲצֶרֶת.</div>
+    <div class="trans" data-when="he">שאמר רבי יוחנן משום רבי שמעון בן יהוצדק: שמונה עשר ימים היחיד גומר בהם את ההלל — שמונת ימי החג (שבעת ימי סוכות ושמיני עצרת), שמונת ימי חנוכה, יום טוב ראשון של פסח ויום טוב של עצרת (שבועות). ובגולה (בחוץ לארץ) עשרים ואחד: תשעת ימי החג, שמונת ימי חנוכה, שני ימים טובים של פסח ושני ימים טובים של עצרת.</div>
+    <div class="trans" data-when="en">As Rabbi Yoḥanan says in the name of Rabbi Shimon ben Yehotzadak: There are eighteen days a year on which the individual completes the full hallel: The eight days of the festival of Sukkot, including the Eighth Day of Assembly; and the eight days of Hanukkah; and the first festival day of Passover; and the festival day of Assembly, i.e., Shavuot. And in the Diaspora, where a second day is added to each Festival due to uncertainty over the precise date, there are twenty-one days: The nine days of the festival of Sukkot; and the eight days of Hanukkah; and the first two festival days of Passover; and the two festival days of Assembly, i.e., Shavuot.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י׳ א — Arakhin 10a:14</span></div>
+    <div class="orig">מַאי שְׁנָא בְּחַג דְּאָמְרִינַן כֹּל יוֹמָא, וּמַאי שְׁנָא בְּפֶסַח דְּלָא אָמְרִינַן</div>
+    <div class="trans" data-when="he">מה שונה חג הסוכות, שאומרים בו הלל שלם בכל יום, ומה שונה פסח, שאין אומרים בו</div>
+    <div class="trans" data-when="en">The Gemara asks: What is different about the festival of Sukkot, that we say hallel every day, and what is different about Passover, that we do not say hallel</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:1</span></div>
+    <div class="orig">כֹּל יוֹמָא? דְּחַג חֲלוּקִין בְּקׇרְבְּנוֹתֵיהֶן, דְּפֶסַח אֵין חֲלוּקִין בְּקׇרְבְּנוֹתֵיהֶן.</div>
+    <div class="trans" data-when="he">בכל יום? — שבסוכות הימים חלוקים בקרבנותיהם (בכל יום קרבנות אחרים), ובפסח אינם חלוקים בקרבנותיהם (אותם קרבנות בכל יום).</div>
+    <div class="trans" data-when="en">every day, but only on the first day? The Gemara answers: The days of the festival of Sukkot are distinct from one another with regard to their additional offerings, as the number of bulls offered changes each day of Sukkot (see Numbers 29:12–38). Since each day is unique, the full hallel is recited on each day. By contrast, the days of Passover are not distinct from one another with regard to their additional offerings (see Numbers 28:24), and therefore the full hallel is recited only on the first day, which is the first day on which the additional offerings for a Festival are sacrificed.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:2</span></div>
+    <div class="orig">שַׁבָּת דַּחֲלוּקָה בְּקָרְבְּנוֹתֶיהָ, לֵימָא! לָא אִיקְּרִי ״מוֹעֵד״.</div>
+    <div class="trans" data-when="he">אם כך, שבת, שקרבנותיה שונים משל ימות החול — שיאמרו בה הלל! — אינה נקראת ״מועד״ בתורה, ורק מה שנקרא מועד יש בו הלל.</div>
+    <div class="trans" data-when="en">The Gemara objects: On Shabbat, which is also distinct from the other days of the week with regard to its additional offerings, let us say hallel. The Gemara explains: Shabbat is not called an appointed day in the Torah, and hallel is recited only on days that are referred to in the Torah as appointed days (see Leviticus 23:4), which are days of rejoicing.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:3</span></div>
+    <div class="orig">רֹאשׁ חוֹדֶשׁ דְּאִיקְּרִי ״מוֹעֵד״, לֵימָא! לָא אִיקַּדַּישׁ בַּעֲשִׂיַּית מְלָאכָה, דִּכְתִיב: ״הַשִּׁיר יִהְיֶה לָכֶם כְּלֵיל הִתְקַדֶּשׁ חָג״ — לַיְלָה הַמְקוּדָּשׁ לֶחָג טָעוּן שִׁירָה, וְשֶׁאֵין מְקוּדָּשׁ לֶחָג אֵין טָעוּן שִׁירָה.</div>
+    <div class="trans" data-when="he">ראש חודש, שנקרא ״מועד״ — שיאמרו בו הלל שלם! — אינו מקודש באיסור עשיית מלאכה, כמו שכתוב ״השיר יהיה לכם כליל התקדש חג״: השיר (ההלל) יהיה כמו בליל התקדש החג (ליל פסח). מכאן: יום שלילו מקודש כחג — טעון שירה; ושאינו מקודש כחג — אינו טעון שירה.</div>
+    <div class="trans" data-when="en">The Gemara objects: On the New Moon, which is called an appointed day, let us say hallel. The Gemara explains: The New Moon is not sanctified with regard to the prohibition against the performance of labor, and hallel is recited only on a day that is sanctified, as it is written: “You shall have a song as in the night when a festival is sanctified” (Isaiah 30:29), which indicates that a night that is sanctified as a Festival, which includes a prohibition of labor, requires song, but one that is not sanctified as a Festival does not require song.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:4</span></div>
+    <div class="orig">רֹאשׁ הַשָּׁנָה וְיוֹם הַכִּיפּוּרִים, דְּאִיקְּרוֹ ״מוֹעֵד״, וְאִיקַּדּוּשׁ בַּעֲשִׂיַּית מְלָאכָה, לֵימָא! מִשּׁוּם דְּרַבִּי אֲבָהוּ.</div>
+    <div class="trans" data-when="he">ראש השנה ויום הכיפורים — נקראים ״מועד״ ומקודשים באיסור מלאכה — שיאמרו בהם הלל! — משום דברי רבי אבהו.</div>
+    <div class="trans" data-when="en">The Gemara objects: On Rosh HaShana and Yom Kippur, which are called an appointed day and also are sanctified with regard to the prohibition against the performance of labor, let us say hallel. The Gemara explains: Hallel is not recited on those days due to the statement of Rabbi Abbahu.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:5</span></div>
+    <div class="orig">דְּאָמַר רַבִּי אֲבָהוּ, אָמְרוּ מַלְאֲכֵי הַשָּׁרֵת לִפְנֵי הַקָּדוֹשׁ בָּרוּךְ הוּא: רִבּוֹנוֹ שֶׁל עוֹלָם, מִפְּנֵי מָה אֵין יִשְׂרָאֵל אוֹמְרִים שִׁירָה לְפָנֶיךָ בְּרֹאשׁ הַשָּׁנָה וּבְיוֹם הַכִּפּוּרִים? אָמַר לָהֶן: אֶפְשָׁר, מֶלֶךְ יוֹשֵׁב עַל כִּסֵּא הַדִּין, וְסִפְרֵי חַיִּים וְסִפְרֵי מֵתִים פְּתוּחִין לְפָנָיו, וְיִשְׂרָאֵל אוֹמְרִים שִׁירָה לְפָנַי?</div>
+    <div class="trans" data-when="he">שאמר רבי אבהו: אמרו מלאכי השרת לפני הקדוש ברוך הוא: ריבונו של עולם, מפני מה אין ישראל אומרים לפניך שירה (הלל) בראש השנה וביום הכיפורים? אמר להם: וכי אפשר — המלך יושב על כסא הדין, וספרי חיים וספרי מתים פתוחים לפניו, וישראל יאמרו שירה לפניי? אין זה הזמן לשירה.</div>
+    <div class="trans" data-when="en">As Rabbi Abbahu said that the ministering angels said before the Holy One, Blessed be He: Master of the Universe, for what reason do the Jewish people not recite songs of praise, i.e., hallel, before You on Rosh HaShana and on Yom Kippur? He said to them: Is it possible that while the King is sitting on the throne of judgment and the books of life and the books of death are open before Him, the Jewish people would be reciting joyous songs of praise before Me? Rosh HaShana and Yom Kippur are somber days of judgment whose mood is incompatible with the recitation of hallel.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">9</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:6</span></div>
+    <div class="orig">וְהָא חֲנוּכָּה דְּלָא הָכִי וְלָא הָכִי, וְקָאָמַר! מִשּׁוּם נִיסָּא. פּוּרִים דְּאִיכָּא נִיסָּא, לֵימָא! אָמַר רַבִּי יִצְחָק: לְפִי שֶׁאֵין אוֹמְרִים שִׁירָה עַל נֵס שֶׁבְּחוּצָה לָאָרֶץ.</div>
+    <div class="trans" data-when="he">והרי חנוכה, שאין בה לא זה ולא זה, ואומרים בה הלל! — משום הנס. אם כך, פורים, שיש בו נס — שיאמרו הלל! אמר רבי יצחק: לפי שאין אומרים שירה על נס שאירע בחוץ לארץ (ונס פורים היה בחוץ לארץ).</div>
+    <div class="trans" data-when="en">The Gemara objects: But what about Hanukkah, which has neither this or that, i.e., there is no special offering on it, nor is labor prohibited, and yet one says hallel. The Gemara explains: Hallel is recited on Hanukkah not because of its status as a Festival, but because of the miracle that occurred on those days. The Gemara objects: If so, on Purim, when there is also this factor, i.e., a miracle occurred on that day, let us say hallel. Rabbi Yitzḥak said: Hallel is not recited on Purim because one does not recite a song of praise for a miracle that occurred outside of Eretz Yisrael.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">10</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:7</span></div>
+    <div class="orig">מַתְקֵיף לַהּ רַב נַחְמָן בַּר יִצְחָק: וַהֲרֵי יְצִיאַת מִצְרַיִם, דְּנֵס שֶׁבְּחוּצָה לָאָרֶץ הוּא, וְאָמְרִינַן הַלֵּל! כִּדְתַנְיָא: עַד שֶׁלֹּא נִכְנְסוּ יִשְׂרָאֵל לָאָרֶץ — הוּכְשְׁרוּ כׇּל הָאֲרָצוֹת לוֹמַר שִׁירָה, מִשֶּׁנִּכְנְסוּ לְאָרֶץ — לֹא הוּכְשְׁרוּ כׇּל אֲרָצוֹת לוֹמַר שִׁירָה.</div>
+    <div class="trans" data-when="he">הקשה רב נחמן בר יצחק: והרי יציאת מצרים — נס שאירע בחוץ לארץ, במצרים — ואומרים עליה הלל! — כמו ששנינו בברייתא: עד שלא נכנסו ישראל לארץ — הוכשרו כל הארצות לומר עליהן שירה כשאירע בהן נס; משנכנסו לארץ — לא הוכשרו כל הארצות לומר שירה, אלא ארץ ישראל בלבד.</div>
+    <div class="trans" data-when="en">Rav Naḥman bar Yitzḥak objects to this explanation: But there is the exodus from Egypt, which was a miracle that took place outside of Eretz Yisrael, and yet we say hallel on Passover night in commemoration of it? The Gemara responds that this is as it is taught in a baraita: Until the Jewish people entered Eretz Yisrael, all lands were deemed fit for songs of praise to be recited for miracles performed within their borders, as all lands were treated equally. But once the Jewish people entered Eretz Yisrael, that land became endowed with greater sanctity, and all the other lands were no longer deemed fit for songs of praise to be recited for miracles performed within them.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">11</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:8</span></div>
+    <div class="orig">רַב נַחְמָן אָמַר: קְרִיָּיתָהּ זוֹ הִיא הַלֵּילָאּ. רָבָא אָמַר: בִּשְׁלָמָא הָתָם ״הַלְלוּ עַבְדֵי ה׳״ — וְלֹא עַבְדֵי פַרְעֹה, הָכָא ״הַלְלוּ עַבְדֵי ה׳״ — וְלֹא עַבְדֵי אֲחַשְׁוֵרוֹשׁ? אַכַּתִּי עַבְדֵי אֲחַשְׁוֵרוֹשׁ אֲנַן!</div>
+    <div class="trans" data-when="he">רב נחמן אמר (תירוץ אחר לפורים): קריאת המגילה — היא ההלל של פורים. רבא אמר: בשלמא שם, ביציאת מצרים, נאמר ״הללו עבדי ה׳״ — ולא עבדי פרעה, ובפסח כבר לא היינו עבדי פרעה; אבל כאן, בפורים, וכי ״הללו עבדי ה׳״ — ולא עבדי אחשורוש? עדיין עבדי אחשורוש אנחנו! ולכן אין אומרים הלל.</div>
+    <div class="trans" data-when="en">Rav Naḥman says an alternative answer as to why hallel is not recited on Purim: The reading of the Megilla, i.e., the Scroll of Esther, is equivalent to reciting hallel. Rava says a third reason: Granted, hallel is said there, when recalling the exodus from Egypt, as after that salvation one can recite the phrase in hallel: “Give praise, O servants of the Lord” (Psalms 113:1), since after the Israelites’ servitude to Pharaoh ended with their salvation, they were truly servants of the Lord and not servants of Pharaoh. But can it be said here, after the salvation commemorated on Purim: “Give praise, O servants of the Lord,” which would indicate that after the salvation the Jewish people were only servants of the Lord and not servants of Ahasuerus? Not so, as even after the miracle of Purim, we are still the servants of Ahasuerus, since the Jews remained in exile under Persian rule.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">12</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:9</span></div>
+    <div class="orig">וּלְרַב נַחְמָן דְּאָמַר: קְרִיָּיתָהּ זוֹ הִיא הַלֵּילָאּ, הָתַנְיָא: מִשֶּׁנִּכְנְסוּ לְאָרֶץ לֹא הוּכְשְׁרוּ כׇּל אֲרָצוֹת לוֹמַר שִׁירָה, כֵּיוָן שֶׁגָּלוּ חָזְרוּ לְהֶיתֵּירָן הָרִאשׁוֹן.</div>
+    <div class="trans" data-when="he">ולרב נחמן, שאמר קריאת המגילה היא ההלל — הרי שנינו: משנכנסו לארץ לא הוכשרו כל הארצות לומר שירה; ואיך קוראים את המגילה על נס שבחוץ לארץ? — כיון שגלו (ופורים היה בין בית ראשון לבית שני), חזרו להיתרן הראשון, ושוב אומרים שירה על נס שבחוץ לארץ.</div>
+    <div class="trans" data-when="en">The Gemara objects: And according to the opinion of Rav Naḥman, who says that the reading of the Megilla itself is an act of reciting hallel, there is a difficulty: Isn’t it taught in a baraita: Once the Jewish people entered Eretz Yisrael, that land became endowed with greater sanctity, and all the other lands were no longer deemed fit for songs of praise to be recited for miracles performed within them. How, then, may one recite a form of hallel by reading the Megilla? The Gemara answers: He maintains that once the people were exiled from Eretz Yisrael, the other lands returned to their initial suitability, and were once again deemed fit for reciting hallel, in commemoration of miracles performed within them.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-4">
+  <h2><span class="badge"><span data-when="he">סוגיה 4</span><span data-when="en">Sugya 4</span></span>
+      <span data-when="he">חליל ואבוב, וכלי המקדש שתיקונם קלקלם</span><span data-when="en">Ḥalil and abuv, and the Temple vessels that repairs spoiled</span>
+      <span class="ref">Arakhin 10b:10-10b:15</span></h2>
+  <div class="lead"><span data-when="he">רב פפא: חליל ואבוב הם אותו כלי. הברייתא מספרת על אבוב, צלצול ומכתשת שניסו לצפותם או לתקנם — וקולם או פעולתם נפגמו, עד שהסירו את התיקון; הצלצול והמכתשת נשארו ממקדש ראשון, ועליהם נדרש ׳שנים חמודות כזהב׳.</span><span data-when="en">Rav Pappa: a ḥalil and an abuv are the same instrument. The baraita tells of a flute, a cymbal and a mortar that were plated or repaired — and their sound or function was spoiled until the repair was removed; the cymbal and mortar were left from the First Temple, and of them it says “two, precious as gold.”</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① פתח ב׳חליל׳ ומסיים ב׳אבוב׳?"}:::question
+  A1["① רב פפא: הם הם; נקרא חליל — ׳דחלי קליה׳, קולו מתוק"]:::answer
+  S1["② אבוב של קנה מימות משה: ציפוהו זהב — קולו נפגם; הסירו — חזר"]:::statement
+  S2["② צלצול של נחושת: אומני אלכסנדריה תיקנוהו — לא ערב; הסירו — חזר"]:::statement
+  S3["③ מכתשת הנחושת לבשמי הקטורת: תוקנה — לא פיטמה; הסירו — חזרה"]:::statement
+  S4["④ שני הכלים ממקדש ראשון, ולא היה להם תיקון; ׳שנים חמודות כזהב׳"]:::statement
+  S5["⑤ רב או שמואל: כל אחד שווה כשניים של זהב"]:::statement
+  S6["⑤ והאחר: שניהם יחד כאחד של זהב; וכך תני רב יוסף"]:::statement
+  S7["⑥ ר׳ נתן: ׳שניים׳ היו — כל כלי נעשה כפול"]:::statement
+  Q1 -->|תירוץ| A1
+  A1 -->|ברייתא| S1
+  S1 -->|וכן| S2
+  S2 -->|וכן| S3
+  S3 --> S4
+  S4 -->|מחלוקת| S5
+  S4 -->|מחלוקת| S6
+  S4 -->|פירוש אחר| S7
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① It opens with “ḥalil” and ends with “abuv”?"}:::question
+  A1["① Rav Pappa: they are one; it is called ḥalil because its sound is sweet"]:::answer
+  S1["② A reed flute from Moses’ days: plated with gold — its sound spoiled; removed — restored"]:::statement
+  S2["② A copper cymbal: Alexandrian craftsmen repaired it — not sweet; removed — restored"]:::statement
+  S3["③ The copper mortar for the incense spices: repaired — did not grind as well; removed — restored"]:::statement
+  S4["④ Both vessels were from the First Temple and could not be fixed; “two, precious as gold”"]:::statement
+  S5["⑤ Rav or Shmuel: each was worth two of gold"]:::statement
+  S6["⑤ The other: both together worth one of gold; so too Rav Yosef teaches"]:::statement
+  S7["⑥ R. Natan: they were “doubles” — each made in a pair"]:::statement
+  Q1 -->|answer| A1
+  A1 -->|baraita| S1
+  S1 -->|likewise| S2
+  S2 -->|likewise| S3
+  S3 --> S4
+  S4 -->|dispute| S5
+  S4 -->|dispute| S6
+  S4 -->|another reading| S7
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① פָּתַח בְּחָלִיל וּמְסַיֵּים בְּאַבּוּב"}:::question
+  A1["① אָמַר רַב פָּפָּא: הַיְינוּ חָלִיל הַיְינוּ אַבּוּב … דַּחֲלֵי קָלֵיהּ"]:::answer
+  S1["② אַבּוּב הָיָה בַּמִּקְדָּשׁ … צִוָּה הַמֶּלֶךְ וְצִיפּוּהוּ זָהָב, וְלֹא הָיָה קוֹלוֹ עָרֵב, נָטְלוּ אֶת צִפּוּיוֹ וְהָיָה קוֹלוֹ עָרֵב כְּמוֹת שֶׁהָיָה"]:::statement
+  S2["② צִלְצוֹל הָיָה בַּמִּקְדָּשׁ, שֶׁל נְחוֹשֶׁת הָיָה … וְהֵבִיאוּ אוּמָּנִין מֵאֲלֶכְּסַנְדְּרִיָּא שֶׁל מִצְרַיִם וְתִקְּנוּהוּ, וְלֹא הָיָה קוֹלוֹ עָרֵב"]:::statement
+  S3["③ מַכְתֶּשֶׁת הָיְתָה בְּמִקְדָּשׁ, שֶׁל נְחוֹשֶׁת הָיְתָה … וְלֹא הָיְתָה מְפַטֶּמֶת כְּמוֹ שֶׁהָיְתָה, נָטְלוּ אֶת תִּיקּוּנָהּ"]:::statement
+  S4["④ אֵלּוּ שְׁנֵי כֵלִים נִשְׁתַּיְּירוּ מִמִּקְדָּשׁ רִאשׁוֹן, וְנִתְפַּגְּמוּ וְלֹא הָיָה לָהֶם אֲרוּכָה … ״וּכְלֵי נְחֹשֶׁת מוּצְהָב שְׁנַיִם חֲמוּדוֹת מִזָּהָב״"]:::statement
+  S5["⑤ חַד אָמַר: כׇּל אֶחָד וְאֶחָד שָׁקוּל כִּשְׁנַיִם שֶׁל זָהָב"]:::statement
+  S6["⑤ וְחַד אָמַר: שְׁנֵיהֶם שְׁקוּלִין כְּאֶחָד שֶׁל זָהָב … תָּנֵי רַב יוֹסֵף"]:::statement
+  S7["⑥ רַבִּי נָתָן אוֹמֵר: שְׁנִיִּים הָיוּ … אַל תִּיקְרֵי ״שְׁנַיִם״ אֶלָּא ״שְׁנִיִּים״"]:::statement
+  Q1 -->|תירוץ| A1
+  A1 -->|ברייתא| S1
+  S1 -->|וכן| S2
+  S2 -->|וכן| S3
+  S3 --> S4
+  S4 -->|מחלוקת| S5
+  S4 -->|מחלוקת| S6
+  S4 -->|פירוש אחר| S7
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:10</span></div>
+    <div class="orig">לֹא הָיָה מַכֶּה בְּאַבּוּב שֶׁל נְחוֹשֶׁת וְכוּ׳. פָּתַח בְּחָלִיל וּמְסַיֵּים בְּאַבּוּב. אָמַר רַב פָּפָּא: הַיְינוּ חָלִיל הַיְינוּ אַבּוּב, וְאַמַּאי קָרֵי לֵיהּ ״חָלִיל״? דַּחֲלֵי קָלֵיהּ.</div>
+    <div class="trans" data-when="he">״לא היה מכה באבוב של נחושת וכו׳״ — המשנה פתחה ב״חליל״ ומסיימת ב״אבוב״! אמר רב פפא: חליל ואבוב הם אותו כלי (שניהם חליל). ומדוע קוראים לו ״חליל״? משום שקולו מתוק (״דחלי קליה״); שמו המקורי הוא אבוב.</div>
+    <div class="trans" data-when="en">§ The mishna teaches: And one would not play a copper flute [abuv]; rather, one would play a flute [abuv] of reed, because its sound is pleasant. The Gemara asks: The mishna opens by referring to flutes and calls them ḥalil and then concludes by referring to playing an abuv. Rav Pappa said: A ḥalil is the same as an abuv. Its original name was abuv; and why does the mishna call it a ḥalil? The reason is that its sound is sweet [ḥali].</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:11</span></div>
+    <div class="orig">תָּנוּ רַבָּנַן: אַבּוּב הָיָה בַּמִּקְדָּשׁ, חָלָק הָיָה, דַּק הָיָה, שֶׁל קָנֶה הָיָה, וּמִימוֹת מֹשֶׁה הָיָה. צִוָּה הַמֶּלֶךְ וְצִיפּוּהוּ זָהָב, וְלֹא הָיָה קוֹלוֹ עָרֵב, נָטְלוּ אֶת צִפּוּיוֹ וְהָיָה קוֹלוֹ עָרֵב כְּמוֹת שֶׁהָיָה. צִלְצוֹל הָיָה בַּמִּקְדָּשׁ, שֶׁל נְחוֹשֶׁת הָיָה, וְהָיָה קוֹלוֹ עָרֵב, וְנִפְגַּם, וְשָׁלְחוּ חֲכָמִים וְהֵבִיאוּ אוּמָּנִין מֵאֲלֶכְּסַנְדְּרִיָּא שֶׁל מִצְרַיִם וְתִקְּנוּהוּ, וְלֹא הָיָה קוֹלוֹ עָרֵב, נָטְלוּ אֶת תִּיקּוּנוֹ וְהָיָה קוֹלוֹ עָרֵב כְּמוֹת שֶׁהָיָה.</div>
+    <div class="trans" data-when="he">שנו רבנן בברייתא: אבוב היה במקדש — חלק היה (מגורד ומקולף), דק היה, של קנה היה, ומימות משה רבנו היה. ציווה המלך (ואין אנו יודעים איזה מלך) וציפוהו זהב — ולא היה קולו ערב; הסירו את ציפויו — והיה קולו ערב כמו שהיה. וכן: צלצול (מצלתיים) היה במקדש, של נחושת היה, וקולו היה ערב; ונפגם, ושלחו חכמים והביאו אומנים מאלכסנדריה של מצרים ותיקנוהו — ולא היה קולו ערב; הסירו את תיקונו — והיה קולו ערב כמו שהיה.</div>
+    <div class="trans" data-when="en">The Sages taught in a baraita: There was a flute in the Temple; it was smooth and it was thin, i.e., its sides were thin; it was made from reed, and it was in existence from the days of Moses. The king issued a command and they plated the flute with gold, but then its sound was not as pleasant as it was previously. They therefore removed its plating and its sound was then as pleasant as it was before. Similarly, there was a cymbal in the Temple; it was made from copper and its sound was pleasant. It became damaged and the Sages sent for and brought artisans from Alexandria in Egypt and they repaired it, but its sound was not as pleasant as before. They removed the materials with which the cymbal had been repaired and its sound was then as pleasant as it had been before the repair.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:12</span></div>
+    <div class="orig">מַכְתֶּשֶׁת הָיְתָה בְּמִקְדָּשׁ, שֶׁל נְחוֹשֶׁת הָיְתָה, וּמִימוֹת מֹשֶׁה הָיְתָה, וְהָיְתָה מְפַטֶּמֶת אֶת הַבְּשָׂמִים, נִתְפַּגְּמָה וְהֵבִיאוּ אוּמָּנִין מֵאֲלֶכְּסַנְדְּרִיָּא שֶׁל מִצְרַיִם וְתִיקְנוּהָ, וְלֹא הָיְתָה מְפַטֶּמֶת כְּמוֹ שֶׁהָיְתָה, נָטְלוּ אֶת תִּיקּוּנָהּ וְהָיְתָה מְפַטֶּמֶת כְּמוֹ שֶׁהָיְתָה.</div>
+    <div class="trans" data-when="he">ודוגמה שלישית: מכתשת (כלי לכתישת בשמי הקטורת) הייתה במקדש, של נחושת הייתה, ומימות משה הייתה, והייתה מפטמת (מכינה) את הבשמים. נפגמה, והביאו אומנים מאלכסנדריה של מצרים ותיקנוה — ולא הייתה מפטמת כמו שהייתה; הסירו את תיקונה — והייתה מפטמת כמו שהייתה.</div>
+    <div class="trans" data-when="en">There was a mortar in the Temple; it was made of copper and it was from the days of Moses, and it was used to compound the spices for the incense. It became damaged and they brought artisans from Alexandria in Egypt and they repaired it, but it did not compound the spices as well as it had before. They removed the materials with which the mortar had been repaired and it then compounded the spices as it had before it was repaired.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:13</span></div>
+    <div class="orig">אֵלּוּ שְׁנֵי כֵלִים נִשְׁתַּיְּירוּ מִמִּקְדָּשׁ רִאשׁוֹן, וְנִתְפַּגְּמוּ וְלֹא הָיָה לָהֶם אֲרוּכָה, וַעֲלֵיהֶם אָמַר דָּוִד: ״נְחוֹשֶׁת מְמוֹרָט״, ״נְחוֹשֶׁת מְמוֹרָק״, וַעֲלֵיהֶם הוּא אוֹמֵר: ״וּכְלֵי נְחֹשֶׁת מוּצְהָב שְׁנַיִם חֲמוּדוֹת מִזָּהָב״.</div>
+    <div class="trans" data-when="he">שני הכלים האלה (הצלצול והמכתשת) נשתיירו ממקדש ראשון, ונפגמו ולא הייתה להם תקנה (ניסו לתקנם ולא הועיל). ועליהם אמר דוד: ״נחושת ממורט״, ״נחושת ממורק״ (נחושת דקה ונחושת מבריקה); ועליהם נאמר: ״וכלי נחושת מוצהב שנים חמודות מזהב״ — כלים בגוון זהב, יקרים כזהב.</div>
+    <div class="trans" data-when="en">The baraita concludes: These two copper vessels, the cymbal and the mortar, were remnants from the First Temple and they were damaged and they could not be repaired in an effective manner. And it was with regard to the copper vessels constructed for the First Temple that David said: “All these vessels, which Hiram made for King Solomon, in the House of the Lord, were of burnished brass” (I Kings 7:45), and, in a parallel verse, “bright brass” (II Chronicles 4:16). And with regard to these two items it states in the verse describing the vessels that Ezra brought to Jerusalem: “And vessels of fine golden brass, two, precious as gold” (Ezra 8:27).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:14</span></div>
+    <div class="orig">רַב וּשְׁמוּאֵל, חַד אָמַר: כׇּל אֶחָד וְאֶחָד שָׁקוּל כִּשְׁנַיִם שֶׁל זָהָב, וְחַד אָמַר: שְׁנֵיהֶם שְׁקוּלִין כְּאֶחָד שֶׁל זָהָב. תָּנֵי רַב יוֹסֵף: שְׁנֵיהֶם שְׁקוּלִין כְּאֶחָד שֶׁל זָהָב.</div>
+    <div class="trans" data-when="he">רב ושמואל נחלקו בפירוש הפסוק: אחד אמר — כל אחד מהם שווה כשני כלים של זהב; ואחד אמר — שניהם יחד שווים כאחד של זהב. שנה רב יוסף: שניהם שווים כאחד של זהב.</div>
+    <div class="trans" data-when="en">Rav and Shmuel disagree as to the meaning of the phrase: Two, precious as gold. One said: Each and every one of these brass vessels was as valuable as two vessels made from gold. And the other one said: The two of them together were as valuable as one vessel made from gold. Similarly, Rav Yosef teaches the following explanation found in a baraita: The two of them together were as valuable as one vessel made from gold.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:15</span></div>
+    <div class="orig">תַּנְיָא, רַבִּי נָתָן אוֹמֵר: שְׁנִיִּים הָיוּ, שֶׁנֶּאֱמַר: ״שְׁנַיִם״, אַל תִּיקְרֵי ״שְׁנַיִם״ אֶלָּא ״שְׁנִיִּים״.</div>
+    <div class="trans" data-when="he">שנינו בברייתא: רבי נתן אומר — ״שניים״ היו (כל כלי נעשה כפול, כדי שאם יישבר אחד יהיה עוד אחד), שנאמר ״שנים״ — אל תקרי ״שנים״ אלא ״שניים״.</div>
+    <div class="trans" data-when="en">The Gemara cites another explanation of the verse in Ezra. It is taught in a baraita that Rabbi Natan says: The cymbals and mortars were pairs, i.e., there were two cymbals and two mortars, as it is stated in the aforementioned verse “two”; do not read it as two [shenayim], but as pairs [sheniyyim].</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-5">
+  <h2><span class="badge"><span data-when="he">סוגיה 5</span><span data-when="en">Sugya 5</span></span>
+      <span data-when="he">השילוח, ההרדולים והמגריפה</span><span data-when="en">The Siloam spring, the hirdolim and the magreifa</span>
+      <span class="ref">Arakhin 10b:16-11a:1</span></h2>
+  <div class="lead"><span data-when="he">בדומה לכלי המקדש — גם השילוח שהרחיבוהו נתמעטו מימיו, ׳אל יתהלל חכם בחכמתו׳. עוד מרשב״ג: הרדולים לא היו במקדש, כי מערבבים את הנעימה; ושמואל: מגריפה — כלי נגינה של מאה מיני זמר, ובברייתא אלף, ׳וסימניך מתניתא גוזמא׳.</span><span data-when="en">Like the Temple vessels — the Siloam spring, once widened, gave less water: “let not the wise man glory in his wisdom.” Also from Rabban Shimon b. Gamliel: no hirdolim in the Temple, because it disrupts the melody; and Shmuel: the magreifa — an instrument of a hundred tones, and in the baraita a thousand: “your mnemonic — the baraita exaggerates.”</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① רשב״ג: השילוח קילח כאיסר; הרחיבוהו — נתמעטו מימיו; מיעטוהו — חזר"]:::statement
+  C1["① ׳אל יתהלל חכם בחכמתו׳ — ניסיון לשפר גרע"]:::conclusion
+  S2["② רשב״ג: הרדולים לא היו במקדש"]:::statement
+  Q1{"② מהו הרדולים?"}:::question
+  A1["② אביי: טבלא גורגדנא — פעמון עם ענבל; קולו ערב אך מערבב את הנעימה"]:::answer
+  S3["③ שמואל: מגריפה הייתה במקדש — כלי נגינה"]:::statement
+  S4["④ עשרה נקבים × עשרה מיני זמר = מאה"]:::statement
+  S5["④ במתניתא: אמה על אמה, ידית; עשרה × מאה = אלף"]:::statement
+  S6["④ רנב״י: סימן לזכור — ׳מתניתא גוזמא׳, המספר הגדול בברייתא"]:::statement
+  S1 -->|לקיים| C1
+  C1 -->|וכן רשב״ג| S2
+  S2 -->|שאלה| Q1
+  Q1 -->|תירוץ| A1
+  A1 -->|עוד כלי| S3
+  S3 --> S4
+  S4 -->|ברייתא| S5
+  S5 --> S6
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① Rabban Shimon b. Gamliel: the Siloam flowed an issar wide; widened — less water; narrowed — restored"]:::statement
+  C1["① “Let not the wise man glory in his wisdom” — trying to improve detracted"]:::conclusion
+  S2["② Rabban Shimon b. Gamliel: there were no hirdolim in the Temple"]:::statement
+  Q1{"② What is hirdolim?"}:::question
+  A1["② Abaye: a tavla gurgedana — a bell with a clapper; sweet, but it throws off the melody"]:::answer
+  S3["③ Shmuel: there was a magreifa in the Temple — a musical instrument"]:::statement
+  S4["④ Ten holes × ten tones = one hundred"]:::statement
+  S5["④ The baraita: a cubit by a cubit, a handle; ten × one hundred = one thousand"]:::statement
+  S6["④ Rav Naḥman b. Yitzḥak: a mnemonic — “the baraita exaggerates,” the bigger number is the baraita’s"]:::statement
+  S1 -->|to fulfill| C1
+  C1 -->|R. Sh. b. G. also| S2
+  S2 -->|question| Q1
+  Q1 -->|answer| A1
+  A1 -->|another instrument| S3
+  S3 --> S4
+  S4 -->|baraita| S5
+  S5 --> S6
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① שִׁילוֹחַ הָיָה מְקַלֵּחַ מַיִם בִּכְאִיסָּר … וְהִרְחִיבוּהוּ כְּדֵי שֶׁיִּתְרַבּוּ מֵימָיו, וְנִתְמַעֲטוּ, וְחָזְרוּ וּמִיעֲטוּהוּ וְהָיָה מְקַלֵּחַ מַיִם"]:::statement
+  C1["① ״אַל יִתְהַלֵּל חָכָם בְּחׇכְמָתוֹ וְאַל יִתְהַלֵּל גִּבּוֹר בִּגְבוּרָתוֹ״"]:::conclusion
+  S2["② הִרְדַּוְלִים לֹא הָיָה בְּמִקְדָּשׁ"]:::statement
+  Q1{"② מַאי הִרְדַּוְלִים?"}:::question
+  A1["② אָמַר אַבָּיֵי: טַבְלָא גּוּרְגְּדָנָא, מִפְּנֵי שֶׁקּוֹלוֹ עָרֵב וּמְעַרְבֵּב אֶת הַנְּעִימָה"]:::answer
+  S3["③ מַגְרֵיפָה הָיְתָה בַּמִּקְדָּשׁ"]:::statement
+  S4["④ עֲשָׂרָה נְקָבִים הָיוּ בָּהּ … נִמְצֵאת כּוּלָּהּ מוֹצִיאָה מֵאָה מִינֵי זֶמֶר"]:::statement
+  S5["④ בְּמַתְנִיתָא תָּנָא: הִיא אַמָּה וּגְבוֹהָ אַמָּה, וְקַתָּא יוֹצָא הֵימֶנָּה … נִמְצֵאת כּוּלָּהּ מוֹצִיאָה אֶלֶף מִינֵי זֶמֶר"]:::statement
+  S6["④ אָמַר רַב נַחְמָן בַּר יִצְחָק: וְסִימָנָיךְ מַתְנִיתָא גּוּזְמָא"]:::statement
+  S1 -->|לקיים| C1
+  C1 -->|וכן רשב״ג| S2
+  S2 -->|שאלה| Q1
+  Q1 -->|תירוץ| A1
+  A1 -->|עוד כלי| S3
+  S3 --> S4
+  S4 -->|ברייתא| S5
+  S5 --> S6
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:16</span></div>
+    <div class="orig">תָּנֵי רַבָּן שִׁמְעוֹן בֶּן גַּמְלִיאֵל: שִׁילוֹחַ הָיָה מְקַלֵּחַ מַיִם בִּכְאִיסָּר, צִוָּה הַמֶּלֶךְ וְהִרְחִיבוּהוּ כְּדֵי שֶׁיִּתְרַבּוּ מֵימָיו, וְנִתְמַעֲטוּ, וְחָזְרוּ וּמִיעֲטוּהוּ וְהָיָה מְקַלֵּחַ מַיִם, לְקַיֵּים מַה שֶּׁנֶּאֱמַר: ״אַל יִתְהַלֵּל חָכָם בְּחׇכְמָתוֹ וְאַל יִתְהַלֵּל גִּבּוֹר בִּגְבוּרָתוֹ״.</div>
+    <div class="trans" data-when="he">שנה רבן שמעון בן גמליאל: מעיין השילוח היה מקלח מים בעובי של איסר (מטבע קטן). ציווה המלך (ואין אנו יודעים איזה) והרחיבוהו כדי שירבו מימיו — ונתמעטו; חזרו וצמצמוהו — והיה מקלח מים כבתחילה. לקיים מה שנאמר: ״אל יתהלל חכם בחכמתו ואל יתהלל גבור בגבורתו״ — כמו בכלי המקדש, הניסיון לתקן ולשפר רק גרע.</div>
+    <div class="trans" data-when="en">§ Rabban Shimon ben Gamliel teaches in a baraita: The Siloam pool used to spurt forth water through an opening with a diameter like that of an issar coin.The king issued a command and they widened the opening so that its waters would increase, but the waters actually decreased. And they subsequently decreased the size of the opening again and it once again spurted forth water as it had before. All this serves to uphold that which is stated in the verse: “Let not the wise man glory in his wisdom, neither let the mighty man glory in his might” (Jeremiah 9:22), i.e., man should not think that he can accomplish anything he wishes.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:17</span></div>
+    <div class="orig">וְכֵן הָיָה רַבָּן שִׁמְעוֹן בֶּן גַּמְלִיאֵל אוֹמֵר: הִרְדַּוְלִים לֹא הָיָה בְּמִקְדָּשׁ. מַאי הִרְדַּוְלִים? אָמַר אַבָּיֵי: טַבְלָא גּוּרְגְּדָנָא, מִפְּנֵי שֶׁקּוֹלוֹ עָרֵב וּמְעַרְבֵּב אֶת הַנְּעִימָה.</div>
+    <div class="trans" data-when="he">וכן היה רבן שמעון בן גמליאל אומר: הרדולים לא היה במקדש. מהו הרדולים? אמר אביי: טבלא גורגדנא — פעמון שיש בתוכו ענבל. ולמה לא היה? מפני שקולו ערב, אבל הוא מערבב את הנעימה (משבש את המנגינה), ולכן לא ניגנו בו עם שאר הכלים.</div>
+    <div class="trans" data-when="en">And likewise Rabban Shimon ben Gamliel would say, with regard to the musical instruments in the Temple: There was no hirdolim in the Temple. The Gemara asks: What is a hirdolim? Abaye said: It is a hydraulic organ. It was not used in the Temple because its sound is pleasant but it disrupts the melody.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י׳ ב — Arakhin 10b:18</span></div>
+    <div class="orig">אָמַר רָבָא בַּר שֵׁילָא אָמַר רַב מַתְנָה אָמַר שְׁמוּאֵל: מַגְרֵיפָה הָיְתָה בַּמִּקְדָּשׁ,</div>
+    <div class="trans" data-when="he">אמר רבא בר שילא אמר רב מתנה אמר שמואל: מגריפה הייתה במקדש — מילולית ״מגריפה״ היא יעה, אך כאן זהו כלי נגינה (אולי צורתו כיעה).</div>
+    <div class="trans" data-when="en">Rava bar Sheila said that Rav Mattana said that Shmuel said: There was an instrument called magreifa in the Temple.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין י״א א — Arakhin 11a:1</span></div>
+    <div class="orig">עֲשָׂרָה נְקָבִים הָיוּ בָּהּ, כׇּל אֶחָד וְאֶחָד מוֹצִיא עֲשָׂרָה מִינֵי זֶמֶר, נִמְצֵאת כּוּלָּהּ מוֹצִיאָה מֵאָה מִינֵי זֶמֶר. בְּמַתְנִיתָא תָּנָא: הִיא אַמָּה וּגְבוֹהָ אַמָּה, וְקַתָּא יוֹצָא הֵימֶנָּה, וַעֲשָׂרָה נְקָבִים הָיוּ בָּהּ, כׇּל אֶחָד מוֹצִיא מֵאָה מִינֵי זֶמֶר, נִמְצֵאת כּוּלָּהּ מוֹצִיאָה אֶלֶף מִינֵי זֶמֶר. אָמַר רַב נַחְמָן בַּר יִצְחָק: וְסִימָנָיךְ מַתְנִיתָא גּוּזְמָא.</div>
+    <div class="trans" data-when="he">עשרה נקבים היו בה, וכל אחד מוציא עשרה מיני זמר — נמצא שכולה מוציאה מאה מיני זמר. בברייתא שנו: אמה רוחבה ואמה גובהה, וידית יוצאת ממנה, ועשרה נקבים היו בה, וכל אחד מוציא מאה מיני זמר — נמצא שכולה מוציאה אלף מיני זמר. אמר רב נחמן בר יצחק: וסימנך לזכור מי אמר מה — ״מתניתא גוזמא״: הברייתא, שמספרה גדול יותר, נשמעת כגוזמה (אף שהיא מתארת כלי אמיתי).</div>
+    <div class="trans" data-when="en">There were ten holes in it and each and every one would emit ten types of tone. It therefore emerges that the entire instrument emitted one hundred types of tone. It was taught in a baraita: The magreifa was one cubit wide and one cubit tall, and a handle protruded from it. It was hollow and there were ten holes in it and each one would produce one hundred types of tone. It therefore emerges that the entire instrument emitted one thousand types of tone. Rav Naḥman bar Yitzḥak said: And your mnemonic to remember which of these two statements was said by Shmuel and which was taught in a baraita is that the baraita expresses itself with exaggeration, as it is common for baraitot to exaggerate numbers.</div>
+  </div>
+</section>
+
+  <footer>
+    <span data-when="he">נבנה ממקור ספריא (Sefaria) · מהדורת William Davidson · המפה היא סיכום לימודי ואינה תחליף ללימוד המקור</span>
+    <span data-when="en">Built from Sefaria · William Davidson Edition · this map is a study aid, not a substitute for the source</span>
+  </footer>
+</div>
+
+<button class="report-pill" type="button" data-feedback-path="/feedback"></button>
+<div class="report-modal" role="dialog" aria-modal="true">
+  <div class="report-dialog">
+    <button class="report-close" type="button" aria-label="close">×</button>
+    <iframe title="report a correction" src="about:blank"></iframe>
+  </div>
+</div>
+
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad:false, securityLevel:'loose', theme:'base',
+    themeVariables:{ fontFamily:'Frank Ruhl Libre, Heebo, serif', fontSize:'15px' },
+    flowchart:{ htmlLabels:true, useMaxWidth:true, curve:'basis', nodeSpacing:45, rankSpacing:55 }
+  });
+
+  const meta = (n) => document.querySelector('meta[name="' + n + '"]')?.content || '';
+  // page language defaults from the URL's trailing /he|/en leaf (ADR 0006), else he.
+  let pageLang = ((location.pathname.match(/\/(he|en)\/?$/i) || [])[1] || 'he').toLowerCase();
+
+  const LABELS = {
+    he:{ showOrig:'הצג ארמית (מקור) ⇄', showMeaning:'הצג עברית ⇄', report:'דווחו על טעות' },
+    en:{ showOrig:'Show Aramaic (source) ⇄', showMeaning:'Show English ⇄', report:'Report a correction' }
+  };
+
+  let _seq = 0;
+  async function renderChart(chart){
+    const view = chart.dataset.view || 'meaning';            // 'meaning' | 'original'
+    const lang = view === 'original' ? 'ar' : pageLang;
+    const holder = chart.querySelector('.src-' + lang) || chart.querySelector('.src-he');
+    const target = chart.querySelector('.mermaid-target');
+    if(!holder || !target) return;
+    try{
+      const { svg, bindFunctions } = await mermaid.render('mm' + (_seq++), holder.textContent.trim());
+      target.innerHTML = svg;
+      if(bindFunctions) bindFunctions(target);              // overview click→section links
+    }catch(e){
+      target.innerHTML = '<pre style="color:#b91c1c;direction:ltr;text-align:left">Mermaid error: ' + (e && e.message || e) + '</pre>';
+    }
+    target.style.direction = (lang === 'en') ? 'ltr' : 'rtl';
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn) btn.textContent = (view === 'original') ? LABELS[pageLang].showMeaning : LABELS[pageLang].showOrig;
+  }
+
+  function applyPageLang(){
+    // page language is path-driven (/he|/en) at load — no on-page switch.
+    document.documentElement.lang = pageLang;
+    document.documentElement.dir = (pageLang === 'he') ? 'rtl' : 'ltr';
+    document.body.dataset.lang = pageLang;
+    const rp = document.querySelector('.report-pill');
+    if(rp) rp.textContent = LABELS[pageLang].report;
+    for(const chart of document.querySelectorAll('.chart')) renderChart(chart);
+  }
+
+  // wire per-chart toggles (only charts that actually carry an Aramaic source)
+  for(const chart of document.querySelectorAll('.chart')){
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn && chart.querySelector('.src-ar')){
+      btn.addEventListener('click', () => {
+        chart.dataset.view = (chart.dataset.view === 'original') ? 'meaning' : 'original';
+        renderChart(chart);
+      });
+    } else if(btn){ btn.remove(); }   // e.g. the overview has no Aramaic original
+  }
+
+  // report-a-correction modal (iframe lazy-loaded; ref from metadata, lang = page lang;
+  // embed=1 signals the site to render /feedback in chrome-free embed mode for the modal)
+  const pill = document.querySelector('.report-pill');
+  const modal = document.querySelector('.report-modal');
+  if(pill && modal){
+    const frame = modal.querySelector('iframe');
+    const base = pill.dataset.feedbackPath || '/feedback';
+    const open = () => {
+      const ref = encodeURIComponent(meta('gemara-map:sefaria-ref'));
+      frame.src = base + '?ref=' + ref + '&lang=' + pageLang + '&embed=1';
+      modal.classList.add('open');
+    };
+    const close = () => { modal.classList.remove('open'); frame.src = 'about:blank'; };
+    pill.addEventListener('click', open);
+    modal.addEventListener('click', (e) => { if(e.target === modal) close(); });
+    modal.querySelector('.report-close')?.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape') close(); });
+  }
+
+  applyPageLang();
+</script>
+
+
+<style id="xref-crosslink-style">
+  /* Cross-link: shapes <-> their reference entries + mobile toggle visibility.
+     Behavior layered on the existing circled-numeral (①) <-> .num correspondence;
+     no authored-content change. */
+  section.sugya .chart .node,
+  section.sugya .chart .node * { cursor: pointer; }
+  section.sugya .quote > div:first-child { cursor: pointer; }
+  section.sugya .quote > div:first-child:hover .ref { text-decoration: underline; }
+  /* On touch devices the meaning<->original toggle should stay faint/translucent
+     (like the "report a correction" pill), not solid. The template bumps it to
+     full opacity on :hover/:focus — which a tap latches on mobile, leaving it
+     stuck opaque — so pin it transparent and neutralize that bump here. */
+  @media (hover: none) {
+    .chart .lang-toggle,
+    .chart .lang-toggle:hover,
+    .chart .lang-toggle:focus,
+    .chart .lang-toggle:focus-visible {
+      opacity: .55;
+      color: var(--ink-2);
+      border-color: var(--border);
+    }
+  }
+  @keyframes xref-cite-flash {
+    0%   { background: #fde68a; }
+    100% { background: transparent; }
+  }
+  .xref-flash-cite { animation: xref-cite-flash 1.3s ease-out; border-radius: 4px; }
+  @keyframes xref-node-flash {
+    0%, 100% { filter: none; }
+    35%      { filter: drop-shadow(0 0 0.5rem #d97706); }
+  }
+  .xref-flash-node { animation: xref-node-flash 1.2s ease-out; }
+  @media (prefers-reduced-motion: reduce) {
+    .xref-flash-cite, .xref-flash-node { animation: none; }
+  }
+</style>
+<script id="xref-crosslink">
+(function () {
+  // Circled numerals ①..⑳ (U+2460..U+2473) -> 1..20
+  var CIRCLED = {};
+  for (var i = 0; i < 20; i++) CIRCLED[String.fromCharCode(0x2460 + i)] = i + 1;
+
+  function numFromText(t) {
+    if (!t) return null;
+    for (var i = 0; i < t.length; i++) {
+      if (CIRCLED[t.charAt(i)] != null) return CIRCLED[t.charAt(i)];
+    }
+    return null;
+  }
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function scrollToEl(el) {
+    if (el) el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }
+  function flash(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.getBoundingClientRect();   // restart the animation
+    el.classList.add(cls);
+    setTimeout(function () { el.classList.remove(cls); }, 1400);
+  }
+  function nodeAncestor(chart, target) {
+    var el = target;
+    while (el && el !== chart) {
+      if (el.classList && el.classList.contains('node')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function findNode(chart, n) {
+    var ns = chart.querySelectorAll('.node');
+    for (var i = 0; i < ns.length; i++) {
+      if (numFromText(ns[i].textContent) === n) return ns[i];
+    }
+    return null;
+  }
+  function findQuote(sec, n) {
+    var qs = sec.querySelectorAll('.quote');
+    for (var i = 0; i < qs.length; i++) {
+      var b = qs[i].querySelector('.num');
+      if (b && parseInt(b.textContent, 10) === n) return qs[i];
+    }
+    return null;
+  }
+  function selectionInside(el) {
+    var s = window.getSelection && window.getSelection();
+    return !!(s && !s.isCollapsed && s.anchorNode && el.contains(s.anchorNode));
+  }
+  function isToggle(t) { return !!(t && t.closest && t.closest('.lang-toggle')); }
+
+  function wire(sec) {
+    var chart = sec.querySelector('.chart');
+    if (!chart || chart.getAttribute('data-xref') === '1') return;
+    chart.setAttribute('data-xref', '1');
+
+    // Shape -> citation. Delegated on the stable .chart container, so it
+    // survives the meaning<->original re-render with no re-binding. Pointer
+    // events + a tap test (ignore drags/scrolls) make it work for touch as
+    // well as mouse — plain `click` does not fire on SVG nodes in iOS Safari.
+    function go(node) {
+      if (!node) return;
+      var n = numFromText(node.textContent);
+      if (n == null) return;
+      var q = findQuote(sec, n);
+      if (q) { scrollToEl(q); flash(q, 'xref-flash-cite'); }
+    }
+    if (window.PointerEvent) {
+      var sx = 0, sy = 0, moved = false, downNode = null;
+      chart.addEventListener('pointerdown', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        downNode = nodeAncestor(chart, e.target);
+        sx = e.clientX; sy = e.clientY; moved = false;
+      }, true);
+      chart.addEventListener('pointermove', function (e) {
+        if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) moved = true;
+      }, true);
+      chart.addEventListener('pointerup', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        var up = nodeAncestor(chart, e.target);
+        if (!moved && up && up === downNode) go(up);
+        downNode = null;
+      }, true);
+      chart.addEventListener('pointercancel', function () { downNode = null; });
+    } else {
+      chart.addEventListener('click', function (e) {
+        if (isToggle(e.target)) return;
+        go(nodeAncestor(chart, e.target));
+      });
+    }
+
+    // Citation head line (number badge + ref) -> its shape. Delegated on the
+    // section; body text (orig/translation) stays selectable. `click` is fine
+    // here — the head line is ordinary HTML, which taps fine on mobile.
+    sec.addEventListener('click', function (e) {
+      var quote = e.target.closest && e.target.closest('.quote');
+      if (!quote) return;
+      var head = quote.firstElementChild;
+      if (!head || !head.contains(e.target)) return;   // clicked the body text
+      if (selectionInside(head)) return;
+      var b = head.querySelector('.num');
+      if (!b) return;
+      var n = parseInt(b.textContent, 10);
+      if (isNaN(n)) return;
+      var node = findNode(chart, n);
+      if (node) { scrollToEl(node); flash(node, 'xref-flash-node'); }
+    });
+  }
+
+  function start() {
+    var secs = document.querySelectorAll('section.sugya');
+    for (var i = 0; i < secs.length; i++) wire(secs[i]);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
+</script>
+
+</body>
+</html>
