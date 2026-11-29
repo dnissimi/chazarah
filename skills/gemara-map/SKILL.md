@@ -216,6 +216,19 @@ group `sugyot` by start daf, build one file per group from its first sugya's sta
 its last sugya's end (`--expand none --segment` per file). Name files
 `sugya_<book>_<daf>.html`. For a huge request, confirm scope with the user first.
 
+**The rule applies to the sugyot you end up with, not only to the fetched ones.** The
+partition is planned from Sefaria's passages before anyone has read the shiur. When
+the shiur then leads you to split one fetched passage into several sugyot, a later
+piece can begin on the *next* daf — and it belongs in that daf's file, not this one
+(Arakhin 8b:15–9b:11 was fetched as one passage and mapped as three sugyot; the two
+that begin on 9b were left on daf 8's map, leaving daf 9 nearly empty). A subagent
+that makes such a split keeps the piece that begins on its own daf, and reports the
+rest back — sections, overview nodes and a blurb line — for the orchestrator to place
+in the next daf's file. Sugya sections are self-contained (their citations number
+from 1), so moving one is: move the `<section>`, renumber the `sugya-N` ids and
+badges in both files, rebuild both overviews, and update each file's subtitle range,
+`sugya-count`, topic, blurb and takeaway.
+
 **Build the dapim in parallel subagents — one per daf.** Once the range is
 partitioned, hand each daf to its own subagent (dispatched together, in a single
 message, so they run concurrently); each one runs this whole workflow for its daf
@@ -223,7 +236,11 @@ message, so they run concurrently); each one runs this whole workflow for its da
 and writes its artifact to the workspace. Do the boundary planning (the partition
 above) *once* up front so each subagent gets a precise, non-overlapping scope, and
 verify each returned file independently (render → no Mermaid errors, node↔citation
-alignment, verbatim audit) before relying on it.
+alignment, verbatim audit) before relying on it. Then run
+`python scripts/check_partition.py sugya_<book>_*.html` over the whole set: it fails
+on any sugya that begins on a later daf than its file, and on a `sugya-count` or
+overview that disagrees with the sections present. Fix what it reports before
+publishing.
 
 ### 2. Read each sugya and identify its moves
 
@@ -505,6 +522,9 @@ Citation (one per segment; original full, both translations):
   tractate + daf to the default speaker's **Bavli** lesson (Sefaria or site spelling),
   returns the transcript as timestamped paragraphs plus the site's topic outline
   (`--json`). Exit 3 = no shiur/transcript for that daf. Run it; don't re-implement it.
+- `scripts/check_partition.py` — per-daf file check: every sugya begins on its file's
+  daf (the first may begin earlier), ids run `sugya-1..N`, and `sugya-count` and the
+  overview match the sections present. Exit 1 = problems. Run it on every multi-daf set.
 - `assets/template.html` — the bilingual, site-aligned page shell: metadata block,
   path-driven page language (`/he`|`/en`, no on-page button), subtle per-chart
   meaning⇄original toggle (3 sources), bilingual citations, feedback pill/modal (passes
