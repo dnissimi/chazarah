@@ -12,6 +12,12 @@ export const LANG_STORAGE_KEY = 'chazarah.lang';
 const he = {
   brand: 'חזרה',
   brandSub: 'מפות לימוד',
+  seoHomeTitle: 'חזרה — מפות לימוד לגמרא: תרשימי זרימה לסוגיות הדף',
+  seoHomeDescription:
+    'חזרה היא אתר ללומדי תורה: כל דף גמרא כתרשים זרימה צבעוני של הסוגיא, לצד לשון התלמוד ותרגום בעברית בהירה. מפות, תרשימים וסיכומים לדף היומי ולחזרה על התלמוד הבבלי.',
+  seoMapKindTalmud: 'תרשים גמרא',
+  seoBookSuffix: 'מפות סוגיא ותרשימי גמרא לפי דף',
+  seoLibrarySuffix: 'מפות סוגיא לתלמוד הבבלי',
   navHome: 'דף הבית',
   navBrowse: 'הספרייה',
   navRequest: 'בקשת מפה',
@@ -152,6 +158,12 @@ export type StringKey = keyof typeof he;
 const en: Partial<Record<StringKey, string>> = {
   brand: 'Chazarah',
   brandSub: 'Study maps',
+  seoHomeTitle: 'Chazarah — Talmud study maps: Gemara sugya flowcharts by daf',
+  seoHomeDescription:
+    'Chazarah maps every daf of Gemara as a color-coded flowchart of the sugya, alongside the original Talmud text and a clear English translation. Free charts and summaries for Daf Yomi and for review (chazara).',
+  seoMapKindTalmud: 'Gemara flowchart',
+  seoBookSuffix: 'Gemara flowcharts and sugya maps by daf',
+  seoLibrarySuffix: 'Talmud sugya maps and charts',
   navHome: 'Home',
   navBrowse: 'Library',
   navRequest: 'Request a map',
