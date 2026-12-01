@@ -205,14 +205,50 @@ const jsonLdTags = jsonLd
   .join('\n');
 
 // Right-to-left charts. Mermaid lays branches out left to right; a Hebrew chart
-// (and the Aramaic view, in either page language) should run right to left. Flip
-// the drawing and flip each label back so its text reads normally. The label flip goes on the
-// <foreignObject> itself: WebKit misplaces transformed HTML inside one. Display-only,
-// so it covers every published map without touching the map files.
-const rtlChartStyle = `<style>${[
-  'body[data-lang="he"] .mermaid-target svg, .chart[data-view="original"] .mermaid-target svg{transform:scaleX(-1)}',
-  'body[data-lang="he"] .mermaid-target foreignObject, .chart[data-view="original"] .mermaid-target foreignObject{transform:scaleX(-1); transform-box:fill-box; transform-origin:center}',
-].join(' ')}</style>`;
+// (and the Aramaic view, in either page language) should run right to left. Once
+// a chart is drawn, the script flips the drawing (CSS on the <svg> element) and
+// flips each label back by wrapping its <foreignObject> in an SVG <g> carrying
+// translate+scale — plain SVG transform attributes, the same mechanism Mermaid
+// positions labels with. CSS transforms on SVG content (transform-box) are not
+// reliable on iOS Safari: labels landed one box-width off. If the script never
+// runs, nothing is flipped and the chart stays readable.
+// The !important rules neutralise the CSS-only flip that Arakhin 12-14 carry
+// from an earlier template, so every published map goes through this one path.
+const rtlChartStyle = `<style>
+.mermaid-target svg, .mermaid-target foreignObject{transform:none !important}
+.mermaid-target svg.rtl-flip{transform:scaleX(-1) !important}
+</style>
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  function mirrored(target) {
+    var chart = target.closest('.chart');
+    return document.body.getAttribute('data-lang') === 'he' || (chart && chart.getAttribute('data-view') === 'original');
+  }
+  function flip(svg) {
+    svg.setAttribute('data-rtl-done', '1');
+    var target = svg.closest('.mermaid-target');
+    if (!target || !mirrored(target)) return;
+    var fos = svg.querySelectorAll('foreignObject');
+    for (var i = 0; i < fos.length; i++) {
+      var fo = fos[i];
+      var x = parseFloat(fo.getAttribute('x')) || 0;
+      var w = parseFloat(fo.getAttribute('width')) || 0;
+      if (!w) continue;
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('transform', 'translate(' + (2 * x + w) + ',0) scale(-1,1)');
+      fo.parentNode.insertBefore(g, fo);
+      g.appendChild(fo);
+    }
+    svg.classList.add('rtl-flip');
+  }
+  function scan() {
+    var svgs = document.querySelectorAll('.mermaid-target > svg:not([data-rtl-done])');
+    for (var i = 0; i < svgs.length; i++) flip(svgs[i]);
+  }
+  new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>`;
 
 const seoHead = [
   `<link rel="canonical" href="${self}">`,

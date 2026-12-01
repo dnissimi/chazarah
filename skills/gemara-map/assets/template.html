@@ -66,10 +66,9 @@
   .swatch{width:13px; height:13px; border-radius:3px; display:inline-block}
   .chart{position:relative; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; overflow-x:auto; box-shadow:0 1px 3px rgba(0,0,0,.05)}
   .mermaid-target{display:flex; justify-content:center; min-height:40px}
-  /* Hebrew and Aramaic charts run right to left: flip the drawing, flip each label back
-     (on the foreignObject itself; WebKit misplaces transformed HTML inside one). */
-  body[data-lang="he"] .mermaid-target svg, .chart[data-view="original"] .mermaid-target svg{transform:scaleX(-1)}
-  body[data-lang="he"] .mermaid-target foreignObject, .chart[data-view="original"] .mermaid-target foreignObject{transform:scaleX(-1); transform-box:fill-box; transform-origin:center}
+  /* Hebrew and Aramaic charts run right to left: the rtl-flip script below mirrors the
+     drawing and flips each label back. */
+  .mermaid-target svg.rtl-flip{transform:scaleX(-1)}
   .chart .nodeLabel,.chart .edgeLabel{font-family:var(--font-serif) !important}
   /* per-chart Aramaic toggle — low-contrast until hover, like .report-pill */
   .lang-toggle{position:absolute; top:10px; inset-inline-start:10px; z-index:2; cursor:pointer; font-family:var(--font-body); font-size:.72rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:3px 10px; opacity:.4; transition:opacity .15s ease, color .15s ease, border-color .15s ease}
@@ -102,6 +101,40 @@
   .report-dialog iframe{width:100%; height:100%; border:0}
   .report-close{position:absolute; top:8px; inset-inline-end:10px; z-index:2; cursor:pointer; font-size:1.4rem; line-height:1; border:0; background:transparent; color:var(--ink-2)}
 </style>
+<script id="rtl-flip">
+/* Mirror Hebrew/Aramaic charts once drawn: flip the <svg> (CSS class) and flip each
+   label back by wrapping its <foreignObject> in an SVG <g> transform. CSS transforms on
+   SVG content are unreliable on iOS Safari, so the label flip uses SVG attributes. */
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  function mirrored(target) {
+    var chart = target.closest('.chart');
+    return document.body.getAttribute('data-lang') === 'he' || (chart && chart.getAttribute('data-view') === 'original');
+  }
+  function flip(svg) {
+    svg.setAttribute('data-rtl-done', '1');
+    var target = svg.closest('.mermaid-target');
+    if (!target || !mirrored(target)) return;
+    var fos = svg.querySelectorAll('foreignObject');
+    for (var i = 0; i < fos.length; i++) {
+      var fo = fos[i];
+      var x = parseFloat(fo.getAttribute('x')) || 0;
+      var w = parseFloat(fo.getAttribute('width')) || 0;
+      if (!w) continue;
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('transform', 'translate(' + (2 * x + w) + ',0) scale(-1,1)');
+      fo.parentNode.insertBefore(g, fo);
+      g.appendChild(fo);
+    }
+    svg.classList.add('rtl-flip');
+  }
+  function scan() {
+    var svgs = document.querySelectorAll('.mermaid-target > svg:not([data-rtl-done])');
+    for (var i = 0; i < svgs.length; i++) flip(svgs[i]);
+  }
+  new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
 </head>
 <body data-lang="he">
 
