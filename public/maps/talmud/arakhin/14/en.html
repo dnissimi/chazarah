@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<!--
+  gemara-map template — bilingual (HE⇄EN), site-aligned, self-describing.
+  Fill the placeholders and write the result as one self-contained .html file
+  that serves both /he and /en (ADR 0006: client JS defaults from the URL leaf).
+
+  TWO orthogonal toggles:
+   - page HE⇄EN (whole page): the authored layer — node "meaning" labels, the
+     citation translation column, and all chrome. Default from the URL's trailing
+     /he|/en (fallback he); also flips <html lang>/dir.
+   - per-chart meaning⇄original: flips that chart's node labels to the VERBATIM
+     Aramaic original (available on both language pages).
+  ⇒ each sugya chart carries THREE graph sources: src-he, src-en, src-ar.
+
+  Placeholders:
+    META          -> the gemara-map: <meta> block + <meta name="description"> (he blurb).
+    TITLE         -> structural <title> (Hebrew).
+    TITLE_HE / TITLE_EN, SUBTITLE_HE / SUBTITLE_EN, TAKEAWAY_HE / TAKEAWAY_EN.
+    OVERVIEW      -> overview <section> (src-he + src-en, no toggle) or "" for a single sugya.
+    SECTIONS      -> one sugya section per sugya (see SKILL.md for the shape).
+    FEEDBACK      -> the report-a-correction pill+modal markup, or "" when no feedback_path.
+  (All written WITHOUT the double-brace tokens in this comment on purpose, so a
+  global string-replace won't match here. The live tokens appear once below.)
+-->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מפת הסוגיא — ערכין י״ד</title>
+<meta name="description" content="שדה אחוזה שהוקדשה נפדית בסכום קבוע — חמישים שקל לבית זרע חומר שעורים — ושדה מקנה בשוויה, ובלי חומש. לרב הונא המקדיש שדה עם אילנות מקדיש בעין יפה ופודה אותם בנפרד, ולר׳ שמעון בעין רעה. ובקנסות הקבועים — שלושים בעבד, חמישים באונס ומפתה — הסכום שווה לכולם, אבל בושת ופגם משתלמים בנוסף לפי האדם.">
+<meta name="gemara-map:corpus" content="talmud">
+<meta name="gemara-map:book" content="arakhin">
+<meta name="gemara-map:location" content="14">
+<meta name="gemara-map:sefaria-ref" content="Arakhin 14">
+<meta name="gemara-map:topic-he" content="פדיון שדה אחוזה ושדה מקנה">
+<meta name="gemara-map:topic-en" content="Redeeming ancestral and purchased fields">
+<meta name="gemara-map:title-he" content="מפת הסוגיא — ערכין י״ד">
+<meta name="gemara-map:title-en" content="Sugya map — Arakhin 14">
+<meta name="gemara-map:blurb-he" content="שדה אחוזה שהוקדשה נפדית בסכום קבוע — חמישים שקל לבית זרע חומר שעורים — ושדה מקנה בשוויה, ובלי חומש. לרב הונא המקדיש שדה עם אילנות מקדיש בעין יפה ופודה אותם בנפרד, ולר׳ שמעון בעין רעה. ובקנסות הקבועים — שלושים בעבד, חמישים באונס ומפתה — הסכום שווה לכולם, אבל בושת ופגם משתלמים בנוסף לפי האדם.">
+<meta name="gemara-map:blurb-en" content="A consecrated ancestral field is redeemed at a fixed rate — fifty shekels per area for sowing a ḥomer of barley — and a purchased field at its value, with no added fifth. For Rav Huna one who consecrates a field with trees does so generously and redeems them separately; for R. Shimon, sparingly. And in the fixed fines — thirty for a slave, fifty for rape and seduction — the sum is the same for all, but shame and blemish are paid on top, according to the person.">
+<meta name="gemara-map:sugya-count" content="6">
+<meta name="gemara-map:languages" content="he,en">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=David+Libre:wght@400;500;700&family=Frank+Ruhl+Libre:wght@400;500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* bone palette — aligned to the Chazarah site (src/styles/global.css) */
+    --bg:#f1ece2; --ink:#1c1815; --ink-2:#574f48; --muted:#8a8278;
+    --card:#f8f3e8; --border:#e3dccd;
+    --accent:#2a3a6b; --accent-soft:#3d4f7e;   /* structural chrome only */
+    /* functional node colors — carry meaning, match the legend; do NOT site-align */
+    --mishnah:#fde68a;  --mishnah-line:#b45309;
+    --statement:#e0e7ff;--statement-line:#3730a3;
+    --question:#fecaca; --question-line:#b91c1c;
+    --answer:#bbf7d0;   --answer-line:#15803d;
+    --proof:#ddd6fe;    --proof-line:#6d28d9;
+    --conclusion:#fef08a;--conclusion-line:#a16207;
+    --font-display:'David Libre',Georgia,serif;       /* h1 only (dominant header) */
+    --font-serif:'Frank Ruhl Libre',Georgia,serif;    /* reading content + h2/h3 */
+    --font-body:'Heebo','Segoe UI',Arial,sans-serif;  /* UI/body */
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--font-body); line-height:1.7}
+  body[data-lang="he"]{direction:rtl} body[data-lang="en"]{direction:ltr}
+  /* bilingual chrome: show only the active language */
+  [data-when]{display:none}
+  body[data-lang="he"] [data-when="he"]{display:revert}
+  body[data-lang="en"] [data-when="en"]{display:revert}
+
+  .wrap{max-width:1040px; margin:0 auto; padding:28px 20px 110px}
+  header{text-align:center; margin-bottom:18px}
+  h1{font-family:var(--font-display); font-size:2rem; margin:0 0 6px; color:var(--ink)}
+  .subtitle{color:var(--muted); font-size:.95rem}
+  .takeaway{background:#fffdf6; border:1px solid var(--accent-soft); border-radius:12px; padding:14px 18px; margin:18px 0; font-size:1.05rem}
+  .takeaway b{font-family:var(--font-serif)}
+  .legend{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:16px 0 24px; font-size:.85rem}
+  .legend span.chip{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; border:1px solid var(--border); background:var(--card)}
+  .swatch{width:13px; height:13px; border-radius:3px; display:inline-block}
+  .chart{position:relative; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; overflow-x:auto; box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .mermaid-target{display:flex; justify-content:center; min-height:40px}
+  /* Hebrew and Aramaic charts run right to left: flip the drawing, flip each label back
+     (on the foreignObject itself; WebKit misplaces transformed HTML inside one). */
+  body[data-lang="he"] .mermaid-target svg, .chart[data-view="original"] .mermaid-target svg{transform:scaleX(-1)}
+  body[data-lang="he"] .mermaid-target foreignObject, .chart[data-view="original"] .mermaid-target foreignObject{transform:scaleX(-1); transform-box:fill-box; transform-origin:center}
+  .chart .nodeLabel,.chart .edgeLabel{font-family:var(--font-serif) !important}
+  /* per-chart Aramaic toggle — low-contrast until hover, like .report-pill */
+  .lang-toggle{position:absolute; top:10px; inset-inline-start:10px; z-index:2; cursor:pointer; font-family:var(--font-body); font-size:.72rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:3px 10px; opacity:.4; transition:opacity .15s ease, color .15s ease, border-color .15s ease}
+  .lang-toggle:hover, .lang-toggle:focus-visible{opacity:1; color:var(--accent); border-color:var(--accent); outline:none}
+  .overview h2{text-align:center}
+  section.sugya{margin-top:34px; padding-top:6px}
+  section.sugya h2{font-family:var(--font-serif); margin:0 0 4px; border-bottom:2px solid var(--border); padding-bottom:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .badge{background:var(--accent); color:#fff; font-size:.8rem; font-weight:700; border-radius:999px; padding:2px 12px}
+  section.sugya h2 .ref{margin-inline-start:auto; color:var(--muted); font-size:.8rem; font-weight:400}
+  .lead{color:var(--ink-2); margin:8px 0 14px}
+  h2,h3{font-family:var(--font-serif)}
+  h3{color:var(--muted); margin:18px 0 10px; font-size:1rem}
+  .quote{background:var(--card); border:1px solid var(--border); border-inline-start:5px solid var(--accent); border-radius:10px; padding:12px 16px; margin:0 0 12px}
+  .quote .num{display:inline-block; min-width:1.7em; height:1.7em; line-height:1.7em; text-align:center; background:var(--accent); color:#fff; border-radius:50%; font-weight:700; font-size:.85rem; margin-inline-end:8px}
+  .quote .ref{color:var(--muted); font-size:.8rem}
+  .quote .orig{font-family:var(--font-serif); font-size:1.15rem; margin:6px 0 6px; direction:rtl; text-align:right}
+  .quote .trans{color:var(--ink-2)}
+  .quote .trans[data-when="he"]{direction:rtl; text-align:right}
+  .quote .trans[data-when="en"]{direction:ltr; text-align:left}
+  .quote .trans[data-when="he"]:before{content:"תרגום: "; color:var(--muted); font-weight:500}
+  .quote .trans[data-when="en"]:before{content:"Davidson (Sefaria): "; color:var(--muted); font-weight:500}
+  footer{text-align:center; color:var(--muted); font-size:.8rem; margin-top:44px}
+
+  /* report-a-correction affordance */
+  .report-pill{position:fixed; bottom:16px; inset-inline-end:16px; z-index:20; cursor:pointer; font-family:var(--font-body); font-size:.82rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:8px 16px; box-shadow:0 2px 6px rgba(0,0,0,.08); opacity:.55; transition:opacity .15s}
+  .report-pill:hover{opacity:1; border-color:var(--accent)}
+  .report-modal{position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:rgba(28,24,21,.45)}
+  .report-modal.open{display:flex}
+  .report-dialog{position:relative; width:min(680px,94vw); height:min(720px,90vh); background:var(--card); border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.3); overflow:hidden}
+  .report-dialog iframe{width:100%; height:100%; border:0}
+  .report-close{position:absolute; top:8px; inset-inline-end:10px; z-index:2; cursor:pointer; font-size:1.4rem; line-height:1; border:0; background:transparent; color:var(--ink-2)}
+</style>
+</head>
+<body data-lang="he">
+
+<div class="wrap">
+  <header>
+    <h1><span data-when="he">מפת הסוגיא — ערכין י״ד</span><span data-when="en">Sugya map — Arakhin 14</span></h1>
+    <div class="subtitle"><span data-when="he">ערכין י״ד א:ה׳-ט״ו א:ד׳ · Arakhin 14a:5-15a:4 · מקור: ספריא (William Davidson)</span><span data-when="en">Arakhin 14a:5-15a:4 · ערכין י״ד א:ה׳-ט״ו א:ד׳ · Source: Sefaria (William Davidson)</span></div>
+  </header>
+
+  <div class="takeaway">
+    <span data-when="he"><b>שורה תחתונה:</b> שדה אחוזה שהוקדשה נפדית בסכום קבוע — חמישים שקל לבית זרע חומר שעורים — ושדה מקנה בשוויה, ובלי חומש. לרב הונא המקדיש שדה עם אילנות מקדיש בעין יפה ופודה אותם בנפרד, ולר׳ שמעון בעין רעה. ובקנסות הקבועים — שלושים בעבד, חמישים באונס ומפתה — הסכום שווה לכולם, אבל בושת ופגם משתלמים בנוסף לפי האדם.</span>
+    <span data-when="en"><b>Bottom line:</b> A consecrated ancestral field is redeemed at a fixed rate — fifty shekels per area for sowing a ḥomer of barley — and a purchased field at its value, with no added fifth. For Rav Huna one who consecrates a field with trees does so generously and redeems them separately; for R. Shimon, sparingly. And in the fixed fines — thirty for a slave, fifty for rape and seduction — the sum is the same for all, but shame and blemish are paid on top, according to the person.</span>
+  </div>
+
+  <div class="legend">
+    <span class="chip"><i class="swatch" style="background:var(--mishnah)"></i><span data-when="he">משנה</span><span data-when="en">Mishnah</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--statement)"></i><span data-when="he">מימרא / דעה</span><span data-when="en">Statement</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--question)"></i><span data-when="he">קושיא / מיתיבי</span><span data-when="en">Question / objection</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--answer)"></i><span data-when="he">תירוץ / יישוב</span><span data-when="en">Answer</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--proof)"></i><span data-when="he">ראיה / תא שמע</span><span data-when="en">Proof</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--conclusion)"></i><span data-when="he">מסקנה</span><span data-when="en">Conclusion</span></span>
+  </div>
+
+  <section class="overview">
+  <h2><span data-when="he">מפת־על — סדר הסוגיות</span><span data-when="en">Overview — the sugyot in order</span></h2>
+  <div class="chart">
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef mishnah fill:#fde68a,stroke:#b45309,color:#1f2937;
+  O1(["1 · משנה: שדה אחוזה — להקל ולהחמיר<br/>14a:5-6"]):::mishnah
+  O2["2 · רב הונא: אילנות וקרקע — שני פדיונות<br/>14a:7-14b:5"]:::statement
+  O3["3 · רב פפא: טרשין ואילנות<br/>14b:6-12"]:::statement
+  O4["4 · שדה מקנה — בשוויה, בלי חומש<br/>14b:13-18"]:::statement
+  O5(["5 · משנה: שור המועד שהמית עבד<br/>14b:19-21"]):::mishnah
+  O6(["6 · משנה: אונס ומפתה — בושת ופגם<br/>14b:22-15a:4"]):::mishnah
+  O1 --> O2
+  O2 --> O3
+  O3 --> O4
+  O4 --> O5
+  O5 --> O6
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+  click O4 "#sugya-4"
+  click O5 "#sugya-5"
+  click O6 "#sugya-6"
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef mishnah fill:#fde68a,stroke:#b45309,color:#1f2937;
+  O1(["1 · Mishnah: ancestral field — lenient and stringent<br/>14a:5-6"]):::mishnah
+  O2["2 · Rav Huna: trees and land — two redemptions<br/>14a:7-14b:5"]:::statement
+  O3["3 · Rav Pappa: rocky land and trees<br/>14b:6-12"]:::statement
+  O4["4 · Purchased field — value, no fifth<br/>14b:13-18"]:::statement
+  O5(["5 · Mishnah: forewarned ox kills a slave<br/>14b:19-21"]):::mishnah
+  O6(["6 · Mishnah: rapist and seducer — shame and blemish<br/>14b:22-15a:4"]):::mishnah
+  O1 --> O2
+  O2 --> O3
+  O3 --> O4
+  O4 --> O5
+  O5 --> O6
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+  click O4 "#sugya-4"
+  click O5 "#sugya-5"
+  click O6 "#sugya-6"
+    </script>
+  </div>
+</section>
+
+  <section class="sugya" id="sugya-1">
+  <h2><span class="badge"><span data-when="he">סוגיה 1</span><span data-when="en">Sugya 1</span></span>
+      <span data-when="he">שדה אחוזה — להקל ולהחמיר</span><span data-when="en">Ancestral field — lenient and stringent</span>
+      <span class="ref">Arakhin 14a:5-6</span></h2>
+  <div class="lead"><span data-when="he">שדה אחוזה היא הנחלה שקיבל כל אחד בכיבוש הארץ בימי יהושע; מכרה — חוזרת אליו ביובל, ואצל הקונה היא ״שדה מקנה״. ההבדל המעשי הוא בהקדש: שדה אחוזה נפדית בסכום קבוע — חמישים שקל לבית זרע חומר שעורים, כמו ערך — ושדה מקנה בשוויה בשוק. המשנה: אין הבדל בין קרקע גרועה לפרדסות סבסטי היקרים — זו הקולא וזו החומרא. ר׳ אליעזר: גם שדה מקנה בסכום הקבוע; ההבדל רק בחומש.</span><span data-when="en">An ancestral field is the portion each family received when Joshua conquered the land; if sold it returns at the Jubilee, and in the buyer’s hands it is a “purchased field.” The practical difference is consecration: an ancestral field is redeemed at a fixed rate — fifty shekels per area for sowing a ḥomer of barley, like a valuation — and a purchased field at its market value. The Mishnah: poor land and the prized vineyards of Sebastia are the same — that is both the leniency and the stringency. R. Eliezer: a purchased field too is at the fixed rate; the only difference is the added fifth.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① משנה: שדה אחוזה — חמישים שקל לבית זרע חומר, בין גרועה בין משובחת"]):::mishnah
+  M2(["① שדה מקנה — נותן את שוויה"]):::mishnah
+  S1["② ר׳ אליעזר: גם שדה מקנה בחמישים"]:::statement
+  C1["② ההבדל: בשדה אחוזה מוסיף חומש, במקנה לא"]:::conclusion
+  M1 -->|ובשדה מקנה| M2
+  M2 -->|מחלוקת| S1
+  S1 -->|מה בין?| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① Mishnah: ancestral field — 50 shekels per ḥomer area, poor land or prized"]):::mishnah
+  M2(["① Purchased field — he pays its market value"]):::mishnah
+  S1["② R. Eliezer: a purchased field too — fifty"]:::statement
+  C1["② The difference: an ancestral field adds a fifth, a purchased one does not"]:::conclusion
+  M1 -->|and a purchased field| M2
+  M2 -->|dispute| S1
+  S1 -->|what differs?| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① מַתְנִי׳ בִּשְׂדֵה אֲחוּזָּה לְהָקֵל וּלְהַחֲמִיר … נוֹתֵן זֶרַע חוֹמֶר שְׂעוֹרִים בַּחֲמִשִּׁים שֶׁקֶל כָּסֶף"]):::mishnah
+  M2(["① וּבִשְׂדֵה מִקְנָה נוֹתֵן אֶת שׇׁוְויוֹ"]):::mishnah
+  S1["② רַבִּי אֱלִיעֶזֶר אוֹמֵר: אֶחָד שְׂדֵה מִקְנָה וְאֶחָד שְׂדֵה אֲחוּזָּה"]:::statement
+  C1["② מָה בֵּין … לִשְׂדֵה מִקְנָה? שֶׁבִּשְׂדֵה אֲחוּזָּה הוּא נוֹתֵן חוֹמֶשׁ, וּבִשְׂדֵה מִקְנָה אֵינוֹ נוֹתֵן חוֹמֶשׁ"]:::conclusion
+  M1 -->|ובשדה מקנה| M2
+  M2 -->|מחלוקת| S1
+  S1 -->|מה בין?| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י״ד א:ה׳ — Arakhin 14a:5</span></div>
+    <div class="orig">מַתְנִי׳ בִּשְׂדֵה אֲחוּזָּה לְהָקֵל וּלְהַחֲמִיר, כֵּיצַד? אֶחָד הַמַּקְדִּישׁ בְּחוֹלַת הַמָּחוֹז, וְאֶחָד הַמַּקְדִּישׁ בַּפַּרְדֵּיסוֹת סְבַסְטֵי, נוֹתֵן זֶרַע חוֹמֶר שְׂעוֹרִים בַּחֲמִשִּׁים שֶׁקֶל כָּסֶף, וּבִשְׂדֵה מִקְנָה נוֹתֵן אֶת שׇׁוְויוֹ.</div>
+    <div class="trans" data-when="he">משנה: בשדה אחוזה יש קולא וחומרא. כיצד? בין המקדיש שדה אחוזה בחולת המחוז — קרקע גרועה בשולי העיר, שרבים עוברים בה — ובין המקדיש בפרדסות סבסטי — כרמים משובחים ויקרים מאוד — כשהוא פודה נותן סכום קבוע: חמישים שקל כסף לכל בית זרע חומר שעורים. זו הקולא וזו החומרא. אבל בשדה מקנה (שדה שקנה) — נותן את שוויה בשוק.</div>
+    <div class="trans" data-when="en">MISHNA: There are halakhot with regard to an ancestral field that are lenient and others that are stringent. How so? Both one who consecrates an ancestral field in the low-quality sands of the areas surrounding the city and one who consecrates the high-quality orchards of Sebastia gives a redemption payment of fifty silver shekels for every area that he consecrated that is fit for sowing a kor of barley (Leviticus 27:16). And with regard to a purchased field that one consecrates, he gives its value as redemption, a sum that can be more or less than fifty shekels for every area required for sowing one kor of barley.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י״ד א:ו׳ — Arakhin 14a:6</span></div>
+    <div class="orig">רַבִּי אֱלִיעֶזֶר אוֹמֵר: אֶחָד שְׂדֵה מִקְנָה וְאֶחָד שְׂדֵה אֲחוּזָּה, מָה בֵּין שְׂדֵה אֲחוּזָּה לִשְׂדֵה מִקְנָה? שֶׁבִּשְׂדֵה אֲחוּזָּה הוּא נוֹתֵן חוֹמֶשׁ, וּבִשְׂדֵה מִקְנָה אֵינוֹ נוֹתֵן חוֹמֶשׁ.</div>
+    <div class="trans" data-when="he">ר׳ אליעזר חולק: אחד שדה מקנה ואחד שדה אחוזה — שתיהן נפדות בסכום הקבוע של חמישים שקל כסף. אם כן, מה ההבדל ביניהן? בפדיון שדה אחוזה מוסיף חומש, ובשדה מקנה אינו מוסיף חומש.</div>
+    <div class="trans" data-when="en">Rabbi Eliezer says: With regard to both a purchased field and an ancestral field, one gives a redemption payment of fifty silver shekels for every area required for sowing a kor of barley that he consecrated. What, then, is the difference between an ancestral field and a purchased field? The difference is that in the case of an ancestral field one gives an additional payment of one-fifth, but in the case of a purchased field one does not give an additional payment of one-fifth.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-2">
+  <h2><span class="badge"><span data-when="he">סוגיה 2</span><span data-when="en">Sugya 2</span></span>
+      <span data-when="he">רב הונא: אילנות וקרקע — שני פדיונות</span><span data-when="en">Rav Huna: trees and land — two redemptions</span>
+      <span class="ref">Arakhin 14a:7-14b:5</span></h2>
+  <div class="lead"><span data-when="he">רב הונא: המקדיש שדה מלאה אילנות פודה את האילנות בשוויים ואת הקרקע בחמישים — אדם מקדיש בעין יפה. רב נחמן מקשה מהמשנה (ראויה לפרדסות), מ״שדה״ מכל מקום (פודה וחוזר ופודה), ומברייתת שלושה אילנות שהרישא שלה פדיון אחד — ומודים: היא כר׳ שמעון, המקדיש בעין רעה. אבל ר׳ שמעון הולך אחר שעת הפדיון (לוקח שדה מאביו)? רב נחמן בר יצחק: ר׳ יהודה ור׳ שמעון דורשים פסוק — ״משדה״ — ואין ראיה.</span><span data-when="en">Rav Huna: one who consecrates a field full of trees redeems the trees at their value and the land at fifty — a person consecrates generously. Rav Naḥman objects from the Mishnah (land fit for orchards), from “field” in any case (he redeems twice), and from the baraita of three trees whose first clause has one redemption — and that is conceded: it follows R. Shimon, who holds one consecrates sparingly. But R. Shimon follows the time of redemption (a field bought from one’s father)? Rav Naḥman bar Yitzḥak: R. Yehuda and R. Shimon expound a verse — “of the field” — so there is no proof.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① רב הונא: שדה מלאה אילנות — אילנות בשוויים, ושוב קרקע בחמישים"]:::statement
+  S2["① אלמא: אדם מקדיש בעין יפה"]:::statement
+  Q1{"② רב נחמן: המשנה — פרדסות סבסטי בחמישים!"}:::question
+  A1["② ראויה לפרדסות — ואין בה אילנות"]:::answer
+  Q2{"③ ברייתא: שדה גפנים ואילנות — מניין?"}:::question
+  Q3{"④ ״שדה״ — מכל מקום, בחמישים"}:::question
+  A2["④ גם כאן: פודה וחוזר ופודה"]:::answer
+  Q4{"⑤ ברייתא: שלושה אילנות ממטע עשרה — הקדיש קרקע, פודה בחמישים"}:::question
+  S3["⑥ צפוף, מרווח או בזה אחר זה — לא הקדיש קרקע"]:::statement
+  S4["⑦ סיפא: אילנות ואחר כך קרקע — פודה וחוזר ופודה"]:::statement
+  Q5{"⑧ מדסיפא פודה וחוזר ופודה — רישא לא! הברייתא נגד רב הונא"}:::question
+  A3["⑨ הברייתא כר׳ שמעון: מקדיש בעין רעה"]:::answer
+  P1["⑨ ר׳ שמעון: לא הקדיש אלא חרוב המורכב וסדן השקמה"]:::proof
+  Q6{"⑩ אי ר׳ שמעון — אימא סיפא: פודה וחוזר ופודה"}:::question
+  Q7{"⑪ לר׳ שמעון — ילך אחר הפדיון ויפדו יחד עם הקרקע"}:::question
+  P2["⑫ ראיה: לוקח שדה מאביו, הקדישה ואחר כך מת אביו — כשדה אחוזה"]:::proof
+  P3["⑬ ר׳ יהודה ור׳ שמעון: ראויה להיות שדה אחוזה"]:::proof
+  S5["⑭ ר׳ מאיר: רק מת אביו ואחר כך הקדישה"]:::statement
+  S6["⑮ ״אשר לא משדה אחוזתו״ — יצתה זו שהיא שדה אחוזה"]:::statement
+  Q8{"⑯ לר״י ור״ש — מאי טעמא? הפסוק בא לר׳ מאיר"}:::question
+  S7["⑰ אלא — הולכים אחר שעת הפדיון"]:::statement
+  A4["⑱ רב נחמן בר יצחק: קרא אשכחו ודרוש"]:::answer
+  C1["⑲ ״משדה״ מיותר: שאינה ראויה להיות אחוזה — אין ראיה שר״ש הולך אחר הפדיון"]:::conclusion
+  S1 -->|אלמא| S2
+  S2 -->|איתיביה| Q1
+  Q1 -->|תירוץ| A1
+  A1 -->|איתיביה| Q2
+  Q2 -->|תלמוד לומר| Q3
+  Q3 -->|תירוץ| A2
+  A2 -->|איתיביה| Q4
+  Q4 -->|אבל| S3
+  S3 -->|ולא עוד| S4
+  S4 -->|דיוק| Q5
+  Q5 -->|אלא| A3
+  A3 -->|דתניא| P1
+  P1 -->|קושיא| Q6
+  Q6 -->|הרי| Q7
+  Q7 -->|דתניא| P2
+  P2 -->|תלמוד לומר| P3
+  P3 -->|מחלוקת| S5
+  S5 -->|תלמוד לומר| S6
+  S6 -->|קושיא| Q8
+  Q8 -->|אלא לאו| S7
+  S7 -.->|דחייה| A4
+  A4 -->|מסקנה| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① Rav Huna: field full of trees — trees at value, then land at fifty"]:::statement
+  S2["① So: one consecrates generously"]:::statement
+  Q1{"② Rav Naḥman: the Mishnah — Sebastia orchards at fifty!"}:::question
+  A1["② Land fit for orchards — with no trees yet"]:::answer
+  Q2{"③ Baraita: a field of vines and trees — from where?"}:::question
+  Q3{"④ “Field” — in any case, at fifty"}:::question
+  A2["④ Here too: he redeems, and redeems again"]:::answer
+  Q4{"⑤ Baraita: three trees in a ten-tree planting — land included, redeemed at fifty"}:::question
+  S3["⑥ Denser, sparser, or one after another — land not consecrated"]:::statement
+  S4["⑦ Latter clause: trees, then land — redeems twice"]:::statement
+  Q5{"⑧ Since the latter clause redeems twice, the first does not — against Rav Huna"}:::question
+  A3["⑨ The baraita is R. Shimon: one consecrates sparingly"]:::answer
+  P1["⑨ R. Shimon: he consecrated only the grafted carob and sycamore stump"]:::proof
+  Q6{"⑩ If R. Shimon — the latter clause: redeems twice"}:::question
+  Q7{"⑪ For R. Shimon — follow redemption, redeem with the land"}:::question
+  P2["⑫ Proof: bought a field from his father, consecrated it, then the father died — ancestral"]:::proof
+  P3["⑬ R. Yehuda and R. Shimon: it was fit to be ancestral"]:::proof
+  S5["⑭ R. Meir: only if the father died and then he consecrated"]:::statement
+  S6["⑮ “Not of his ancestral field” — excludes one already ancestral"]:::statement
+  Q8{"⑯ For R. Yehuda and R. Shimon — why? The verse is for R. Meir"}:::question
+  S7["⑰ So — they follow the time of redemption"]:::statement
+  A4["⑱ Rav Naḥman bar Yitzḥak: they found a verse and expounded it"]:::answer
+  C1["⑲ Extra “of the field”: not fit to be ancestral — no proof R. Shimon follows redemption"]:::conclusion
+  S1 -->|evidently| S2
+  S2 -->|objection| Q1
+  Q1 -->|answer| A1
+  A1 -->|objection| Q2
+  Q2 -->|the verse says| Q3
+  Q3 -->|answer| A2
+  A2 -->|objection| Q4
+  Q4 -->|but| S3
+  S3 -->|moreover| S4
+  S4 -->|inference| Q5
+  Q5 -->|rather| A3
+  A3 -->|as taught| P1
+  P1 -->|difficulty| Q6
+  Q6 -->|but| Q7
+  Q7 -->|as taught| P2
+  P2 -->|the verse says| P3
+  P3 -->|dispute| S5
+  S5 -->|the verse says| S6
+  S6 -->|question| Q8
+  Q8 -->|must be| S7
+  S7 -.->|rejection| A4
+  A4 -->|conclusion| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① אָמַר רַב הוּנָא: הִקְדִּישׁ שָׂדֶה מְלֵיאָה אִילָנוֹת … פּוֹדֶה אִילָנוֹת בְּשׇׁוְויָן, וְחוֹזֵר וּפוֹדֶה קַרְקַע"]:::statement
+  S2["① אַלְמָא קָסָבַר רַב הוּנָא: אָדָם מַקְדִּישׁ — בְּעַיִן יָפָה מַקְדִּישׁ"]:::statement
+  Q1{"② אֵיתִיבֵיהּ רַב נַחְמָן לְרַב הוּנָא … בְּפַרְדֵּיסוֹת סְבַסְטֵי, נוֹתֵן בֵּית זֶרַע חוֹמֶר שְׂעוֹרִים בַּחֲמִשִּׁים שֶׁקֶל כָּסֶף"}:::question
+  A1["② רְאוּיָה לְפַרְדֵּיסוֹת קָאָמֵינָא"]:::answer
+  Q2{"③ אֵיתִיבֵיהּ: ״בֵּית זֶרַע״ … שְׂדֵה גְּפָנִים וּשְׂדֵה קָנִים וּשְׂדֵה אִילָנוֹת מִנַּיִן"}:::question
+  Q3{"④ תַּלְמוּד לוֹמַר ״שָׂדֶה״ מִכׇּל מָקוֹם"}:::question
+  A2["④ הָכָא נָמֵי פּוֹדֶה וְחוֹזֵר וּפוֹדֶה"]:::answer
+  Q4{"⑤ אֵיתִיבֵיהּ: הִקְדִּישׁ שְׁלֹשָׁה אִילָנוֹת מִמַּטַּע עֲשָׂרָה לְבֵית סְאָה … פּוֹדֶה בֵּית זֶרַע חוֹמֶר שְׂעוֹרִים"}:::question
+  S3["⑥ פָּחוֹת מִיכֵּן, אוֹ יָתֵר עַל כֵּן, אוֹ שֶׁהִקְדִּישָׁן בְּזֶה אַחַר זֶה — הֲרֵי זֶה לֹא הִקְדִּישׁ"]:::statement
+  S4["⑦ וְלֹא עוֹד, אֶלָּא אֲפִילּוּ הִקְדִּישׁ אִילָנוֹתָיו, וְאַחַר כָּךְ הִקְדִּישׁ קַרְקַע … וְחוֹזֵר וּפוֹדֶה קַרְקַע"]:::statement
+  Q5{"⑧ הָא מִדְּסֵיפָא פּוֹדֶה וְחוֹזֵר וּפוֹדֶה, מִכְּלָל דְּרֵישָׁא לָא"}:::question
+  A3["⑨ אֶלָּא, הָא מַנִּי? רַבִּי שִׁמְעוֹן הִיא, דְּאָמַר: מַקְדִּישׁ בְּעַיִן רָעָה מַקְדִּישׁ"]:::answer
+  P1["⑨ רַבִּי שִׁמְעוֹן אוֹמֵר: לֹא הִקְדִּישׁ אֶלָּא חָרוּב הַמּוּרְכָּב וְסַדַּן הַשִּׁקְמָה"]:::proof
+  Q6{"⑩ אִי רַבִּי שִׁמְעוֹן, אֵימָא סֵיפָא"}:::question
+  Q7{"⑪ וְאִי רַבִּי שִׁמְעוֹן — לֵיזִיל בָּתַר פִּדְיוֹן, וְלִיפְרְקוּ אַגַּב אַרְעַיְיהוּ"}:::question
+  P2["⑫ מִנַּיִן לְלוֹקֵחַ שָׂדֶה מֵאָבִיו וְהִקְדִּישָׁהּ, וְאַחַר כָּךְ מֵת אָבִיו"]:::proof
+  P3["⑬ יָצְתָה זוֹ שֶׁרְאוּיָה לִהְיוֹת שְׂדֵה אֲחוּזָּה, דִּבְרֵי רַבִּי יְהוּדָה וְרַבִּי שִׁמְעוֹן"]:::proof
+  S5["⑭ רַבִּי מֵאִיר אוֹמֵר: מִנַּיִן לַלּוֹקֵחַ שָׂדֶה מֵאָבִיו, וּמֵת אָבִיו, וְאַחַר כָּךְ הִקְדִּישָׁהּ"]:::statement
+  S6["⑮ שָׂדֶה שֶׁאֵינָהּ שְׂדֵה אֲחוּזָּה, יָצְתָה זוֹ שֶׁהִיא שְׂדֵה אֲחוּזָּה"]:::statement
+  Q8{"⑯ מַאי טַעְמָא? אִי מִשּׁוּם קְרָא — קְרָא לְכִדְרַבִּי מֵאִיר הוּא דַּאֲתָא"}:::question
+  S7["⑰ אֶלָּא לָאו מִשּׁוּם דְּאָזֵיל בָּתַר פִּדְיוֹן"]:::statement
+  A4["⑱ אָמַר רַב נַחְמָן בַּר יִצְחָק: רַבִּי יְהוּדָה וְרַבִּי שִׁמְעוֹן קְרָא אַשְׁכַּחוּ וּדְרוּשׁ"]:::answer
+  C1["⑲ מַאי ״מִשְּׂדֵה״ — שָׂדֶה שֶׁאֵינָהּ רְאוּיָה לִהְיוֹת שְׂדֵה אֲחוּזָּה"]:::conclusion
+  S1 -->|אלמא| S2
+  S2 -->|איתיביה| Q1
+  Q1 -->|תירוץ| A1
+  A1 -->|איתיביה| Q2
+  Q2 -->|תלמוד לומר| Q3
+  Q3 -->|תירוץ| A2
+  A2 -->|איתיביה| Q4
+  Q4 -->|אבל| S3
+  S3 -->|ולא עוד| S4
+  S4 -->|דיוק| Q5
+  Q5 -->|אלא| A3
+  A3 -->|דתניא| P1
+  P1 -->|קושיא| Q6
+  Q6 -->|הרי| Q7
+  Q7 -->|דתניא| P2
+  P2 -->|תלמוד לומר| P3
+  P3 -->|מחלוקת| S5
+  S5 -->|תלמוד לומר| S6
+  S6 -->|קושיא| Q8
+  Q8 -->|אלא לאו| S7
+  S7 -.->|דחייה| A4
+  A4 -->|מסקנה| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י״ד א:ז׳ — Arakhin 14a:7</span></div>
+    <div class="orig">גְּמָ׳ אָמַר רַב הוּנָא: הִקְדִּישׁ שָׂדֶה מְלֵיאָה אִילָנוֹת, כְּשֶׁהוּא פּוֹדָן — פּוֹדֶה אִילָנוֹת בְּשׇׁוְויָן, וְחוֹזֵר וּפוֹדֶה קַרְקַע בֵּית זֶרַע חוֹמֶר שְׂעוֹרִים בַּחֲמִשִּׁים שֶׁקֶל כָּסֶף. אַלְמָא קָסָבַר רַב הוּנָא: אָדָם מַקְדִּישׁ — בְּעַיִן יָפָה מַקְדִּישׁ.</div>
+    <div class="trans" data-when="he">גמרא: רב הונא אומר: המקדיש שדה (אחוזה) מלאה אילנות — כשהוא פודה, פודה את האילנות בשוויים, ושוב פודה את הקרקע בסכום הקבוע: חמישים שקל כסף לבית זרע חומר שעורים. שני פדיונות נפרדים. מכאן שרב הונא סובר: אדם מקדיש בעין יפה — בנדיבות, ומתכוון להקדיש שני דברים נפרדים, וזה רווח להקדש.</div>
+    <div class="trans" data-when="en">GEMARA: Rav Huna says: In a case where one consecrated a field full of trees, when he redeems the trees and field, he redeems the trees according to their value, and then redeems the land according to the fixed formula, by which an area required for the sowing of a kor of barley seed is redeemed for fifty silver shekels. The Gemara notes that evidently Rav Huna holds that when a person consecrates, he consecrates generously. In this case he consecrated the trees and the land separately, so that he would have to redeem them each separately, rather than the trees being redeemed as part of the land.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י״ד א:ח׳ — Arakhin 14a:8</span></div>
+    <div class="orig">אֵיתִיבֵיהּ רַב נַחְמָן לְרַב הוּנָא: אֶחָד הַמַּקְדִּישׁ בְּחוֹלַת הַמָּחוֹז, וְאֶחָד הַמַּקְדִּישׁ בְּפַרְדֵּיסוֹת סְבַסְטֵי, נוֹתֵן בֵּית זֶרַע חוֹמֶר שְׂעוֹרִים בַּחֲמִשִּׁים שֶׁקֶל כָּסֶף! אֲמַר לֵיהּ: רְאוּיָה לְפַרְדֵּיסוֹת קָאָמֵינָא.</div>
+    <div class="trans" data-when="he">רב נחמן הקשה על רב הונא מהמשנה: בין המקדיש בחולת המחוז ובין המקדיש בפרדסות סבסטי — נותן חמישים שקל לבית זרע חומר שעורים. פרדסות סבסטי הם גפנים ואילנות, ונראה שהם כלולים בסכום הקבוע ואינם נפדים בנפרד! ענה לו רב הונא: אני מפרש את המשנה בקרקע הראויה לפרדסות — קרקע יקרה שראויה לטעת בה כרמים, אבל אין בה עדיין.</div>
+    <div class="trans" data-when="en">Rav Naḥman raised an objection to Rav Huna from the mishna: Both one who consecrates an ancestral field in the low-quality sands of the areas surrounding the city and one who consecrates the high-quality orchards of Sebastia gives a redemption payment of fifty silver shekels for every area required for sowing a kor of barley that he consecrated. This indicates that when one consecrates orchards he does not redeem the land and the trees separately. Rav Huna said to Rav Naḥman: The mishna is speaking of land that is suitable for orchards but does not actually have trees planted on it.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י״ד א:ט׳ — Arakhin 14a:9</span></div>
+    <div class="orig">אֵיתִיבֵיהּ: ״בֵּית זֶרַע״ — אֵין לִי אֶלָּא בֵּית זֶרַע, שְׂדֵה גְּפָנִים וּשְׂדֵה קָנִים וּשְׂדֵה אִילָנוֹת מִנַּיִן?</div>
+    <div class="trans" data-when="he">עוד הקשה מברייתא: ״בית זרע״ — אין לי אלא שדה שזורעים בה; שדה גפנים, שדה קנים ושדה אילנות — מניין שגם הן נפדות בסכום הקבוע?</div>
+    <div class="trans" data-when="en">Rav Naḥman raised another objection to Rav Huna from a baraita: When discussing a consecrated ancestral field the Torah states: “An area fit for sowing” (Leviticus 27:16). I have derived only an area fit for sowing; from where do I derive that the same is true for a field of vines and a field of reeds and a field of trees?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין י״ד א:י׳ — Arakhin 14a:10</span></div>
+    <div class="orig">תַּלְמוּד לוֹמַר ״שָׂדֶה״ מִכׇּל מָקוֹם, אֲמַר לֵיהּ: הָכָא נָמֵי פּוֹדֶה וְחוֹזֵר וּפוֹדֶה.</div>
+    <div class="trans" data-when="he">תלמוד לומר ״שדה״ — כל שדה שהיא. משמע ששדה עם אילנות נפדית בסכום קבוע אחד, ואין האילנות נפדים בנפרד! ענה לו: גם כאן — פודה וחוזר ופודה: פודה את הקרקע בחמישים ואת האילנות בשוויים.</div>
+    <div class="trans" data-when="en">The verse states: “And if a man shall consecrate to the Lord part of the field of his possession, then your valuation shall be according to an area fit for sowing; the sowing of a ḥomer of barley shall be valued at fifty silver shekels” (Leviticus 27:16). The word “field” teaches that this halakha applies in any case, regardless of the type of field. It can be inferred from here that if one consecrates an orchard, the redemption of the trees is not valued separately from the land. Rav Huna said to Rav Naḥman: Here too, the baraita means that he first redeems the trees and afterward redeems the field, according to the formula of the Torah.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין י״ד א:י״א — Arakhin 14a:11</span></div>
+    <div class="orig">אֵיתִיבֵיהּ: הִקְדִּישׁ שְׁלֹשָׁה אִילָנוֹת מִמַּטַּע עֲשָׂרָה לְבֵית סְאָה — הֲרֵי זֶה הִקְדִּישׁ אֶת הַקַּרְקַע וְאֶת הָאִילָנוֹת שֶׁבֵּינֵיהֶם, כְּשֶׁהוּא פּוֹדֶה — פּוֹדֶה בֵּית זֶרַע חוֹמֶר שְׂעוֹרִים בַּחֲמִשִּׁים שֶׁקֶל כָּסֶף.</div>
+    <div class="trans" data-when="he">עוד הקשה מברייתא: הקדיש שלושה אילנות הנטועים כמטע עשרה לבית סאה — במרחק הראוי, שכל אחד יונק מאדמתו והשדה מנוצלת כראוי — הרי הקדיש את הקרקע ואת האילנות הקטנים שביניהם; וכשהוא פודה — פודה בסכום הקבוע, חמישים שקל כסף לבית זרע חומר שעורים.</div>
+    <div class="trans" data-when="en">Rav Naḥman again raised an objection to Rav Huna from a baraita: If one consecrated three trees in a field where ten trees are planted in an area required for sowing one se’a of seed [beit se’a], he has consecrated not only those trees, but also the land and the young trees between them. Therefore, if this is his ancestral field, when he redeems it, he redeems the land and everything contained within it according to the standard rate established by the Torah, where an area required for the sowing of a kor of barley seed is redeemed for fifty silver shekels.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין י״ד א:י״ב — Arakhin 14a:12</span></div>
+    <div class="orig">פָּחוֹת מִיכֵּן, אוֹ יָתֵר עַל כֵּן, אוֹ שֶׁהִקְדִּישָׁן בְּזֶה אַחַר זֶה — הֲרֵי זֶה לֹא הִקְדִּישׁ לֹא אֶת הַקַּרְקַע וְלֹא אֶת הָאִילָנוֹת שֶׁבֵּינֵיהֶם.</div>
+    <div class="trans" data-when="he">אבל אם היו נטועים צפופים יותר או מרווחים יותר, או שהקדישם בזה אחר זה — לא הקדיש לא את הקרקע ולא את האילנות הקטנים שביניהם.</div>
+    <div class="trans" data-when="en">But if the ratio of land to trees was less than that, i.e., the trees were planted more densely, or if the ratio of land to trees was more than that, i.e., the trees were planted less densely, or if he consecrated each of the trees separately, one after the other, this person has consecrated neither the land nor the young trees between them. Therefore, when he redeems, he redeems the trees in accordance with their worth.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין י״ד א:י״ג — Arakhin 14a:13</span></div>
+    <div class="orig">וְלֹא עוֹד, אֶלָּא אֲפִילּוּ הִקְדִּישׁ אִילָנוֹתָיו, וְאַחַר כָּךְ הִקְדִּישׁ קַרְקַע, כְּשֶׁהוּא פּוֹדֶה — פּוֹדֶה אֶת הָאִילָנוֹת בְּשׇׁוְויֵהֶן, וְחוֹזֵר וּפוֹדֶה קַרְקַע: בֵּית זֶרַע חוֹמֶר שְׂעוֹרִים בַּחֲמִשִּׁים שֶׁקֶל כָּסֶף!</div>
+    <div class="trans" data-when="he">ולא עוד, אלא אפילו הקדיש תחילה את אילנותיו ואחר כך את הקרקע — כשהוא פודה, פודה את האילנות בשוויים, וחוזר ופודה את הקרקע בחמישים שקל כסף לבית זרע חומר שעורים. הרי ברישא, כשהקדיש את האילנות עם הקרקע, יש פדיון קבוע אחד — ולא שני פדיונות!</div>
+    <div class="trans" data-when="en">And moreover, even if one consecrated its trees when they are planted more densely, or less densely, or one after the other, and then afterward he consecrated the land, so that at this point everything belongs to the Temple treasury, when he redeems them, he redeems the trees separately in accordance with their worth, and afterward he redeems the land according to the standard rate, where an area required for the sowing of a ḥomer, i.e., a kor, of barley seed is redeemed for fifty silver shekels.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין י״ד א:י״ד — Arakhin 14a:14</span></div>
+    <div class="orig">וְכִי תֵּימָא: הָכָא נָמֵי פּוֹדֶה וְחוֹזֵר וּפוֹדֶה, הָא מִדְּסֵיפָא פּוֹדֶה וְחוֹזֵר וּפוֹדֶה, מִכְּלָל דְּרֵישָׁא לָא!</div>
+    <div class="trans" data-when="he">ואם תאמר שגם ברישא הכוונה ״פודה וחוזר ופודה״ — הרי מכך שהסיפא אומרת במפורש ״פודה וחוזר ופודה״, משמע שהרישא אינה כך, אלא פודה בסכום אחד. הברייתא אינה כרב הונא.</div>
+    <div class="trans" data-when="en">The Gemara explains the objection: And if you would say that here too, in the first part of the baraita, it means that he redeems the field and afterward redeems the trees, from the fact that the latter clause of the baraita states that he redeems and afterward redeems, by inference the first clause is not referring to a case where he redeems the field and afterward redeems the trees.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">9</span> <span class="ref">ערכין י״ד א:ט״ו — Arakhin 14a:15</span></div>
+    <div class="orig">אֶלָּא, הָא מַנִּי? רַבִּי שִׁמְעוֹן הִיא, דְּאָמַר: מַקְדִּישׁ בְּעַיִן רָעָה מַקְדִּישׁ. דְּתַנְיָא: הַמַּקְדִּישׁ אֶת הַשָּׂדֶה — הִקְדִּישׁ אֶת כּוּלָּהּ. רַבִּי שִׁמְעוֹן אוֹמֵר: לֹא הִקְדִּישׁ אֶלָּא חָרוּב הַמּוּרְכָּב וְסַדַּן הַשִּׁקְמָה.</div>
+    <div class="trans" data-when="he">אכן, כמי הברייתא? כר׳ שמעון, הסובר: המקדיש — בעין רעה מקדיש, בצמצום; ולכן ברישא האילנות הוקדשו עם הקרקע ונפדים עמה. שכך שנינו בברייתא: המקדיש את השדה — הקדיש את כולה (תנא קמא); ר׳ שמעון אומר: לא הקדיש אלא חרוב המורכב וסדן השקמה.</div>
+    <div class="trans" data-when="en">Rather, in accordance with whose opinion is this baraita? It is in accordance with the opinion of Rabbi Shimon, who says that when one consecrates, he consecrates sparingly. As it is taught in a baraita: One who consecrates a field has consecrated all of it. Rabbi Shimon says: He only consecrated a grafted carob tree and a sycamore stump.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">10</span> <span class="ref">ערכין י״ד א:ט״ז — Arakhin 14a:16</span></div>
+    <div class="orig">אִי רַבִּי שִׁמְעוֹן, אֵימָא סֵיפָא: וְלֹא עוֹד, אֶלָּא אֲפִילּוּ הִקְדִּישׁ אִילָנוֹתָיו וְאַחַר כָּךְ הִקְדִּישׁ קַרְקַע, כְּשֶׁהוּא פּוֹדֶה — פּוֹדֶה אֶת הָאִילָנוֹת בְּשׇׁוְויֵהֶן, וְחוֹזֵר וּפוֹדֶה בֵּית זֶרַע חוֹמֶר שְׂעוֹרִים בַּחֲמִשִּׁים שֶׁקֶל כָּסֶף.</div>
+    <div class="trans" data-when="he">מקשים: אם הברייתא כר׳ שמעון, אמור את הסיפא: ולא עוד, אלא אפילו הקדיש אילנותיו ואחר כך הקדיש קרקע — כשהוא פודה, פודה את האילנות בשוויים, וחוזר ופודה בית זרע חומר שעורים בחמישים שקל כסף.</div>
+    <div class="trans" data-when="en">The Gemara raises a difficulty: If the baraita is in accordance with the opinion of Rabbi Shimon, say the latter clause: And moreover, even if one consecrates its trees and then afterward he consecrated the land, when he redeems them he redeems the trees separately in accordance with their worth, and afterward he redeems the land according to the standard rate, where an area required for the sowing of a ḥomer of barley seed is redeemed for fifty silver shekels.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">11</span> <span class="ref">ערכין י״ד א:י״ז — Arakhin 14a:17</span></div>
+    <div class="orig">וְאִי רַבִּי שִׁמְעוֹן — לֵיזִיל בָּתַר פִּדְיוֹן, וְלִיפְרְקוּ אַגַּב אַרְעַיְיהוּ, דְּהָא שָׁמְעִינַן לֵיהּ לְרַבִּי שִׁמְעוֹן דְּאָזֵיל בָּתַר פִּדְיוֹן!</div>
+    <div class="trans" data-when="he">ואם זה ר׳ שמעון — שילך אחר שעת הפדיון, ויפדו האילנות יחד עם הקרקע: אף שהוקדשו בשני זמנים, בשעת הפדיון שניהם הקדש יחד, ויפדו בסכום הקבוע. שהרי שמענו שר׳ שמעון הולך אחר שעת הפדיון.</div>
+    <div class="trans" data-when="en">And if the baraita is according to the opinion of Rabbi Shimon, let one follow the status of the field at the time of its redemption, and let the trees be redeemed along with their land, as at the time of its redemption both the trees and the land are consecrated. As we have heard that Rabbi Shimon follows the time of the redemption, i.e., he determines the price at which a field is redeemed based on the time it is being redeemed.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">12</span> <span class="ref">ערכין י״ד א:י״ח — Arakhin 14a:18</span></div>
+    <div class="orig">דְּתַנְיָא: מִנַּיִן לְלוֹקֵחַ שָׂדֶה מֵאָבִיו וְהִקְדִּישָׁהּ, וְאַחַר כָּךְ מֵת אָבִיו, מִנַּיִן שֶׁתְּהֵא לְפָנָיו כִּשְׂדֵה אֲחוּזָּה? תַּלְמוּד לוֹמַר: ״אִם אֶת שְׂדֵה מִקְנָתוֹ אֲשֶׁר לֹא מִשְּׂדֵה אֲחֻזָּתוֹ״.</div>
+    <div class="trans" data-when="he">שכך שנינו בברייתא: מניין שהקונה שדה מאביו (אצל האב היא שדה אחוזה, ואצל הבן שדה מקנה) והקדישה, ואחר כך מת אביו (ונמצא שהוא יורש אותה) — שתהא לפניו כשדה אחוזה, ויפדה אותה בסכום הקבוע ולא בשוויה? תלמוד לומר: ״אם את שדה מקנתו אשר לא משדה אחוזתו״.</div>
+    <div class="trans" data-when="en">As it is taught in a baraita: From where is it derived with regard to one who purchases a field from his father and consecrated it, and afterward his father dies, which means that the field would now be his as an inheritance, from where is it derived that it should be considered before him as an ancestral field, rather than a field that he purchased, with respect to its redemption? The verse states with regard to a field that was purchased: “And if he sanctifies to the Lord a field that he has bought, which is not of his ancestral fields” (Leviticus 27:22).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">13</span> <span class="ref">ערכין י״ד א:י״ט — Arakhin 14a:19</span></div>
+    <div class="orig">שָׂדֶה שֶׁאֵינָהּ רְאוּיָה לִהְיוֹת שְׂדֵה אֲחוּזָּה, יָצְתָה זוֹ שֶׁרְאוּיָה לִהְיוֹת שְׂדֵה אֲחוּזָּה, דִּבְרֵי רַבִּי יְהוּדָה וְרַבִּי שִׁמְעוֹן.</div>
+    <div class="trans" data-when="he">שדה שאינה ראויה להיות שדה אחוזה — דינה כשדה מקנה; יצאה זו, שראויה להיות שדה אחוזה (ואכן נעשתה אחוזה), ולכן נפדית כשדה אחוזה. אלו דברי ר׳ יהודה ור׳ שמעון.</div>
+    <div class="trans" data-when="en">The verse speaks specifically of a field that is not fit at the time of its consecration to be an ancestral field, i.e., one that he could never have inherited in the future. This specification excludes this field that was fit to be an ancestral field from this halakha, since eventually it would have become his through inheritance, even had he not purchased it. This is the statement of Rabbi Yehuda and Rabbi Shimon.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">14</span> <span class="ref">ערכין י״ד א:כ׳ — Arakhin 14a:20</span></div>
+    <div class="orig">רַבִּי מֵאִיר אוֹמֵר: מִנַּיִן לַלּוֹקֵחַ שָׂדֶה מֵאָבִיו, וּמֵת אָבִיו, וְאַחַר כָּךְ הִקְדִּישָׁהּ, מִנַּיִן שֶׁתְּהֵא לְפָנָיו כִּשְׂדֵה אֲחוּזָּה?</div>
+    <div class="trans" data-when="he">ר׳ מאיר אומר (שהדין נאמר במקרה אחר): מניין שהקונה שדה מאביו, ומת אביו, ורק אחר כך הקדישה — שתהא לפניו כשדה אחוזה?</div>
+    <div class="trans" data-when="en">The baraita continues: Rabbi Meir learns a different halakha from this verse and says: From where is it derived that in a case of one who purchases a field from his father and his father dies, and only afterward he consecrated the field, from where is it derived that it should be considered before him like an ancestral field?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">15</span> <span class="ref">ערכין י״ד ב:א׳ — Arakhin 14b:1</span></div>
+    <div class="orig">תַּלְמוּד לוֹמַר: ״אִם אֶת שְׂדֵה מִקְנָתוֹ אֲשֶׁר לֹא מִשְּׂדֵה אֲחוּזָּתוֹ״ — שָׂדֶה שֶׁאֵינָהּ שְׂדֵה אֲחוּזָּה, יָצְתָה זוֹ שֶׁהִיא שְׂדֵה אֲחוּזָּה.</div>
+    <div class="trans" data-when="he">תלמוד לומר: ״אם את שדה מקנתו אשר לא משדה אחוזתו״ — דין שדה מקנה הוא רק בשדה שבשעה שהקדישה לא הייתה שדה אחוזה; יצאה זו, שכבר הייתה שדה אחוזה כשהקדישה.</div>
+    <div class="trans" data-when="en">The verse states with regard to a purchased field: “And if he sanctifies to the Lord a field that he has bought, which is not of his ancestral field” (Leviticus 27:22). The verse is referring specifically to a field that is not an ancestral field at the time of its consecration. This requirement excludes this field, as currently, after the death of the father, it is an ancestral field.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">16</span> <span class="ref">ערכין י״ד ב:ב׳ — Arakhin 14b:2</span></div>
+    <div class="orig">אִילּוּ לְרַבִּי יְהוּדָה וּלְרַבִּי שִׁמְעוֹן, אֲפִילּוּ הִקְדִּישָׁהּ וְאַחַר כָּךְ מֵת אָב — שְׂדֵה אֲחוּזָּה הָוְיָא. מַאי טַעְמָא? אִי מִשּׁוּם קְרָא — קְרָא לְכִדְרַבִּי מֵאִיר הוּא דַּאֲתָא!</div>
+    <div class="trans" data-when="he">לר׳ יהודה ולר׳ שמעון — אפילו הקדישה ואחר כך מת האב, היא שדה אחוזה. מה הטעם? הרי כשהקדישה עדיין הייתה אצלו שדה מקנה! אם בגלל הפסוק — הפסוק בא ללמד את דינו של ר׳ מאיר (שמת האב לפני ההקדש)!</div>
+    <div class="trans" data-when="en">The Gemara analyzes the baraita. That is the opinion of Rabbi Meir, whereas according to Rabbi Yehuda and according to Rabbi Shimon it is considered an ancestral field even if he consecrated the field and afterward his father dies. What is the reason for this opinion? If you suggest it is due to the verse, that cannot be, as the verse comes to teach the halakha that was stated in accordance with the opinion of Rabbi Meir, i.e., it is referring to a case where the father died before he consecrated the field, as Rabbi Meir explained.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">17</span> <span class="ref">ערכין י״ד ב:ג׳ — Arakhin 14b:3</span></div>
+    <div class="orig">אֶלָּא לָאו מִשּׁוּם דְּאָזֵיל בָּתַר פִּדְיוֹן?</div>
+    <div class="trans" data-when="he">אלא בהכרח — משום שהם הולכים אחר שעת הפדיון: בשעה שפודה, כבר מת אביו והיא שדה אחוזה. רואים שר׳ שמעון הולך אחר הפדיון (ולכן סיפת הברייתא אינה מתאימה לו).</div>
+    <div class="trans" data-when="en">Rather, is it not due to the fact that he follows the status of the field at the time of the redemption? Since the father died before the son redeemed the field it is considered an ancestral field in the possession of the Temple treasury. Similarly, if one first consecrates the trees and afterward the field, he should redeem them both together, since at the time of the redemption they are both consecrated. Since this ruling is not in accordance with the baraita that states that the trees and field are redeemed separately, evidently the baraita cannot be in accordance with the opinion of Rabbi Shimon.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">18</span> <span class="ref">ערכין י״ד ב:ד׳ — Arakhin 14b:4</span></div>
+    <div class="orig">אָמַר רַב נַחְמָן בַּר יִצְחָק: רַבִּי יְהוּדָה וְרַבִּי שִׁמְעוֹן קְרָא אַשְׁכַּחוּ וּדְרוּשׁ.</div>
+    <div class="trans" data-when="he">רב נחמן בר יצחק אומר: אין זו ראיה — ר׳ יהודה ור׳ שמעון מצאו פסוק ודרשו אותו (ולא משום שהולכים אחר שעת הפדיון).</div>
+    <div class="trans" data-when="en">Rav Naḥman bar Yitzḥak said that this source does not contradict Rav Huna’s claim that the baraita is in accordance with the opinion of Rabbi Shimon. The reason is that Rabbi Yehuda and Rabbi Shimon do not, in fact, maintain that one follows the status of the field at the time of the redemption. Rather, they found a verse and expounded it.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">19</span> <span class="ref">ערכין י״ד ב:ה׳ — Arakhin 14b:5</span></div>
+    <div class="orig">אִם כֵּן, לִכְתּוֹב רַחֲמָנָא: ״אִם אֶת שְׂדֵה מִקְנָתוֹ אֲשֶׁר לֹא אֲחֻזָּתוֹ״, מַאי ״מִשְּׂדֵה״ — שָׂדֶה שֶׁאֵינָהּ רְאוּיָה לִהְיוֹת שְׂדֵה אֲחוּזָּה.</div>
+    <div class="trans" data-when="he">שאם כן (שהפסוק מדבר רק במקרה של ר׳ מאיר), היה צריך לכתוב ״אשר לא אחוזתו״; מה בא ללמד ״משדה״ המיותר? שדה שאינה ראויה להיות שדה אחוזה — וזה המקרה של ר׳ יהודה ור׳ שמעון. נמצא שאין ראיה מהברייתא שר׳ שמעון הולך אחר שעת הפדיון.</div>
+    <div class="trans" data-when="en">Rav Naḥman bar Yitzḥak explains Rabbi Yehuda and Rabbi Shimon’s reasoning: If so, that when one consecrated the field and his father died afterward, it is not considered an ancestral field, let the Merciful One write in the Torah: And if he sanctifies to the Lord a field that he has bought, which is not his ancestral, i.e., the verse could have omitted the repetition of the phrase “of his field.” What does the Torah mean by stressing “of his field”? This teaches that only a field that is not fit to be an ancestral field at the time he consecrated it is redeemed for its value. But if he consecrated a field that he would inherit in the future, it is redeemed in the manner of an ancestral field.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-3">
+  <h2><span class="badge"><span data-when="he">סוגיה 3</span><span data-when="en">Sugya 3</span></span>
+      <span data-when="he">רב פפא: טרשין ואילנות — בהקדש ובמכירה</span><span data-when="en">Rav Pappa: rocky land and trees — consecrated and sold</span>
+      <span class="ref">Arakhin 14b:6-12</span></h2>
+  <div class="lead"><span data-when="he">רקע: שדה אחוזה שנמכרה — המחיר לפי השנים עד היובל, אפשר לגאול אחרי שתי שנים, וביובל חוזרת לבעלים; שהוקדשה — נפדית בסכום הקבוע, ואם לא נפדתה עד היובל יוצאת לכהנים. רב פפא: טרשין (קרקע סלעית) — בהקדש נפדים בשוויים אבל יוצאים לכהנים, במכירה נגאלים תוך שתי שנים וחוזרים ביובל. אילנות — בהקדש בשוויים ואינם יוצאים לכהנים, במכירה לא תוך שתי שנים ואינם חוזרים. ולמה אין האילנות מוקדשים עם קרקעם? דין נהרדעי הוא רק בבא מחמת טענה.</span><span data-when="en">Background: a sold ancestral field is priced by the years left to the Jubilee, may be redeemed after two years, and returns to the owner at the Jubilee; a consecrated one is redeemed at the fixed rate, and if not redeemed by the Jubilee it goes to the priests. Rav Pappa: rocky land — consecrated, redeemed at value yet goes to the priests; sold, redeemable within two years and returns at the Jubilee. Trees — consecrated, at value and not to the priests; sold, not within two years and they do not return. Why are the trees not consecrated with their land? The Nehardea ruling applies only when the buyer comes with a claim.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① רב פפא: הקדיש טרשין — פודן בשוויין: אינם ״בית זרע״"]:::statement
+  S2["② לא גאלן — יוצאין לכהנים ביובל: ״שדה״ כל דהו"]:::statement
+  S3["③ מכר טרשין — נגאלין פחות משתי שנים: אין בהם תבואה"]:::statement
+  S4["③ לא גאלן — חוזרין לבעלים ביובל: גם זו אחוזה"]:::statement
+  S5["④ הקדיש אילנות — בשוויהן: ״בית זרע״, ולא אילנות"]:::statement
+  S6["④ לא גאלן — אין יוצאין לכהנים: ״השדה״, ולא אילנות"]:::statement
+  S7["⑤ מכר אילנות — אין נגאלין פחות משתי שנים: יש בהם תבואה"]:::statement
+  S8["⑤ לא גאלן — אין חוזרין ביובל: ״לאחוזתו״, ולא אילנות"]:::statement
+  Q1{"⑥ אמאי? ליקדשו ולפרקו אגב ארעייהו"}:::question
+  Q2{"⑦ הקדיש רק אילנות? נהרדעי: דקל — משיפולא ועד תהומא"}:::question
+  A1["⑦ זה רק בבא מחמת טענה"]:::answer
+  S1 -->|לא גאלן| S2
+  S2 -->|ובמכירה| S3
+  S3 -->|לא גאלן| S4
+  S4 -->|ובאילנות| S5
+  S5 -->|לא גאלן| S6
+  S6 -->|ובמכירה| S7
+  S7 -->|לא גאלן| S8
+  S5 -->|קושיא| Q1
+  Q1 -->|וכי תימא| Q2
+  Q2 -->|תירוץ| A1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① Rav Pappa: consecrated rocky land — redeemed at value: not “sowable”"]:::statement
+  S2["② Not redeemed — to the priests at the Jubilee: any “field”"]:::statement
+  S3["③ Sold rocky land — redeemable within two years: no crops"]:::statement
+  S4["③ Not redeemed — return to the owner at the Jubilee: still his holding"]:::statement
+  S5["④ Consecrated trees — at value: “sowable,” not trees"]:::statement
+  S6["④ Not redeemed — not to the priests: “the field,” not trees"]:::statement
+  S7["⑤ Sold trees — not redeemable within two years: they bear crops"]:::statement
+  S8["⑤ Not redeemed — no return at the Jubilee: “his holding,” not trees"]:::statement
+  Q1{"⑥ Why? Let them be consecrated and redeemed with their land"}:::question
+  Q2{"⑦ Only the trees? Nehardea: a palm — from its base to the depths"}:::question
+  A1["⑦ That is only when he comes with a claim"]:::answer
+  S1 -->|not redeemed| S2
+  S2 -->|and if sold| S3
+  S3 -->|not redeemed| S4
+  S4 -->|and trees| S5
+  S5 -->|not redeemed| S6
+  S6 -->|and if sold| S7
+  S7 -->|not redeemed| S8
+  S5 -->|question| Q1
+  Q1 -->|and if you say| Q2
+  Q2 -->|answer| A1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① אָמַר רַב פָּפָּא: הִקְדִּישׁ טְרָשִׁין — פּוֹדָן בְּשׇׁוְויָן … וְהָנֵי לָאו בְּנֵי זְרִיעָה נִינְהוּ"]:::statement
+  S2["② לֹא גְּאָלָן — יוֹצְאִין … בַּיּוֹבֵל, מַאי טַעְמָא? ״שָׂדֶה״ אָמַר רַחֲמָנָא, כֹּל דְּהוּ"]:::statement
+  S3["③ מָכַר טְרָשִׁין — נִגְאָלִין פָּחוֹת מִשְׁתֵּי שָׁנִים"]:::statement
+  S4["③ ״וְשָׁב לַאֲחוּזָּתוֹ״ אָמַר רַחֲמָנָא, וְהַאי נָמֵי אֲחוּזָּה הִיא"]:::statement
+  S5["④ הִקְדִּישׁ אִילָנוֹת … בְּשׇׁוְויֵהֶן, מַאי טַעְמָא? ״בֵּית זֶרַע״ אָמַר רַחֲמָנָא, וְלֹא אִילָנוֹת"]:::statement
+  S6["④ לֹא גְּאָלָן — אֵין יוֹצְאִין לַכֹּהֲנִים בַּיּוֹבֵל, ״וְהָיָה הַשָּׂדֶה״ אָמַר רַחֲמָנָא, וְלֹא אִילָנוֹת"]:::statement
+  S7["⑤ מָכַר אִילָנוֹת — אֵין נִגְאָלִין פָּחוֹת מִשְׁתֵּי שָׁנִים"]:::statement
+  S8["⑤ לֹא גְּאָלָן — אֵין חוֹזֶרֶת לַבְּעָלִים בְּיוֹבֵל"]:::statement
+  Q1{"⑥ אַמַּאי? וְלִיקְדְּשׁוּ אַגַּב אַרְעַיְיהוּ, וְלִיפְרְקוּהָ אַגַּב אַרְעַיְיהוּ"}:::question
+  Q2{"⑦ וְכִי תֵּימָא: אִילָנוֹת אַקְדֵּישׁ, אַרְעָא לָא אַקְדֵּישׁ … קָנֵי לֵיהּ מִשִּׁיפּוּלָא וְעַד תְּהוֹמָא"}:::question
+  A1["⑦ לָאו מִי אִיתְּמַר עֲלַהּ: בְּבָא מֵחֲמַת טַעֲנָה"]:::answer
+  S1 -->|לא גאלן| S2
+  S2 -->|ובמכירה| S3
+  S3 -->|לא גאלן| S4
+  S4 -->|ובאילנות| S5
+  S5 -->|לא גאלן| S6
+  S6 -->|ובמכירה| S7
+  S7 -->|לא גאלן| S8
+  S5 -->|קושיא| Q1
+  Q1 -->|וכי תימא| Q2
+  Q2 -->|תירוץ| A1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י״ד ב:ו׳ — Arakhin 14b:6</span></div>
+    <div class="orig">אָמַר רַב פָּפָּא: הִקְדִּישׁ טְרָשִׁין — פּוֹדָן בְּשׇׁוְויָן, מַאי טַעְמָא? ״בֵּית זֶרַע״ אָמַר רַחֲמָנָא, וְהָנֵי לָאו בְּנֵי זְרִיעָה נִינְהוּ.</div>
+    <div class="trans" data-when="he">רב פפא אומר: הקדיש טרשין — שדה אחוזה סלעית שאי אפשר לזרוע בה — פודה אותה בשוויה. מה הטעם? ״בית זרע״ אמרה התורה לסכום הקבוע — דבר שאפשר לזרוע בו, ואלו אינן ראויות לזריעה.</div>
+    <div class="trans" data-when="en">§ Rav Pappa says: If one consecrated fields that are rocky [terashin] and unsuitable for planting, he redeems them by their value, not as ancestral fields. The Gemara asks: What is the reason? The Merciful One states that one redeems an area fit for sowing of a ḥomer of barley seed for fifty silver shekels (see Leviticus 27:16), and these fields are not fit for sowing.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י״ד ב:ז׳ — Arakhin 14b:7</span></div>
+    <div class="orig">לֹא גְּאָלָן — יוֹצְאִין [לַכֹּהֲנִים] בַּיּוֹבֵל, מַאי טַעְמָא? ״שָׂדֶה״ אָמַר רַחֲמָנָא, כֹּל דְּהוּ.</div>
+    <div class="trans" data-when="he">לא גאלן עד היובל — יוצאות לכהנים ביובל. מה הטעם? ״שדה״ אמרה התורה — כל שדה שהיא, וגם זו שדה.</div>
+    <div class="trans" data-when="en">But if he did not redeem these fields before the Jubilee Year, they go to the priests in the Jubilee Year, like ancestral fields. What is the reason? The Merciful One states: “And if he will not redeem the field, or if he has sold the field to another man, it shall not be redeemed anymore. But the field, when it goes out in the Jubilee, shall be holy to the Lord, as a field devoted; it shall belong to the priest” (Leviticus 27:20–21). This indicates that any kind of ancestral field at all, regardless of quality, goes to the priests if it is not redeemed by the Jubilee Year.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י״ד ב:ח׳ — Arakhin 14b:8</span></div>
+    <div class="orig">מָכַר טְרָשִׁין — נִגְאָלִין פָּחוֹת מִשְׁתֵּי שָׁנִים, מַאי טַעְמָא? ״מִסְפַּר שְׁנֵי תְבוּאוֹת״ אָמַר רַחֲמָנָא, וְהַאי לָאו בְּנֵי תְבוּאָה נִינְהוּ. לֹא גְּאָלָן — (חוֹזֶרֶת) [חוֹזְרִין] לַבְּעָלִים בַּיּוֹבֵל, מַאי טַעְמָא? ״וְשָׁב לַאֲחוּזָּתוֹ״ אָמַר רַחֲמָנָא, וְהַאי נָמֵי אֲחוּזָּה הִיא.</div>
+    <div class="trans" data-when="he">מכר טרשין — נגאלות אפילו פחות משתי שנים אחרי המכירה. מה הטעם? ״מספר שני תבואות״ אמרה התורה (שרק אחרי שתי שנות תבואה אפשר לגאול), ואלו אינן מוציאות תבואה. לא גאלן — חוזרות לבעלים ביובל. מה הטעם? ״ושב לאחוזתו״ אמרה התורה, וגם זו אחוזתו, אף שאי אפשר לזרוע בה.</div>
+    <div class="trans" data-when="en">Furthermore, Rav Pappa says: If one sold fields that are rocky and unsuitable for planting, they may be redeemed from the purchaser in even less than two years, despite the fact that normally land must be left in the hands of the purchaser for at least two years (see 29b), as derived from the plural term “years of the crops” cited below. What is the reason? The Merciful One states: “According to the number of years after the Jubilee you shall buy from your neighbor, and according to the number of years of the crops he shall sell it to you” (Leviticus 25:15), and these rocky fields are not fit for crops. But if he did not redeem them from the purchaser, they return to the owner in the Jubilee Year, like ancestral fields. What is the reason? The Merciful One states: “Then let him count the years of its sale, and restore the extra to the man to whom he sold it; and it shall return to its ancestral heritage” (Leviticus 25:27), and this rocky field is also part of his ancestral heritage.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין י״ד ב:ט׳ — Arakhin 14b:9</span></div>
+    <div class="orig">הִקְדִּישׁ אִילָנוֹת — (פּוֹדֶה) [פּוֹדָן] בְּשׇׁוְויֵהֶן, מַאי טַעְמָא? ״בֵּית זֶרַע״ אָמַר רַחֲמָנָא, וְלֹא אִילָנוֹת. לֹא גְּאָלָן — אֵין יוֹצְאִין לַכֹּהֲנִים בַּיּוֹבֵל, ״וְהָיָה הַשָּׂדֶה״ אָמַר רַחֲמָנָא, וְלֹא אִילָנוֹת.</div>
+    <div class="trans" data-when="he">הקדיש אילנות (ולא את השדה) — פודה אותם בשוויים. מה הטעם? ״בית זרע״ אמרה התורה — זרע, ולא אילנות. לא גאלן — אינם יוצאים לכהנים ביובל, כי ״והיה השדה״ אמרה התורה — שדה, ולא אילנות.</div>
+    <div class="trans" data-when="en">Rav Pappa further says: If one consecrated trees in his ancestral field, he redeems them according to their value. What is the reason? The Merciful One states that one redeems an area fit for sowing of a ḥomer of barley seed for fifty silver shekels. This is referring specifically to land fit for sowing grain, and not trees. Furthermore, if he did not redeem the trees, they do not go to the priests in the Jubilee Year, unlike an ancestral field. The reason is that the Merciful One states: “But the field, when it goes out in the Jubilee, shall be holy to the Lord, as a field devoted; it shall belong to the priest” (Leviticus 27:21). This too is referring specifically to a field, and not trees.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין י״ד ב:י׳ — Arakhin 14b:10</span></div>
+    <div class="orig">מָכַר אִילָנוֹת — אֵין נִגְאָלִין פָּחוֹת מִשְׁתֵּי שָׁנִים, מַאי טַעְמָא? ״שְׁנֵי תְבוּאוֹת״ אָמַר רַחֲמָנָא, וְהָנֵי בְּנֵי תְבוּאוֹת נִינְהוּ. לֹא גְּאָלָן — אֵין חוֹזֶרֶת לַבְּעָלִים בְּיוֹבֵל, מַאי טַעְמָא? ״וְשָׁב לַאֲחוּזָּתוֹ״ אָמַר רַחֲמָנָא, וְלֹא אִילָנוֹת.</div>
+    <div class="trans" data-when="he">מכר אילנות — אינם נגאלים פחות משתי שנים. מה הטעם? ״שני תבואות״ אמרה התורה, ואלו מוציאים תבואה — פירות. לא גאלן — אינם חוזרים לבעלים ביובל. מה הטעם? ״ושב לאחוזתו״ אמרה התורה — אחוזה, כלומר שדה, ולא אילנות; ולכן הקונה משאיר אותם אצלו.</div>
+    <div class="trans" data-when="en">Rav Pappa also says: If one sold trees of his ancestral field, they may not be redeemed from the purchaser if less than two years passed. What is the reason? The Merciful One states: “According to the number of years after the Jubilee you shall buy it from your neighbor, and according to the number of years of the crops he shall sell it to you” (Leviticus 25:15), and these trees are fit for crops, as they produce fruit. But if he did not redeem them from the purchaser, the trees do not return to the owner in the Jubilee Year. What is the reason? The Merciful One states: “Then let him count the years of its sale, and restore the extra to the man to whom he sold it; and it shall return to its ancestral heritage” (Leviticus 25:27). This includes only land, which remains forever, and not trees, which have a limited lifespan.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין י״ד ב:י״א — Arakhin 14b:11</span></div>
+    <div class="orig">אָמַר מָר: הִקְדִּישׁ אִילָנוֹת — (פּוֹדֶה) [פּוֹדָן] בְּשׇׁוְויָן. אַמַּאי? וְלִיקְדְּשׁוּ אַגַּב אַרְעַיְיהוּ, וְלִיפְרְקוּהָ אַגַּב אַרְעַיְיהוּ!</div>
+    <div class="trans" data-when="he">אמר מר (רב פפא): הקדיש אילנות — פודה אותם בשוויים. מדוע? שיתקדשו יחד עם הקרקע שתחתיהם, ויפדו יחד עם הקרקע — בסכום הקבוע!</div>
+    <div class="trans" data-when="en">The Gemara asks: The Master, i.e., Rav Pappa, says that if one consecrated trees in his ancestral field he redeems them according to their value. The Gemara asks: Why is that so? But let them be consecrated on account of their land and let them be redeemed on account of their land, according to the valuation of fifty silver shekels for each area required for sowing a kor of barley seed.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין י״ד ב:י״ב — Arakhin 14b:12</span></div>
+    <div class="orig">וְכִי תֵּימָא: אִילָנוֹת אַקְדֵּישׁ, אַרְעָא לָא אַקְדֵּישׁ — וְהָאָמְרִי נְהַרְדָּעֵי: מַאן דִּמְזַבֵּן לֵיהּ דִּקְלָא לְחַבְרֵיהּ, קָנֵי לֵיהּ מִשִּׁיפּוּלָא וְעַד תְּהוֹמָא! לָאו מִי אִיתְּמַר עֲלַהּ: בְּבָא מֵחֲמַת טַעֲנָה!</div>
+    <div class="trans" data-when="he">ואם תאמר שהקדיש רק את האילנות ולא את הקרקע — והרי אמרו חכמי נהרדעא: המוכר דקל לחברו — קונה הלה מבסיס הדקל ועד התהום; כלומר הקרקע שתחת האילן באה עמו! תשובה: הלא נאמר על כך שמדובר כשהקונה בא בטענה — טוען ״קניתי ממך את האילנות ואמרת לי שגם הקרקע שלי״; אבל בסתם, הקרקע אינה באה עם האילן.</div>
+    <div class="trans" data-when="en">And if you would say that he consecrated the trees and did not consecrate land, but didn’t the Sages of Neharde’a say: If one sells a date palm to another, the purchaser acquires it from the bottom of the palm until the depths of the earth, i.e., including its land. The Gemara answers: Wasn’t it stated with regard to this ruling that it is referring only to a case where the purchaser comes due to a specific claim that he purchased the land under the date palm. But if he does not claim to have explicitly purchased the land, the seller or the one who consecrates does not intend to include land with the date palm.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-4">
+  <h2><span class="badge"><span data-when="he">סוגיה 4</span><span data-when="en">Sugya 4</span></span>
+      <span data-when="he">שדה מקנה — בשוויה, ובלי חומש</span><span data-when="en">Purchased field — at its value, without a fifth</span>
+      <span class="ref">Arakhin 14b:13-18</span></h2>
+  <div class="lead"><span data-when="he">״במכסת״ מלמד ששדה מקנה נפדית בשוויה ולא בחמישים; ר׳ אליעזר לומד בגזירה שווה ״וחשב״–״וחשב״ שהיא בסכום קצוב. האם חכמים מקבלים את הגזירה השווה ולומדים ממנה חומש? רבא: מסתבר שלא — חומש בשדה אחוזה ובמקדיש ביתו הם שני כתובים הבאים כאחד, ואף למי שאומר שמלמדים — יש עוד (מעשר, בהמה טהורה וטמאה), ואין מלמדים. וברייתא כרבא, אבל מטעם אחר: ״במכסת הערכך״ — הוקש לערכין, שאין בהם חומש.</span><span data-when="en">“Worth” teaches that a purchased field is redeemed at its value, not at fifty; R. Eliezer learns by verbal analogy “shall reckon”/“shall reckon” that it is a fixed sum. Do the Rabbis accept the analogy and learn the added fifth from it? Rava: reasonably not — the fifth for an ancestral field and for one who consecrates his house are two verses that come as one, and even for those who say such verses teach, there are more (second tithe, kosher and non-kosher animals), so they do not teach. A baraita agrees with Rava for another reason: “the worth of your valuation” — compared to valuations, which have no fifth.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① משנה: שדה מקנה — נותן שוויה"]):::mishnah
+  S1["① ת״ר: ״מכסת״ — שוויה, ולא חמישים"]:::statement
+  S2["② ר׳ אליעזר: ״וחשב״ ״וחשב״ — דבר קצוב"]:::statement
+  Q1{"③ איבעיא: לרבנן — גזירה שווה לחומש, או אין?"}:::question
+  A1["④ רבא: אין להם — אחוזה ומקדיש ביתו: שני כתובים הבאים כאחד"]:::answer
+  A2["⑤ ולמ״ד מלמדין — מעשר, טהורה, טמאה: טובא"]:::answer
+  C1["⑥ תניא כרבא ולא מטעמיה: הוקש לערכין — אין חומש"]:::conclusion
+  M1 -->|מקור| S1
+  S1 -->|מחלוקת| S2
+  S2 -->|איבעיא| Q1
+  Q1 -->|רבא| A1
+  A1 -->|ועוד| A2
+  A2 -->|תניא| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① Mishnah: purchased field — he pays its value"]):::mishnah
+  S1["① Baraita: “worth” — its value, not fifty"]:::statement
+  S2["② R. Eliezer: “shall reckon” / “shall reckon” — a fixed sum"]:::statement
+  Q1{"③ Dilemma: do the Rabbis use the analogy for a fifth, or not?"}:::question
+  A1["④ Rava: they do not — ancestral field and house: two verses as one"]:::answer
+  A2["⑤ Even if they teach — tithe, kosher, non-kosher: too many"]:::answer
+  C1["⑥ A baraita like Rava, other reason: like valuations — no fifth"]:::conclusion
+  M1 -->|source| S1
+  S1 -->|dispute| S2
+  S2 -->|dilemma| Q1
+  Q1 -->|Rava| A1
+  A1 -->|and further| A2
+  A2 -->|baraita| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① שְׂדֵה מִקְנָה נוֹתֵן שׇׁוְויוֹ"]):::mishnah
+  S1["① תָּנוּ רַבָּנַן: ״בְּמִכְסַת״ — מַה בָּא לִלְמוֹד … תַּלְמוּד לוֹמַר: ״מִכְסַת״"]:::statement
+  S2["② רַבִּי אֱלִיעֶזֶר אוֹמֵר: נֶאֱמַר כָּאן ״וְחִשַּׁב״ … אַף כָּאן דָּבָר קָצוּב"]:::statement
+  Q1{"③ אִיבַּעְיָא לְהוּ: רַבָּנַן אִית לְהוּ גְּזֵירָה שָׁוָה, וּמַפְּקִין לֵיהּ לְחוֹמֶשׁ, אוֹ דִלְמָא לֵית לְהוּ"}:::question
+  A1["④ אָמַר רָבָא: מִסְתַּבְּרָא לֵית לְהוּ גְּזֵירָה שָׁוָה … הָווּ לֵיהּ שְׁנֵי כְּתוּבִין הַבָּאִין כְּאֶחָד"]:::answer
+  A2["⑤ וּלְמַאן דְּאָמַר מְלַמְּדִין … הָוֵה לֵיהּ טוּבָא, וְאֵין מְלַמְּדִין"]:::answer
+  C1["⑥ תַּנְיָא כְּוָותֵיהּ דְּרָבָא, וְלָא מִטַּעְמֵיהּ … אַף שְׂדֵה מִקְנָה אֵין מוֹסִיף חוֹמֶשׁ"]:::conclusion
+  M1 -->|מקור| S1
+  S1 -->|מחלוקת| S2
+  S2 -->|איבעיא| Q1
+  Q1 -->|רבא| A1
+  A1 -->|ועוד| A2
+  A2 -->|תניא| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י״ד ב:י״ג — Arakhin 14b:13</span></div>
+    <div class="orig">שְׂדֵה מִקְנָה נוֹתֵן שׇׁוְויוֹ. תָּנוּ רַבָּנַן: ״בְּמִכְסַת״ — מַה בָּא לִלְמוֹד? לְפִי שֶׁנֶּאֱמַר: ״זֶרַע חֹמֶר שְׂעוֹרִים בַּחֲמִשִּׁים שֶׁקֶל כָּסֶף״, יָכוֹל אַף שְׂדֵה מִקְנָה כֵּן? תַּלְמוּד לוֹמַר: ״מִכְסַת״.</div>
+    <div class="trans" data-when="he">המשנה אמרה: שדה מקנה — נותן את שוויה. ומניין? תנו רבנן: ״במכסת״ (הסכום) — מה בא ללמד? לפי שנאמר בשדה אחוזה ״זרע חומר שעורים בחמישים שקל כסף״, יכול גם שדה מקנה כן, בסכום קבוע? תלמוד לומר ״מכסת״ — סכום שוויה, לפי מה שהיא מסוגלת להוציא, כלומר מחירה האמיתי בשוק ולא חמישים קבועים.</div>
+    <div class="trans" data-when="en">§ The mishna teaches: And with regard to a purchased field that one consecrates, he gives its value as redemption, a sum that can be more or less than fifty silver shekels for an area required for the sowing of a kor of barley seed. The Sages taught in a baraita: The verse states: “Then the priest shall reckon for him the worth of your valuation until the Jubilee Year; and he shall give your valuation in that day, as a holy thing to the Lord” (Leviticus 27:23). What does this word “worth” come to teach? Since it is stated with regard to an ancestral field: “An area fit for the sowing of a ḥomer of barley seed is redeemed for fifty silver shekels” (Leviticus 27:16), one might have thought that a purchased field is also redeemed using this formula. Therefore, the verse states “worth,” which means the market value of the field.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י״ד ב:י״ד — Arakhin 14b:14</span></div>
+    <div class="orig">רַבִּי אֱלִיעֶזֶר אוֹמֵר: נֶאֱמַר כָּאן ״וְחִשַּׁב״, וְנֶאֱמַר לְהַלָּן ״וְחִשַּׁב״, מָה לְהַלָּן דָּבָר קָצוּב, אַף כָּאן דָּבָר קָצוּב.</div>
+    <div class="trans" data-when="he">ר׳ אליעזר (שחלק במשנה) אומר: נאמר כאן (בשדה מקנה) ״וחשב״, ונאמר להלן (בשדה אחוזה) ״וחשב״ — מה להלן סכום קצוב, אף כאן סכום קצוב.</div>
+    <div class="trans" data-when="en">Rabbi Eliezer says: It is stated here, with regard to purchased fields: “Then the priest shall reckon for him the worth of your valuation until the Jubilee Year; and he shall give your valuation in that day, as a holy thing to the Lord” (Leviticus 27:23). And it is stated there, with regard to an ancestral field: “But if he sanctifies his field after the Jubilee, then the priest shall reckon for him the money according to the years that remain until the Jubilee Year, and it shall be deducted from your valuation” (Leviticus 27:18). Just as there, in the case of an ancestral field, it is referring to a fixed amount, so too here, with regard to a purchased field, it means a fixed amount.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י״ד ב:ט״ו — Arakhin 14b:15</span></div>
+    <div class="orig">אִיבַּעְיָא לְהוּ: רַבָּנַן אִית לְהוּ גְּזֵירָה שָׁוָה, וּמַפְּקִין לֵיהּ לְחוֹמֶשׁ, אוֹ דִלְמָא לֵית לְהוּ גְּזֵירָה שָׁוָה, וְלֵית לְהוּ לְחוֹמֶשׁ?</div>
+    <div class="trans" data-when="he">שאלו: האם חכמים מקבלים את הגזירה השווה של ר׳ אליעזר, ומוציאים ממנה חומש — שהפודה שדה מקנה מוסיף חומש כמו בשדה אחוזה? או שמא אין להם גזירה שווה, ואין חומש בשדה מקנה?</div>
+    <div class="trans" data-when="en">A dilemma was raised before the students: Do the Rabbis, who disagree with Rabbi Eliezer, accept that one derives the verbal analogy of “shall reckon,” but they use it to derive that one who redeems a consecrated purchased field must also add one-fifth? Or perhaps they do not accept the verbal analogy at all, and they do not hold that one who redeems a purchased field must add one-fifth?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין י״ד ב:ט״ז — Arakhin 14b:16</span></div>
+    <div class="orig">אָמַר רָבָא: מִסְתַּבְּרָא לֵית לְהוּ גְּזֵירָה שָׁוָה, מִדְּגַלִּי רַחֲמָנָא חוֹמֶשׁ גַּבֵּי שְׂדֵה אֲחוּזָּה וְגַבֵּי מַקְדִּישׁ בֵּיתוֹ, הָווּ לֵיהּ שְׁנֵי כְּתוּבִין הַבָּאִין כְּאֶחָד, וְכׇל שְׁנֵי כְּתוּבִין הַבָּאִין כְּאֶחָד אֵין מְלַמְּדִין.</div>
+    <div class="trans" data-when="he">רבא אומר: מסתבר שאין להם גזירה שווה. שהרי התורה גילתה חומש גם בשדה אחוזה וגם במקדיש ביתו — הרי אלו שני כתובים הבאים כאחד (מלמדים אותו דבר), וכלל הוא בכל הש״ס: שני כתובים הבאים כאחד אין מלמדים למקומות אחרים.</div>
+    <div class="trans" data-when="en">Rava said: It is reasonable to assume that the Rabbis do not accept the verbal analogy. The reasoning is as follows: From the fact that the Merciful One revealed in the Torah that one must add one-fifth in the case of one who redeems an ancestral field and in the case of one who consecrates his house, these are two verses that come as one, i.e., to teach the same matter. And any two verses that come as one do not teach their common aspect, in this case, adding one-fifth, to apply to other cases. Therefore, it can be assumed that the Rabbis maintain that one who redeems his purchased field does not have to pay an additional fifth.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין י״ד ב:י״ז — Arakhin 14b:17</span></div>
+    <div class="orig">וּלְמַאן דְּאָמַר מְלַמְּדִין, מִדְּגַלִּי רַחֲמָנָא חוֹמֶשׁ בְּמַעֲשֵׂר, בִּבְהֵמָה טְהוֹרָה, וּבִבְהֵמָה טְמֵאָה — הָוֵה לֵיהּ טוּבָא, וְאֵין מְלַמְּדִין.</div>
+    <div class="trans" data-when="he">ולמי שאומר ששני כתובים כן מלמדים — התורה גילתה חומש גם במעשר שני, בבהמה טהורה ובבהמה טמאה שהוקדשו; הרי הם הרבה פסוקים, ואין מלמדים למקום שלא נאמר בו חומש במפורש.</div>
+    <div class="trans" data-when="en">Rava continues: And even according to the one who says that two verses that come as one do teach their common aspect, from the fact that the Merciful One revealed in the Torah that one must add one-fifth when he redeems his second tithe, and when he redeems his kosher animal that he consecrated and became blemished, and when he redeems his non-kosher animal that he consecrated, these are many verses that come at one, and everyone agrees that multiple verses do not teach their common aspect to other cases.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין י״ד ב:י״ח — Arakhin 14b:18</span></div>
+    <div class="orig">תַּנְיָא כְּוָותֵיהּ דְּרָבָא, וְלָא מִטַּעְמֵיהּ. תַּנְיָא: ״בְּמִכְסַת הָעֶרְכְּךָ״ — הִקִּישׁוֹ הַכָּתוּב לַעֲרָכִין, מָה עֲרָכִין אֵין מוֹסִיף חוֹמֶשׁ, אַף שְׂדֵה מִקְנָה אֵין מוֹסִיף חוֹמֶשׁ.</div>
+    <div class="trans" data-when="he">שנויה ברייתא כרבא, אבל לא מטעמו: ״במכסת הערכך״ — הכתוב השווה את שדה מקנה לערכין: מה בערכין אין מוסיף חומש, אף שדה מקנה אין מוסיף חומש.</div>
+    <div class="trans" data-when="en">It is taught in a baraita in accordance with the ruling of Rava, but not for his reason. It is taught in a baraita: “Then the priest shall reckon for him the worth of your valuation until the Jubilee Year; and he shall give your valuation in that day, as a holy thing to the Lord” (Leviticus 27:23). The verse juxtaposes this estimation to fixed valuations. Just as with regard to fixed valuations one does not add one-fifth, so too when redeeming a purchased field one does not add one-fifth.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-5">
+  <h2><span class="badge"><span data-when="he">סוגיה 5</span><span data-when="en">Sugya 5</span></span>
+      <span data-when="he">שור המועד שהמית את העבד</span><span data-when="en">A forewarned ox that killed a slave</span>
+      <span class="ref">Arakhin 14b:19-21</span></h2>
+  <div class="lead"><span data-when="he">שור רגיל הוא ״תם״ ומשלם חצי נזק; אחרי שנגח שלוש פעמים הוא ״מועד״ ומשלם נזק שלם, ומועד שהמית עבד כנעני — שלושים. המשנה: עבד יקר או חסר ערך — שלושים סלע; בן חורין — שוויו; חבל בזה או בזה — נזק שלם. הגמרא מדייקת ״מועד ולא תם״ — ולא כר׳ עקיבא? אפשר כר׳ עקיבא: נקט מועד בגלל הסיפא (המית עבד או בן חורין), שהיא רק במועד.</span><span data-when="en">An ordinary ox is “innocuous” and pays half damages; after goring three times it is “forewarned” and pays full damages, and a forewarned ox that kills a Canaanite slave — thirty. The Mishnah: a valuable or worthless slave — thirty sela; a free person — his value; injuring either — full damages. The Gemara infers “forewarned, not innocuous” — so not R. Akiva? It can be R. Akiva: it says forewarned because of the latter clause (killing a slave or a free man), which applies only to a forewarned ox.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① משנה: עבד נאה או כעור — שלושים סלע"]):::mishnah
+  M2(["① בן חורין — שוויו, חבל בזה ובזה — נזק שלם"]):::mishnah
+  Q1{"② במועד אין, בתם לא — דלא כר׳ עקיבא?"}:::question
+  A1["③ אפילו ר׳ עקיבא: נקט מועד אגב הסיפא — המית עבד / בן חורין"]:::answer
+  M1 -->|אבל| M2
+  M2 -->|דיוק| Q1
+  Q1 -->|תירוץ| A1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① Mishnah: handsome or ugly slave — thirty sela"]):::mishnah
+  M2(["① Free man — his value, injured either — full damages"]):::mishnah
+  Q1{"② Forewarned yes, innocuous no — not R. Akiva?"}:::question
+  A1["③ Even R. Akiva: “forewarned” for the latter clause — killing"]:::answer
+  M1 -->|but| M2
+  M2 -->|inference| Q1
+  Q1 -->|answer| A1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① מַתְנִי׳ בְּשׁוֹר הַמּוּעָד שֶׁהֵמִית אֶת הָעֶבֶד … נוֹתֵן שְׁלֹשִׁים סֶלַע"]):::mishnah
+  M2(["① הֵמִית בֶּן חוֹרִין — נוֹתֵן שׇׁוְויוֹ. חָבַל בָּזֶה וּבָזֶה — נוֹתֵן נֶזֶק שָׁלֵם"]):::mishnah
+  Q1{"② בְּמוּעָד — אִין, בְּתָם — לָא. לֵימָא מַתְנִיתִין דְּלָא כְּרַבִּי עֲקִיבָא"}:::question
+  A1["③ אֲפִילּוּ תֵּימָא רַבִּי עֲקִיבָא … מִשּׁוּם הָכִי קָתָנֵי מוּעָד"]:::answer
+  M1 -->|אבל| M2
+  M2 -->|דיוק| Q1
+  Q1 -->|תירוץ| A1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י״ד ב:י״ט — Arakhin 14b:19</span></div>
+    <div class="orig">מַתְנִי׳ בְּשׁוֹר הַמּוּעָד שֶׁהֵמִית אֶת הָעֶבֶד לְהָקֵל וּלְהַחֲמִיר, כֵּיצַד? אֶחָד שֶׁהֵמִית אֶת הַנָּאֶה שֶׁבַּעֲבָדִים וְאֶת הַכָּעוּר שֶׁבָּעֲבָדִים — נוֹתֵן שְׁלֹשִׁים סֶלַע. הֵמִית בֶּן חוֹרִין — נוֹתֵן שׇׁוְויוֹ. חָבַל בָּזֶה וּבָזֶה — נוֹתֵן נֶזֶק שָׁלֵם.</div>
+    <div class="trans" data-when="he">משנה: בשור המועד שהמית את העבד (עבד כנעני) יש קולא וחומרא. כיצד? בין שהמית את הנאה שבעבדים, השווה הרבה בשוק, ובין את הכעור שבעבדים, שאינו שווה דבר — נותן שלושים סלע, כפי שקבעה התורה. המית בן חורין — נותן את שוויו. חבל בזה או בזה (בעבד או בבן חורין) — נותן נזק שלם.</div>
+    <div class="trans" data-when="en">MISHNA: There are halakhot with regard to a forewarned ox that killed a Canaanite slave that are lenient and others that are stringent; how so? Both in the case of an ox that killed the most attractive among the slaves, whose value is great, and likewise in the case of one that killed the most unsightly among the slaves, whose value is minimal, its owner gives payment of thirty sela, the fine stated in the Torah (Exodus 21:32), to the owner of the slave. If the ox killed a freeman, its owner gives his price as payment to his heirs. This sum can be more or less than thirty shekels. If the ox injured this slave or that freeman, he gives payment of the full cost of the damage as compensation.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י״ד ב:כ׳ — Arakhin 14b:20</span></div>
+    <div class="orig">גְּמָ׳ בְּמוּעָד — אִין, בְּתָם — לָא. לֵימָא מַתְנִיתִין דְּלָא כְּרַבִּי עֲקִיבָא, דִּתְנַן: רַבִּי עֲקִיבָא אוֹמֵר: אַף תָּם שֶׁחָבַל בָּאָדָם מְשַׁלֵּם בַּמּוֹתָר נֶזֶק שָׁלֵם.</div>
+    <div class="trans" data-when="he">גמרא: מדייקים — במועד כן, בתם לא. נאמר שהמשנה אינה כר׳ עקיבא? שהרי שנינו: ר׳ עקיבא אומר: גם שור תם שחבל באדם (והאדם חבל בשור, ונזק השור גדול יותר) — משלם על היתר נזק שלם. כלומר לר׳ עקיבא גם תם משלם נזק שלם, ומשמע שהמשנה אינה כמותו.</div>
+    <div class="trans" data-when="en">GEMARA: As the mishna first specifies that it is speaking of a forewarned ox, this indicates that with regard to a forewarned ox that injured a freeman, yes, one is liable for full payment, but with regard to an innocuous ox that injured a freeman one does not make full restitution, but pays only half the value of the victim. The Gemara asks: Let us say that the mishna is not in accordance with the opinion of Rabbi Akiva. As we learned in a mishna (Bava Kamma 33a) that Rabbi Akiva says: The owner of an innocuous ox that injured a person also pays the full cost of the damage with regard to the difference between the damage the person inflicted on the ox and the damage the ox inflicted on the person. Evidently, Rabbi Akiva does not distinguish between an innocuous and a forewarned ox in a case where an ox injured a person.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י״ד ב:כ״א — Arakhin 14b:21</span></div>
+    <div class="orig">אֲפִילּוּ תֵּימָא רַבִּי עֲקִיבָא, הוּא הַדִּין דַּאֲפִילּוּ תָּם נָמֵי, וְאַיְּידֵי דְּקָא בָּעֵי לְמִתְנֵי סֵיפָא ״הֵמִית עֶבֶד״ ״הֵמִית בֶּן חוֹרִין״, דִּבְמוּעָד הוּא דְּמַשְׁכַּחַתְּ לַהּ, בְּתָם לָא מַשְׁכַּחַתְּ לַהּ, מִשּׁוּם הָכִי קָתָנֵי מוּעָד.</div>
+    <div class="trans" data-when="he">אפילו תאמר שהמשנה כר׳ עקיבא — הוא הדין שגם בתם; אלא מכיוון שרצה לשנות בסיפא ״המית עבד״ ו״המית בן חורין״ — תשלומים שנמצאים רק במועד ולא בתם — לכן שנה ״מועד״.</div>
+    <div class="trans" data-when="en">The Gemara answers: You may even say that the mishna is in accordance with the opinion of Rabbi Akiva, and explain it as follows: The same is true that even the owner of an innocuous ox must make full restitution, but since the tanna wants to teach in the first part of the latter clause of the mishna: An ox that killed a slave and an ox that killed a freeman, which you find in the case of forewarned ox but in the case of an innocuous ox you do not find it, as the penalty for killing a person does not apply to an innocuous ox, it is for this reason that the mishna teaches only the case of a forewarned ox.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-6">
+  <h2><span class="badge"><span data-when="he">סוגיה 6</span><span data-when="en">Sugya 6</span></span>
+      <span data-when="he">אונס ומפתה — חמישים, ובושת ופגם בנפרד</span><span data-when="en">Rapist and seducer — fifty, with shame and blemish apart</span>
+      <span class="ref">Arakhin 14b:22-15a:4</span></h2>
+  <div class="lead"><span data-when="he">התורה קבעה קנס של חמישים באונס ובמפתה נערה. המשנה: בין הגדולה שבכהונה ובין הקטנה שבישראל — חמישים סלעים; אבל בושת ופגם — לפי המבייש והמתבייש. ומניין שהחמישים אינם על הכל? רב זעירא מנמק פעמיים בסברא (״יאמרו״ — בת מלכים ובת הדיוטות; פגומה ושלימה), ואביי דוחה כל פעם מעבד שדינו שלושים בכל מקרה. אביי: ״תחת אשר עינה״; רבא: ״השוכב עמה״ — הנאת שכיבה חמישים. שני מקורות שבושת ופגם תשלום נפרד.</span><span data-when="en">The Torah fixes a fine of fifty for raping or seducing a young woman. The Mishnah: the most prominent priestly girl or the lowliest Israelite — fifty sela; but shame and blemish depend on who shamed and who was shamed. How do we know the fifty does not cover everything? Rav Zeira argues twice from reason (“people will say” — a princess and a commoner; tainted and whole), and each time Abaye counters from a slave, who is thirty in every case. Abaye: “because he afflicted her”; Rava: “the man who lay with her” — fifty for the pleasure. Two sources that shame and blemish are a separate payment.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① משנה: גדולה שבכהונה וקטנה שבישראל — חמישים"]):::mishnah
+  M2(["① בושת ופגם — לפי המבייש והמתבייש"]):::mishnah
+  Q1{"② אמאי? חמישים על הכל"}:::question
+  A1["③ רב זעירא: יאמרו — בת מלכים ובת הדיוטות חמישים?"]:::answer
+  Q2{"④ אביי: גם בעבד — נוקב מרגליות ועושה מחט שלושים"}:::question
+  A2["⑤ רב זעירא: באו עליה שניים — פגומה ושלימה חמישים?"]:::answer
+  Q3{"⑥ אביי: גם בעבד — בריא ומוכה שחין שלושים"}:::question
+  A3["⑦ אביי: ״תחת אשר עינה״ — מכלל דאיכא בושת ופגם"]:::answer
+  A4["⑧ רבא: ״השוכב עמה״ — הנאת שכיבה חמישים"]:::answer
+  C1["⑧ מכלל דאיכא מילתא אחריתי — בושת ופגם"]:::conclusion
+  M1 -->|אבל| M2
+  M2 -->|קושיא| Q1
+  Q1 -->|תירוץ| A1
+  A1 -.->|דחייה| Q2
+  Q2 -->|אלא| A2
+  A2 -.->|דחייה| Q3
+  Q3 -->|אלא| A3
+  Q3 -->|אלא| A4
+  A3 -->|מסקנה| C1
+  A4 -->|מסקנה| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① Mishnah: top priestly girl or lowliest Israelite — fifty"]):::mishnah
+  M2(["① Shame and blemish — by who shamed and who was shamed"]):::mishnah
+  Q1{"② Why? Fifty for everything"}:::question
+  A1["③ Rav Zeira: people will say — princess and commoner both fifty?"]:::answer
+  Q2{"④ Abaye: a slave too — pearl-piercer and needleworker, thirty"}:::question
+  A2["⑤ Rav Zeira: two men — tainted and whole both fifty?"]:::answer
+  Q3{"⑥ Abaye: a slave too — healthy and boil-stricken, thirty"}:::question
+  A3["⑦ Abaye: “because he afflicted her” — so there is shame and blemish"]:::answer
+  A4["⑧ Rava: “who lay with her” — fifty for the pleasure"]:::answer
+  C1["⑧ So there is something more — shame and blemish"]:::conclusion
+  M1 -->|but| M2
+  M2 -->|question| Q1
+  Q1 -->|answer| A1
+  A1 -.->|rejection| Q2
+  Q2 -->|rather| A2
+  A2 -.->|rejection| Q3
+  Q3 -->|rather| A3
+  Q3 -->|rather| A4
+  A3 -->|conclusion| C1
+  A4 -->|conclusion| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① מַתְנִי׳ בָּאוֹנֵס וּבַמְפַתֶּה לְהָקֵל וּלְהַחֲמִיר … נוֹתֵן חֲמִשִּׁים סְלָעִים"]):::mishnah
+  M2(["① וְהַבּוֹשֶׁת וְהַפְּגָם — הַכֹּל לְפִי הַמְבַיֵּישׁ וְהַמִּתְבַּיֵּישׁ"]):::mishnah
+  Q1{"② גְּמָ׳ אַמַּאי? אֵימָא: ״חֲמִשִּׁים סְלָעִים״ אָמַר רַחֲמָנָא מִכֹּל מִילֵּי"}:::question
+  A1["③ יֹאמְרוּ, בָּעַל בַּת מְלָכִים חֲמִשִּׁים, בָּעַל בַּת הֶדְיוֹטוֹת חֲמִשִּׁים"]:::answer
+  Q2{"④ אֲמַר לֵיהּ אַבָּיֵי: אִי הָכִי, גַּבֵּי עֶבֶד נָמֵי … עֶבֶד עוֹשֶׂה מַעֲשֵׂה מַחַט — שְׁלֹשִׁים"}:::question
+  A2["⑤ אִילּוּ בָּאוּ עָלֶיהָ שְׁנַיִם … בָּעַל פְּגוּמָה — חֲמִשִּׁים, בָּעַל שְׁלֵמָה — חֲמִשִּׁים"]:::answer
+  Q3{"⑥ אֲמַר לֵיהּ אַבָּיֵי: אִי הָכִי, גַּבֵּי עֶבֶד נָמֵי … עֶבֶד מוּכֵּה שְׁחִין — שְׁלֹשִׁים"}:::question
+  A3["⑦ אֶלָּא אָמַר אַבָּיֵי, אָמַר קְרָא ״תַּחַת אֲשֶׁר עִנָּהּ״, מִכְּלָל דְּאִיכָּא בּוֹשֶׁת וּפְגָם"]:::answer
+  A4["⑧ רָבָא אָמַר … הֲנָאַת שְׁכִיבָה חֲמִשִּׁים"]:::answer
+  C1["⑧ מִכְּלָל דְּאִיכָּא מִילְּתָא אַחֲרִיתִי, וּמַאי נִיהוּ? בּוֹשֶׁת וּפְגָם"]:::conclusion
+  M1 -->|אבל| M2
+  M2 -->|קושיא| Q1
+  Q1 -->|תירוץ| A1
+  A1 -.->|דחייה| Q2
+  Q2 -->|אלא| A2
+  A2 -.->|דחייה| Q3
+  Q3 -->|אלא| A3
+  Q3 -->|אלא| A4
+  A3 -->|מסקנה| C1
+  A4 -->|מסקנה| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י״ד ב:כ״ב — Arakhin 14b:22</span></div>
+    <div class="orig">מַתְנִי׳ בָּאוֹנֵס וּבַמְפַתֶּה לְהָקֵל וּלְהַחֲמִיר, כֵּיצַד? אֶחָד שֶׁאָנַס וּפִיתָּה אֶת גְּדוֹלָה שֶׁבַּכְּהוּנָּה וְאֶת הַקְּטַנָּה שֶׁבְּיִשְׂרָאֵל — נוֹתֵן חֲמִשִּׁים סְלָעִים, וְהַבּוֹשֶׁת וְהַפְּגָם — הַכֹּל לְפִי הַמְבַיֵּישׁ וְהַמִּתְבַּיֵּישׁ.</div>
+    <div class="trans" data-when="he">משנה: באונס ובמפתה יש קולא וחומרא. כיצד? בין שאנס או פיתה את הגדולה שבכהונה — מהמשפחה החשובה ביותר בכהנים — ובין את הקטנה שבישראל — הפשוטה והאלמונית ביותר — נותן חמישים סלעים (הקנס הקבוע בתורה). אבל הבושת והפגם (ירידת ערכה) — הכל לפי המבייש והמתבייש.</div>
+    <div class="trans" data-when="en">MISHNA: There are halakhot with regard to a rapist and with regard to a seducer that are lenient and others that are stringent; how so? Both one who raped or seduced a young woman who is the most prominent in the priesthood and one who raped or seduced a young woman who is the lowliest among the Israelites gives the payment of fifty sela, the fine stated in the Torah (see Deuteronomy 22:29). And the payments for humiliation and for degradation resulting from being raped or seduced are assessed differentially; it is all based on the one who humiliates and the one who is humiliated.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י״ד ב:כ״ג — Arakhin 14b:23</span></div>
+    <div class="orig">גְּמָ׳ אַמַּאי? אֵימָא: ״חֲמִשִּׁים סְלָעִים״ אָמַר רַחֲמָנָא מִכֹּל מִילֵּי!</div>
+    <div class="trans" data-when="he">גמרא: מדוע (משלם גם בושת ופגם)? אמור שה״חמישים סלעים״ שאמרה התורה הם על הכל — כולל בושת ופגם!</div>
+    <div class="trans" data-when="en">GEMARA: The Gemara asks: Why must the rapist or seducer also pay for her humiliation and degradation? One can say that the Merciful One states in the verse: “Then the man that lay with her shall give to the young woman’s father fifty shekels of silver” (Deuteronomy 22:29), that he is to pay a total of fifty sela for all matters associated with this act, i.e., the fine, degradation, humiliation, and pain.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י״ד ב:כ״ד — Arakhin 14b:24</span></div>
+    <div class="orig">אָמַר רַב זְעֵירָא: יֹאמְרוּ, בָּעַל בַּת מְלָכִים חֲמִשִּׁים, בָּעַל בַּת הֶדְיוֹטוֹת חֲמִשִּׁים?</div>
+    <div class="trans" data-when="he">רב זעירא אומר: יאמרו (האנשים): בעל (אנס) בת מלכים — חמישים, ובעל בת הדיוטות — חמישים? אין זה הגיוני; ודאי הבושת שונה. אלא החמישים הם קנס שווה לכולם, ובושת ופגם בנפרד לפי האדם.</div>
+    <div class="trans" data-when="en">Rav Zeira says: It cannot be that he pays a total of only fifty sela, as people will say: Does it make sense that one who engaged in forced intercourse with, i.e., raped, a daughter of kings pays a sum of fifty sela, when she suffers great humiliation, and one who engaged in forced intercourse with the daughter of ordinary people [hedyotot] also pays fifty sela?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין י״ד ב:כ״ה — Arakhin 14b:25</span></div>
+    <div class="orig">אֲמַר לֵיהּ אַבָּיֵי: אִי הָכִי, גַּבֵּי עֶבֶד נָמֵי, יֹאמְרוּ: עֶבֶד נוֹקֵב מַרְגָּלִית — שְׁלֹשִׁים, עֶבֶד עוֹשֶׂה מַעֲשֵׂה מַחַט — שְׁלֹשִׁים? אֶלָּא אָמַר רַב זְעֵירָא:</div>
+    <div class="trans" data-when="he">אמר לו אביי: אם כן, גם בעבד שהמית שור מועד יאמרו: עבד שנוקב מרגליות (אומן ששווה הרבה) — שלושים, ועבד שעושה מלאכת מחט פשוטה — שלושים? (ובכל זאת כך הדין.) אלא אמר רב זעירא (טעם אחר):</div>
+    <div class="trans" data-when="en">Abaye said to Rav Zeira: If so, the same claim can be applied with regard to a slave killed by an ox. People will also say: Does it make sense that a slave who pierces pearls [margalit] is worth thirty sela, and a slave who performs needlecraft is also worth thirty sela? Nevertheless, the mishna clearly indicates that there is no distinction between the two slaves, as the Torah states a fixed payment. Rather, Rav Zeira says that there is a different proof:</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ט״ו א:א׳ — Arakhin 15a:1</span></div>
+    <div class="orig">אִילּוּ בָּאוּ עָלֶיהָ שְׁנַיִם, אֶחָד שֶׁלֹּא כְּדַרְכָּהּ וְאֶחָד כְּדַרְכָּהּ, יֹאמְרוּ: בָּעַל פְּגוּמָה — חֲמִשִּׁים, בָּעַל שְׁלֵמָה — חֲמִשִּׁים?</div>
+    <div class="trans" data-when="he">אילו באו עליה שניים — אחד שלא כדרכה ואחד כדרכה (ושניהם משלמים חמישים) — יאמרו: בעל פגומה — חמישים, בעל שלימה — חמישים? הרי כשבא השני כבר הייתה פגומה מהראשון, ובושתה פחותה; אלא בהכרח הבושת תשלום נפרד.</div>
+    <div class="trans" data-when="en">Had two men engaged in forced intercourse with her, one in an atypical manner, i.e., anal intercourse, leaving her hymen untouched, and one in a typical manner, vaginal intercourse, in which case the second man pays the fine, people will say: Does it make sense that one who engaged in forced intercourse with a tainted woman, who has had anal intercourse, pays fifty sela, and one who engaged in forced intercourse with an untainted virgin also pays fifty sela? Apparently, the fifty sela is the fixed sum of the fine, while the rest of the payment varies on a case-by-case basis.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין ט״ו א:ב׳ — Arakhin 15a:2</span></div>
+    <div class="orig">אֲמַר לֵיהּ אַבָּיֵי: אִי הָכִי, גַּבֵּי עֶבֶד נָמֵי יֹאמְרוּ: עֶבֶד בָּרִיא — שְׁלֹשִׁים, עֶבֶד מוּכֵּה שְׁחִין — שְׁלֹשִׁים!</div>
+    <div class="trans" data-when="he">אמר לו אביי: אם כן, גם בעבד יאמרו: עבד בריא — שלושים, ועבד מוכה שחין, שאינו שווה דבר — שלושים? (ובכל זאת כך הדין.)</div>
+    <div class="trans" data-when="en">Abaye again said to Rav Zeira: If so, the same claim can be applied with regard to a slave who is killed by an ox. People will say: Does it make sense that a healthy slave is worth thirty sela and a slave afflicted with boils is also worth thirty sela? Yet the mishna clearly indicates that there is no distinction, as the Torah states a fixed amount.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין ט״ו א:ג׳ — Arakhin 15a:3</span></div>
+    <div class="orig">אֶלָּא אָמַר אַבָּיֵי, אָמַר קְרָא ״תַּחַת אֲשֶׁר עִנָּהּ״, מִכְּלָל דְּאִיכָּא בּוֹשֶׁת וּפְגָם.</div>
+    <div class="trans" data-when="he">אלא אמר אביי: הפסוק אומר ״תחת אשר עינה״ — החמישים הם על העינוי; התורה לא הייתה צריכה לתת טעם, ומכאן משמע שיש עוד תשלום על העינוי — בושת ופגם.</div>
+    <div class="trans" data-when="en">Rather, Abaye said that the reason the payment of fifty sela does not cover all forms of damage is that the verse states: “Then the man that lay with her shall give to the young woman’s father fifty silver shekels, and she shall be his wife, because he tormented her; he may not send her away all his days” (Deuteronomy 22:29). This means that the payment is only for the torment, i.e., the rape. It may be inferred that there are additional payments for humiliation and degradation, beyond payment of the fine.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין ט״ו א:ד׳ — Arakhin 15a:4</span></div>
+    <div class="orig">רָבָא אָמַר, דְּאָמַר קְרָא: ״וְנָתַן הָאִישׁ הַשֹּׁכֵב עִמָּהּ וְגוֹ׳״, הֲנָאַת שְׁכִיבָה חֲמִשִּׁים, מִכְּלָל דְּאִיכָּא מִילְּתָא אַחֲרִיתִי, וּמַאי נִיהוּ? בּוֹשֶׁת וּפְגָם.</div>
+    <div class="trans" data-when="he">רבא אמר: הפסוק אומר ״ונתן האיש השוכב עמה וגו׳״ — היה די לומר ״ונתן האיש חמישים כסף״; למה ״השוכב עמה״? הנאת השכיבה — חמישים. מכלל שיש דבר נוסף, ומהו? בושת ופגם. נמצאו שני מקורות לכך שבושת ופגם נפרדים מקנס החמישים.</div>
+    <div class="trans" data-when="en">Rava says a different answer, that the verse states: “Then the man that lay with her shall give to the young woman’s father fifty silver shekels” (Deuteronomy 22:29). Rava infers from here that payment for the pleasure of lying with the woman is fifty shekel. It may be inferred from here that there are other matters that must be paid by the rapist. And what are they? Compensation for humiliation and degradation.</div>
+  </div>
+</section>
+
+  <footer>
+    <span data-when="he">נבנה ממקור ספריא (Sefaria) · מהדורת William Davidson · המפה היא סיכום לימודי ואינה תחליף ללימוד המקור</span>
+    <span data-when="en">Built from Sefaria · William Davidson Edition · this map is a study aid, not a substitute for the source</span>
+  </footer>
+</div>
+
+<button class="report-pill" type="button" data-feedback-path="/feedback"></button>
+<div class="report-modal" role="dialog" aria-modal="true">
+  <div class="report-dialog">
+    <button class="report-close" type="button" aria-label="close">×</button>
+    <iframe title="report a correction" src="about:blank"></iframe>
+  </div>
+</div>
+
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad:false, securityLevel:'loose', theme:'base',
+    themeVariables:{ fontFamily:'Frank Ruhl Libre, Heebo, serif', fontSize:'15px' },
+    flowchart:{ htmlLabels:true, useMaxWidth:true, curve:'basis', nodeSpacing:45, rankSpacing:55 }
+  });
+
+  const meta = (n) => document.querySelector('meta[name="' + n + '"]')?.content || '';
+  // page language defaults from the URL's trailing /he|/en leaf (ADR 0006), else he.
+  let pageLang = ((location.pathname.match(/\/(he|en)\/?$/i) || [])[1] || 'he').toLowerCase();
+
+  const LABELS = {
+    he:{ showOrig:'הצג ארמית (מקור) ⇄', showMeaning:'הצג עברית ⇄', report:'דווחו על טעות' },
+    en:{ showOrig:'Show Aramaic (source) ⇄', showMeaning:'Show English ⇄', report:'Report a correction' }
+  };
+
+  let _seq = 0;
+  async function renderChart(chart){
+    const view = chart.dataset.view || 'meaning';            // 'meaning' | 'original'
+    const lang = view === 'original' ? 'ar' : pageLang;
+    const holder = chart.querySelector('.src-' + lang) || chart.querySelector('.src-he');
+    const target = chart.querySelector('.mermaid-target');
+    if(!holder || !target) return;
+    try{
+      const { svg, bindFunctions } = await mermaid.render('mm' + (_seq++), holder.textContent.trim());
+      target.innerHTML = svg;
+      if(bindFunctions) bindFunctions(target);              // overview click→section links
+    }catch(e){
+      target.innerHTML = '<pre style="color:#b91c1c;direction:ltr;text-align:left">Mermaid error: ' + (e && e.message || e) + '</pre>';
+    }
+    target.style.direction = (lang === 'en') ? 'ltr' : 'rtl';
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn) btn.textContent = (view === 'original') ? LABELS[pageLang].showMeaning : LABELS[pageLang].showOrig;
+  }
+
+  function applyPageLang(){
+    // page language is path-driven (/he|/en) at load — no on-page switch.
+    document.documentElement.lang = pageLang;
+    document.documentElement.dir = (pageLang === 'he') ? 'rtl' : 'ltr';
+    document.body.dataset.lang = pageLang;
+    const rp = document.querySelector('.report-pill');
+    if(rp) rp.textContent = LABELS[pageLang].report;
+    for(const chart of document.querySelectorAll('.chart')) renderChart(chart);
+  }
+
+  // wire per-chart toggles (only charts that actually carry an Aramaic source)
+  for(const chart of document.querySelectorAll('.chart')){
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn && chart.querySelector('.src-ar')){
+      btn.addEventListener('click', () => {
+        chart.dataset.view = (chart.dataset.view === 'original') ? 'meaning' : 'original';
+        renderChart(chart);
+      });
+    } else if(btn){ btn.remove(); }   // e.g. the overview has no Aramaic original
+  }
+
+  // report-a-correction modal (iframe lazy-loaded; ref from metadata, lang = page lang;
+  // embed=1 signals the site to render /feedback in chrome-free embed mode for the modal)
+  const pill = document.querySelector('.report-pill');
+  const modal = document.querySelector('.report-modal');
+  if(pill && modal){
+    const frame = modal.querySelector('iframe');
+    const base = pill.dataset.feedbackPath || '/feedback';
+    const open = () => {
+      const ref = encodeURIComponent(meta('gemara-map:sefaria-ref'));
+      frame.src = base + '?ref=' + ref + '&lang=' + pageLang + '&embed=1';
+      modal.classList.add('open');
+    };
+    const close = () => { modal.classList.remove('open'); frame.src = 'about:blank'; };
+    pill.addEventListener('click', open);
+    modal.addEventListener('click', (e) => { if(e.target === modal) close(); });
+    modal.querySelector('.report-close')?.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape') close(); });
+  }
+
+  applyPageLang();
+</script>
+
+
+<style id="xref-crosslink-style">
+  /* Cross-link: shapes <-> their reference entries + mobile toggle visibility.
+     Behavior layered on the existing circled-numeral (①) <-> .num correspondence;
+     no authored-content change. */
+  section.sugya .chart .node,
+  section.sugya .chart .node * { cursor: pointer; }
+  section.sugya .quote > div:first-child { cursor: pointer; }
+  section.sugya .quote > div:first-child:hover .ref { text-decoration: underline; }
+  /* On touch devices the meaning<->original toggle should stay faint/translucent
+     (like the "report a correction" pill), not solid. The template bumps it to
+     full opacity on :hover/:focus — which a tap latches on mobile, leaving it
+     stuck opaque — so pin it transparent and neutralize that bump here. */
+  @media (hover: none) {
+    .chart .lang-toggle,
+    .chart .lang-toggle:hover,
+    .chart .lang-toggle:focus,
+    .chart .lang-toggle:focus-visible {
+      opacity: .55;
+      color: var(--ink-2);
+      border-color: var(--border);
+    }
+  }
+  @keyframes xref-cite-flash {
+    0%   { background: #fde68a; }
+    100% { background: transparent; }
+  }
+  .xref-flash-cite { animation: xref-cite-flash 1.3s ease-out; border-radius: 4px; }
+  @keyframes xref-node-flash {
+    0%, 100% { filter: none; }
+    35%      { filter: drop-shadow(0 0 0.5rem #d97706); }
+  }
+  .xref-flash-node { animation: xref-node-flash 1.2s ease-out; }
+  @media (prefers-reduced-motion: reduce) {
+    .xref-flash-cite, .xref-flash-node { animation: none; }
+  }
+</style>
+<script id="xref-crosslink">
+(function () {
+  // Circled numerals ①..⑳ (U+2460..U+2473) -> 1..20
+  var CIRCLED = {};
+  for (var i = 0; i < 20; i++) CIRCLED[String.fromCharCode(0x2460 + i)] = i + 1;
+
+  function numFromText(t) {
+    if (!t) return null;
+    for (var i = 0; i < t.length; i++) {
+      if (CIRCLED[t.charAt(i)] != null) return CIRCLED[t.charAt(i)];
+    }
+    return null;
+  }
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function scrollToEl(el) {
+    if (el) el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }
+  function flash(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.getBoundingClientRect();   // restart the animation
+    el.classList.add(cls);
+    setTimeout(function () { el.classList.remove(cls); }, 1400);
+  }
+  function nodeAncestor(chart, target) {
+    var el = target;
+    while (el && el !== chart) {
+      if (el.classList && el.classList.contains('node')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function findNode(chart, n) {
+    var ns = chart.querySelectorAll('.node');
+    for (var i = 0; i < ns.length; i++) {
+      if (numFromText(ns[i].textContent) === n) return ns[i];
+    }
+    return null;
+  }
+  function findQuote(sec, n) {
+    var qs = sec.querySelectorAll('.quote');
+    for (var i = 0; i < qs.length; i++) {
+      var b = qs[i].querySelector('.num');
+      if (b && parseInt(b.textContent, 10) === n) return qs[i];
+    }
+    return null;
+  }
+  function selectionInside(el) {
+    var s = window.getSelection && window.getSelection();
+    return !!(s && !s.isCollapsed && s.anchorNode && el.contains(s.anchorNode));
+  }
+  function isToggle(t) { return !!(t && t.closest && t.closest('.lang-toggle')); }
+
+  function wire(sec) {
+    var chart = sec.querySelector('.chart');
+    if (!chart || chart.getAttribute('data-xref') === '1') return;
+    chart.setAttribute('data-xref', '1');
+
+    // Shape -> citation. Delegated on the stable .chart container, so it
+    // survives the meaning<->original re-render with no re-binding. Pointer
+    // events + a tap test (ignore drags/scrolls) make it work for touch as
+    // well as mouse — plain `click` does not fire on SVG nodes in iOS Safari.
+    function go(node) {
+      if (!node) return;
+      var n = numFromText(node.textContent);
+      if (n == null) return;
+      var q = findQuote(sec, n);
+      if (q) { scrollToEl(q); flash(q, 'xref-flash-cite'); }
+    }
+    if (window.PointerEvent) {
+      var sx = 0, sy = 0, moved = false, downNode = null;
+      chart.addEventListener('pointerdown', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        downNode = nodeAncestor(chart, e.target);
+        sx = e.clientX; sy = e.clientY; moved = false;
+      }, true);
+      chart.addEventListener('pointermove', function (e) {
+        if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) moved = true;
+      }, true);
+      chart.addEventListener('pointerup', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        var up = nodeAncestor(chart, e.target);
+        if (!moved && up && up === downNode) go(up);
+        downNode = null;
+      }, true);
+      chart.addEventListener('pointercancel', function () { downNode = null; });
+    } else {
+      chart.addEventListener('click', function (e) {
+        if (isToggle(e.target)) return;
+        go(nodeAncestor(chart, e.target));
+      });
+    }
+
+    // Citation head line (number badge + ref) -> its shape. Delegated on the
+    // section; body text (orig/translation) stays selectable. `click` is fine
+    // here — the head line is ordinary HTML, which taps fine on mobile.
+    sec.addEventListener('click', function (e) {
+      var quote = e.target.closest && e.target.closest('.quote');
+      if (!quote) return;
+      var head = quote.firstElementChild;
+      if (!head || !head.contains(e.target)) return;   // clicked the body text
+      if (selectionInside(head)) return;
+      var b = head.querySelector('.num');
+      if (!b) return;
+      var n = parseInt(b.textContent, 10);
+      if (isNaN(n)) return;
+      var node = findNode(chart, n);
+      if (node) { scrollToEl(node); flash(node, 'xref-flash-node'); }
+    });
+  }
+
+  function start() {
+    var secs = document.querySelectorAll('section.sugya');
+    for (var i = 0; i < secs.length; i++) wire(secs[i]);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
+</script>
+
+</body>
+</html>
