@@ -5,14 +5,13 @@
 import { resolved, type Lang } from '../i18n/strings';
 import { formatRef } from './library';
 
+/** Every Latin spelling people search the brand under. */
+export const BRAND_SPELLINGS = ['Chazarah', 'Chazara', 'Hazarah', 'Hazara'];
+
 /** Other spellings of the brand, for schema.org `alternateName`. */
 export const BRAND_ALIASES = [
-  'Chazara',
-  'Hazara',
-  'Hazarah',
-  'Chazarah Maps',
-  'Chazara Maps',
-  'Hazara Maps',
+  ...BRAND_SPELLINGS,
+  ...BRAND_SPELLINGS.map((s) => `${s} Maps`),
   'חזרה',
   'חזרה מפות לימוד',
 ];
@@ -31,6 +30,7 @@ export function mapKeywords(book: string, location: string): string {
     'מפת סוגיא',
     'סיכום הדף',
     'דף היומי',
+    ...BRAND_SPELLINGS,
   ].join(', ');
 }
 
