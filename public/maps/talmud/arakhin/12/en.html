@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<!--
+  gemara-map template — bilingual (HE⇄EN), site-aligned, self-describing.
+  Fill the placeholders and write the result as one self-contained .html file
+  that serves both /he and /en (ADR 0006: client JS defaults from the URL leaf).
+
+  TWO orthogonal toggles:
+   - page HE⇄EN (whole page): the authored layer — node "meaning" labels, the
+     citation translation column, and all chrome. Default from the URL's trailing
+     /he|/en (fallback he); also flips <html lang>/dir.
+   - per-chart meaning⇄original: flips that chart's node labels to the VERBATIM
+     Aramaic original (available on both language pages).
+  ⇒ each sugya chart carries THREE graph sources: src-he, src-en, src-ar.
+
+  Placeholders:
+    META          -> the gemara-map: <meta> block + <meta name="description"> (he blurb).
+    TITLE         -> structural <title> (Hebrew).
+    TITLE_HE / TITLE_EN, SUBTITLE_HE / SUBTITLE_EN, TAKEAWAY_HE / TAKEAWAY_EN.
+    OVERVIEW      -> overview <section> (src-he + src-en, no toggle) or "" for a single sugya.
+    SECTIONS      -> one sugya section per sugya (see SKILL.md for the shape).
+    FEEDBACK      -> the report-a-correction pill+modal markup, or "" when no feedback_path.
+  (All written WITHOUT the double-brace tokens in this comment on purpose, so a
+  global string-replace won't match here. The live tokens appear once below.)
+-->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מפת הסוגיא — ערכין י״ב</title>
+<meta name="description" content="נסכים הבאים לבדם אינם טעונים שירה — שמא יחשבו שגם בנסכי הקרבן השירה רשות. ר׳ יוסי: שני הבתים חרבו בט׳ באב, ביום ראשון, במוצאי שביעית — בבית ראשון זה מסתדר עם ״עשרים וחמש… ארבע עשרה שנה״ של יחזקאל, ובבית שני — כר׳ יהודה (יובל של 49), או ש״וכן בשנייה״ רק על ט׳ באב ויום ראשון, או כרב אשי שלא מנו עד שעלה עזרא.">
+<meta name="gemara-map:corpus" content="talmud">
+<meta name="gemara-map:book" content="arakhin">
+<meta name="gemara-map:location" content="12">
+<meta name="gemara-map:sefaria-ref" content="Arakhin 12">
+<meta name="gemara-map:topic-he" content="שירה על נסכים ותאריכי החורבנות">
+<meta name="gemara-map:topic-en" content="Libation song and dating the Destructions">
+<meta name="gemara-map:title-he" content="מפת הסוגיא — ערכין י״ב">
+<meta name="gemara-map:title-en" content="Sugya map — Arakhin 12">
+<meta name="gemara-map:blurb-he" content="נסכים הבאים לבדם אינם טעונים שירה — שמא יחשבו שגם בנסכי הקרבן השירה רשות. ר׳ יוסי: שני הבתים חרבו בט׳ באב, ביום ראשון, במוצאי שביעית — בבית ראשון זה מסתדר עם ״עשרים וחמש… ארבע עשרה שנה״ של יחזקאל, ובבית שני — כר׳ יהודה (יובל של 49), או ש״וכן בשנייה״ רק על ט׳ באב ויום ראשון, או כרב אשי שלא מנו עד שעלה עזרא.">
+<meta name="gemara-map:blurb-en" content="Libations brought alone get no song — lest song over an offering’s libations be thought optional. R. Yosei: both Temples fell on 9 Av, a Sunday, after a Sabbatical Year — for the First Temple this fits Ezekiel’s “twenty-fifth… fourteenth year,” and for the Second it works per R. Yehuda (a 49-year Jubilee), or “likewise” means only 9 Av and Sunday, or per Rav Ashi the count began only when Ezra came up.">
+<meta name="gemara-map:sugya-count" content="3">
+<meta name="gemara-map:languages" content="he,en">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=David+Libre:wght@400;500;700&family=Frank+Ruhl+Libre:wght@400;500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* bone palette — aligned to the Chazarah site (src/styles/global.css) */
+    --bg:#f1ece2; --ink:#1c1815; --ink-2:#574f48; --muted:#8a8278;
+    --card:#f8f3e8; --border:#e3dccd;
+    --accent:#2a3a6b; --accent-soft:#3d4f7e;   /* structural chrome only */
+    /* functional node colors — carry meaning, match the legend; do NOT site-align */
+    --mishnah:#fde68a;  --mishnah-line:#b45309;
+    --statement:#e0e7ff;--statement-line:#3730a3;
+    --question:#fecaca; --question-line:#b91c1c;
+    --answer:#bbf7d0;   --answer-line:#15803d;
+    --proof:#ddd6fe;    --proof-line:#6d28d9;
+    --conclusion:#fef08a;--conclusion-line:#a16207;
+    --font-display:'David Libre',Georgia,serif;       /* h1 only (dominant header) */
+    --font-serif:'Frank Ruhl Libre',Georgia,serif;    /* reading content + h2/h3 */
+    --font-body:'Heebo','Segoe UI',Arial,sans-serif;  /* UI/body */
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--font-body); line-height:1.7}
+  body[data-lang="he"]{direction:rtl} body[data-lang="en"]{direction:ltr}
+  /* bilingual chrome: show only the active language */
+  [data-when]{display:none}
+  body[data-lang="he"] [data-when="he"]{display:revert}
+  body[data-lang="en"] [data-when="en"]{display:revert}
+
+  .wrap{max-width:1040px; margin:0 auto; padding:28px 20px 110px}
+  header{text-align:center; margin-bottom:18px}
+  h1{font-family:var(--font-display); font-size:2rem; margin:0 0 6px; color:var(--ink)}
+  .subtitle{color:var(--muted); font-size:.95rem}
+  .takeaway{background:#fffdf6; border:1px solid var(--accent-soft); border-radius:12px; padding:14px 18px; margin:18px 0; font-size:1.05rem}
+  .takeaway b{font-family:var(--font-serif)}
+  .legend{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:16px 0 24px; font-size:.85rem}
+  .legend span.chip{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; border:1px solid var(--border); background:var(--card)}
+  .swatch{width:13px; height:13px; border-radius:3px; display:inline-block}
+  .chart{position:relative; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; overflow-x:auto; box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .mermaid-target{display:flex; justify-content:center; min-height:40px}
+  /* Hebrew and Aramaic charts run right to left: flip the drawing, flip each label back
+     (on the foreignObject itself; WebKit misplaces transformed HTML inside one). */
+  body[data-lang="he"] .mermaid-target svg, .chart[data-view="original"] .mermaid-target svg{transform:scaleX(-1)}
+  body[data-lang="he"] .mermaid-target foreignObject, .chart[data-view="original"] .mermaid-target foreignObject{transform:scaleX(-1); transform-box:fill-box; transform-origin:center}
+  .chart .nodeLabel,.chart .edgeLabel{font-family:var(--font-serif) !important}
+  /* per-chart Aramaic toggle — low-contrast until hover, like .report-pill */
+  .lang-toggle{position:absolute; top:10px; inset-inline-start:10px; z-index:2; cursor:pointer; font-family:var(--font-body); font-size:.72rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:3px 10px; opacity:.4; transition:opacity .15s ease, color .15s ease, border-color .15s ease}
+  .lang-toggle:hover, .lang-toggle:focus-visible{opacity:1; color:var(--accent); border-color:var(--accent); outline:none}
+  .overview h2{text-align:center}
+  section.sugya{margin-top:34px; padding-top:6px}
+  section.sugya h2{font-family:var(--font-serif); margin:0 0 4px; border-bottom:2px solid var(--border); padding-bottom:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .badge{background:var(--accent); color:#fff; font-size:.8rem; font-weight:700; border-radius:999px; padding:2px 12px}
+  section.sugya h2 .ref{margin-inline-start:auto; color:var(--muted); font-size:.8rem; font-weight:400}
+  .lead{color:var(--ink-2); margin:8px 0 14px}
+  h2,h3{font-family:var(--font-serif)}
+  h3{color:var(--muted); margin:18px 0 10px; font-size:1rem}
+  .quote{background:var(--card); border:1px solid var(--border); border-inline-start:5px solid var(--accent); border-radius:10px; padding:12px 16px; margin:0 0 12px}
+  .quote .num{display:inline-block; min-width:1.7em; height:1.7em; line-height:1.7em; text-align:center; background:var(--accent); color:#fff; border-radius:50%; font-weight:700; font-size:.85rem; margin-inline-end:8px}
+  .quote .ref{color:var(--muted); font-size:.8rem}
+  .quote .orig{font-family:var(--font-serif); font-size:1.15rem; margin:6px 0 6px; direction:rtl; text-align:right}
+  .quote .trans{color:var(--ink-2)}
+  .quote .trans[data-when="he"]{direction:rtl; text-align:right}
+  .quote .trans[data-when="en"]{direction:ltr; text-align:left}
+  .quote .trans[data-when="he"]:before{content:"תרגום: "; color:var(--muted); font-weight:500}
+  .quote .trans[data-when="en"]:before{content:"Davidson (Sefaria): "; color:var(--muted); font-weight:500}
+  footer{text-align:center; color:var(--muted); font-size:.8rem; margin-top:44px}
+
+  /* report-a-correction affordance */
+  .report-pill{position:fixed; bottom:16px; inset-inline-end:16px; z-index:20; cursor:pointer; font-family:var(--font-body); font-size:.82rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:8px 16px; box-shadow:0 2px 6px rgba(0,0,0,.08); opacity:.55; transition:opacity .15s}
+  .report-pill:hover{opacity:1; border-color:var(--accent)}
+  .report-modal{position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:rgba(28,24,21,.45)}
+  .report-modal.open{display:flex}
+  .report-dialog{position:relative; width:min(680px,94vw); height:min(720px,90vh); background:var(--card); border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.3); overflow:hidden}
+  .report-dialog iframe{width:100%; height:100%; border:0}
+  .report-close{position:absolute; top:8px; inset-inline-end:10px; z-index:2; cursor:pointer; font-size:1.4rem; line-height:1; border:0; background:transparent; color:var(--ink-2)}
+</style>
+</head>
+<body data-lang="he">
+
+<div class="wrap">
+  <header>
+    <h1><span data-when="he">מפת הסוגיא — ערכין י״ב</span><span data-when="en">Sugya map — Arakhin 12</span></h1>
+    <div class="subtitle"><span data-when="he">ערכין י״ב א:א׳-י״ג א:ד׳ · Arakhin 12a:1-13a:4 · מקור: ספריא (William Davidson)</span><span data-when="en">Arakhin 12a:1-13a:4 · ערכין י״ב א:א׳-י״ג א:ד׳ · Source: Sefaria (William Davidson)</span></div>
+  </header>
+
+  <div class="takeaway">
+    <span data-when="he"><b>שורה תחתונה:</b> נסכים הבאים לבדם אינם טעונים שירה — שמא יחשבו שגם בנסכי הקרבן השירה רשות. ר׳ יוסי: שני הבתים חרבו בט׳ באב, ביום ראשון, במוצאי שביעית — בבית ראשון זה מסתדר עם ״עשרים וחמש… ארבע עשרה שנה״ של יחזקאל, ובבית שני — כר׳ יהודה (יובל של 49), או ש״וכן בשנייה״ רק על ט׳ באב ויום ראשון, או כרב אשי שלא מנו עד שעלה עזרא.</span>
+    <span data-when="en"><b>Bottom line:</b> Libations brought alone get no song — lest song over an offering’s libations be thought optional. R. Yosei: both Temples fell on 9 Av, a Sunday, after a Sabbatical Year — for the First Temple this fits Ezekiel’s “twenty-fifth… fourteenth year,” and for the Second it works per R. Yehuda (a 49-year Jubilee), or “likewise” means only 9 Av and Sunday, or per Rav Ashi the count began only when Ezra came up.</span>
+  </div>
+
+  <div class="legend">
+    <span class="chip"><i class="swatch" style="background:var(--mishnah)"></i><span data-when="he">משנה</span><span data-when="en">Mishnah</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--statement)"></i><span data-when="he">מימרא / דעה</span><span data-when="en">Statement</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--question)"></i><span data-when="he">קושיא / מיתיבי</span><span data-when="en">Question / objection</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--answer)"></i><span data-when="he">תירוץ / יישוב</span><span data-when="en">Answer</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--proof)"></i><span data-when="he">ראיה / תא שמע</span><span data-when="en">Proof</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--conclusion)"></i><span data-when="he">מסקנה</span><span data-when="en">Conclusion</span></span>
+  </div>
+
+  <section class="overview">
+  <h2><span data-when="he">מפת־על — סדר הסוגיות</span><span data-when="en">Overview — the sugyot in order</span></h2>
+  <div class="chart">
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  O1["1 · נסכים לבדם — שירה?<br/>12a:1-5"]:::statement
+  O2["2 · בית ראשון — מוצאי שביעית ונבואת יחזקאל<br/>12a:6-12b:1"]:::statement
+  O3["3 · בית שני — ״וכן בשנייה״<br/>12b:2-13a:4"]:::statement
+  O1 --> O2
+  O2 --> O3
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  O1["1 · Libations alone — song?<br/>12a:1-5"]:::statement
+  O2["2 · First Temple — after a Sabbatical Year and Ezekiel’s prophecy<br/>12a:6-12b:1"]:::statement
+  O3["3 · Second Temple — “and likewise the second time”<br/>12b:2-13a:4"]:::statement
+  O1 --> O2
+  O2 --> O3
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+    </script>
+  </div>
+</section>
+
+  <section class="sugya" id="sugya-1">
+  <h2><span class="badge"><span data-when="he">סוגיה 1</span><span data-when="en">Sugya 1</span></span>
+      <span data-when="he">נסכים הבאים בפני עצמם — טעונים שירה?</span><span data-when="en">Do libations brought on their own require song?</span>
+      <span class="ref">Arakhin 12a:1-5</span></h2>
+  <div class="lead"><span data-when="he">ממשיכים בדיני השירה: נסכים שבאים לבדם, בלי הקרבן — האם הלויים אומרים עליהם שירה? ראיה מן הברייתא של ר׳ יוסי (בחורבן הלויים עמדו על הדוכן ואמרו שירה, ולא היה תמיד ולא עולת נדבה — אלא נסכים) נדחית: ״וישב עליהם את אונם״ אינו שיר של יום ראשון, אלא קינה שנפלה בפיהם. ולמסקנה — בנסכים לבדם אין שירה, שמא יחשבו שגם בנסכים של הקרבן השירה רק רשות.</span><span data-when="en">Continuing the laws of song: when libations are brought on their own, without the offering, do the Levites sing? A proof from Rabbi Yosei’s baraita (at the Destruction the Levites stood on the platform singing, with no tamid and no voluntary offering — so it must have been libations) is rejected: “He brought upon them their own iniquity” is not Sunday’s song, just a lament that fell into their mouths. The conclusion — no song for libations alone, lest they think song over the offering’s libations is also optional.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① איבעיא: נסכים הבאים לבדם — טעונים שירה?"}:::question
+  S1["① צד אחד: אין שירה אלא על היין — אז גם על נסכים"]:::statement
+  S2["① צד שני: אולי רק על אכילה ושתייה — קרבן ונסכים יחד"]:::statement
+  P1["② תא שמע: ר׳ יוסי — בחורבן הלויים עמדו ואמרו שירה"]:::proof
+  Q2{"③ איזו שירה? עולת חובה — התמיד בטל בי״ז בתמוז"}:::question
+  Q3{"③ עולת נדבה? כבר נאמר שאינה טעונה שירה"}:::question
+  P2["③ אלא — שירה של נסכים: טעונים שירה"]:::proof
+  A1["④ רבא / רב אשי: שיר יום ראשון ״לה׳ הארץ״; ״וישב עליהם״ — של יום רביעי. אלא קינה שנפלה בפיהם"]:::answer
+  Q4{"⑤ והרי ״עומדים על דוכנן״ — משמע חיוב!"}:::question
+  A2["⑤ כריש לקיש: אומרים שירה גם שלא על הקרבן"]:::answer
+  Q5{"⑤ אם כן — שיאמרו שירה גם על נסכים לבדם!"}:::question
+  C1["⑤ יצא מזה חורבה: יחשבו שגם בנסכים עם הקרבן השירה רשות — לכן בנסכים לבדם אין שירה"]:::conclusion
+  Q1 -->|צד א| S1
+  Q1 -->|צד ב| S2
+  S1 -->|תא שמע| P1
+  S2 -->|תא שמע| P1
+  P1 -->|איזו שירה?| Q2
+  Q2 -->|לא — אלא| Q3
+  Q3 -->|לא — אלא| P2
+  P2 -.->|דחייה| A1
+  A1 -->|קושיא| Q4
+  Q4 -->|תירוץ| A2
+  A2 -->|קושיא| Q5
+  Q5 -->|תירוץ| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① Dilemma: libations brought alone — do they require song?"}:::question
+  S1["① One side: song is only over wine — so libations too"]:::statement
+  S2["① Other side: perhaps only over eating and drinking — offering plus libation"]:::statement
+  P1["② Proof: R. Yosei — at the Destruction the Levites were singing"]:::proof
+  Q2{"③ Which song? Not the obligatory offering — the tamid had stopped on 17 Tammuz"}:::question
+  Q3{"③ A voluntary offering? We already concluded it needs no song"}:::question
+  P2["③ So it was the song of libations: they require song"]:::proof
+  A1["④ Rava / Rav Ashi: Sunday’s song is “The earth is the Lord’s”; this verse is Wednesday’s — just a lament that fell into their mouths"]:::answer
+  Q4{"⑤ But they were “standing on their platform” — that implies an obligation!"}:::question
+  A2["⑤ Like Reish Lakish: one may sing even not over an offering"]:::answer
+  Q5{"⑤ If so — let them sing over libations alone too!"}:::question
+  C1["⑤ It could cause harm: they would think song over an offering’s libations is optional — so no song for libations alone"]:::conclusion
+  Q1 -->|one side| S1
+  Q1 -->|other side| S2
+  S1 -->|proof| P1
+  S2 -->|proof| P1
+  P1 -->|which song?| Q2
+  Q2 -->|no — rather| Q3
+  Q3 -->|no — rather| P2
+  P2 -.->|rejection| A1
+  A1 -->|objection| Q4
+  Q4 -->|answer| A2
+  A2 -->|objection| Q5
+  Q5 -->|answer| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① נְסָכִים הַבָּאִים בִּפְנֵי עַצְמָן טְעוּנִין שִׁירָה אוֹ אֵין טְעוּנִין שִׁירָה?"}:::question
+  S1["① שֶׁאֵין אוֹמְרִים שִׁירָה אֶלָּא עַל הַיַּיִן"]:::statement
+  S2["① אוֹ דִלְמָא עַל אֲכִילָה וּשְׁתִיָּה אָמְרִינַן, אַשְּׁתִיָּיה לְחוֹדַהּ לָא אָמְרִינַן?"]:::statement
+  P1["② תָּא שְׁמַע: רַבִּי יוֹסֵי אוֹמֵר: מְגַלְגְּלִין זְכוּת לְיוֹם זַכַּאי"]:::proof
+  Q2{"③ הַאי שִׁירָה מַאי עֲבִידְתַּיהּ? אִילֵּימָא דְּעוֹלַת חוֹבָה, מִי הֲוָה?"}:::question
+  Q3{"③ וְאֶלָּא דְּעוֹלַת נְדָבָה — וְהָא תָּנֵי רַב מָרִי בְּרֵיהּ דְּרַב כָּהֲנָא דְּלָא צְרִיכָא!"}:::question
+  P2["③ אֶלָּא לָאו דִּנְסָכִין"]:::proof
+  A1["④ וְתִסְבְּרָא?! … ״וַיָּשֶׁב עֲלֵיהֶם אֶת אוֹנָם״ בְּשִׁירָה דְּאַרְבְּעָה בְּשַׁבָּא הוּא! אֶלָּא אִילְיָיא בְּעָלְמָא"]:::answer
+  Q4{"⑤ וְהָא ״עוֹמְדִים עַל דּוּכָנָן״ קָתָנֵי!"}:::question
+  A2["⑤ כִּדְרֵישׁ לָקִישׁ … אוֹמֵר שִׁירָה שֶׁלֹּא עַל הַקׇּרְבָּן"]:::answer
+  Q5{"⑤ אִי הָכִי, בִּנְסָכִים נָמֵי לֵימָא!"}:::question
+  C1["⑤ נָפֵיק מִינֵּיהּ חוּרְבָּא"]:::conclusion
+  Q1 -->|צד א| S1
+  Q1 -->|צד ב| S2
+  S1 -->|תא שמע| P1
+  S2 -->|תא שמע| P1
+  P1 -->|איזו שירה?| Q2
+  Q2 -->|לא — אלא| Q3
+  Q3 -->|לא — אלא| P2
+  P2 -.->|דחייה| A1
+  A1 -->|קושיא| Q4
+  Q4 -->|תירוץ| A2
+  A2 -->|קושיא| Q5
+  Q5 -->|תירוץ| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י״ב א:א׳ — Arakhin 12a:1</span></div>
+    <div class="orig">אִיבַּעְיָא לְהוּ: נְסָכִים הַבָּאִים בִּפְנֵי עַצְמָן טְעוּנִין שִׁירָה אוֹ אֵין טְעוּנִין שִׁירָה? כֵּיוָן דְּאָמַר שְׁמוּאֵל בַּר נַחְמָנִי אָמַר רַבִּי יוֹנָתָן: ״מִנַּיִן שֶׁאֵין אוֹמְרִים שִׁירָה אֶלָּא עַל הַיַּיִן״ — אָמְרִינַן, אוֹ דִלְמָא עַל אֲכִילָה וּשְׁתִיָּה אָמְרִינַן, אַשְּׁתִיָּיה לְחוֹדַהּ לָא אָמְרִינַן?</div>
+    <div class="trans" data-when="he">נשאלה שאלה: נסכים (יין) שמביאים לבדם — שהרי אפשר להביאם בפני עצמם, אפילו בלילה או למחרת הקרבן — האם טעונים שירה? מצד אחד, אמר ר׳ שמואל בר נחמני בשם ר׳ יונתן: ״מניין שאין אומרים שירה אלא על היין״ — וכיוון שיש כאן יין, יאמרו שירה. או שמא שירה אומרים רק על ״אכילה ושתייה״, כלומר כשיש קרבן ונסכים יחד, אבל על ״שתייה״ לבדה — נסכים בלבד — אין אומרים?</div>
+    <div class="trans" data-when="en">§ A dilemma was raised before the Sages: With regard to libations that are brought by themselves, without an animal offering, do they require song on the part of the Levites as the libations are poured on the altar, or do they not require song? The Gemara explains the sides of the dilemma: Should it be assumed that since Shmuel bar Naḥmani says that Rabbi Yonatan says: From where is it derived that one recites a song of praise in the Temple only over wine, it can be inferred that we recite songs whenever wine is poured on the altar? Or perhaps we recite songs only upon the eating and drinking of the altar, i.e., when both an animal offering is burnt and a libation is also poured upon the altar, but upon the drinking of the altar alone, we do not recite songs.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י״ב א:ב׳ — Arakhin 12a:2</span></div>
+    <div class="orig">תָּא שְׁמַע: רַבִּי יוֹסֵי אוֹמֵר: מְגַלְגְּלִין זְכוּת לְיוֹם זַכַּאי וְכוּ׳.</div>
+    <div class="trans" data-when="he">בוא ושמע ראיה מן הברייתא שהובאה אתמול: ר׳ יוסי אומר — מגלגלים זכות ליום זכאי (וחובה ליום חייב). ובהמשך: כשבא האויב לבית המקדש היה יום ראשון, והלויים עמדו ואמרו שירה — את פרק צ״ד בתהלים.</div>
+    <div class="trans" data-when="en">The Gemara seeks to resolve the dilemma through a baraita cited earlier. Come and hear: Rabbi Yosei says that a fortunate matter is brought about on an auspicious day, and a deleterious matter on an inauspicious day, e.g., the Ninth of Av, on which several tragedies have already occurred. As the Sages said: When the Temple was destroyed for the first time, that day was the Ninth of Av; and it was the conclusion of Shabbat; and it was the year after a Sabbatical Year; and it was the week of the priestly watch of Jehoiarib; and the priests and Levites were standing on their platform and singing the verse: “And He brought upon them their own iniquity, and He will cut them off in their own evil” (Psalms 94:23).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י״ב א:ג׳ — Arakhin 12a:3</span></div>
+    <div class="orig">הַאי שִׁירָה מַאי עֲבִידְתַּיהּ? אִילֵּימָא דְּעוֹלַת חוֹבָה, מִי הֲוָה? בְּשִׁבְעָה עָשָׂר בְּתַמּוּז בָּטַל הַתָּמִיד! וְאֶלָּא דְּעוֹלַת נְדָבָה — וְהָא תָּנֵי רַב מָרִי בְּרֵיהּ דְּרַב כָּהֲנָא דְּלָא צְרִיכָא! אֶלָּא לָאו דִּנְסָכִין.</div>
+    <div class="trans" data-when="he">השירה הזאת — על מה הייתה? אם תאמר על עולת חובה, קרבן התמיד — וכי היה תמיד בתשעה באב? הרי כבר בי״ז בתמוז, שלושה שבועות קודם, בטל התמיד! ואם תאמר על עולת נדבה — הרי שנה רב מרי בנו של רב כהנא שעולת נדבה אינה צריכה שירה! אלא ודאי השירה הייתה על נסכים שהביאו לבדם — ומכאן שנסכים לבדם טעונים שירה.</div>
+    <div class="trans" data-when="en">The Gemara analyzes the baraita: This song, what was its purpose? If we say that it accompanied an obligatory burnt offering, was there any obligatory communal burnt offering sacrificed at that time? The daily offering had ceased to be brought on the seventeenth of Tammuz, three weeks before the Ninth of Av. Rather, it would seem that this song accompanied a voluntary burnt offering. The Gemara asks: But didn’t Rav Mari, son of Rav Kahana, teach that a voluntary burnt offering does not require song? Rather, is it not the case that the song accompanied libations brought without an animal offering? This would prove that the Levites sing when a wine libation is brought, even without an animal offering.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין י״ב א:ד׳ — Arakhin 12a:4</span></div>
+    <div class="orig">אָמַר רָבָא, וְאִיתֵּימָא רַב אָשֵׁי: וְתִסְבְּרָא?! שִׁירָה דְּיוֹמֵיהּ ״לַה׳ הָאָרֶץ וּמְלוֹאָהּ״, ״וַיָּשֶׁב עֲלֵיהֶם אֶת אוֹנָם״ בְּשִׁירָה דְּאַרְבְּעָה בְּשַׁבָּא הוּא! אֶלָּא אִילְיָיא בְּעָלְמָא הוּא דִּנְפַל לְהוּ בְּפוּמַּיְיהוּ.</div>
+    <div class="trans" data-when="he">אמר רבא, ויש אומרים רב אשי: וכי זה מסתבר? השיר של אותו יום — יום ראשון, יום החורבן — הוא ״לה׳ הארץ ומלואה״ (פרק כ״ד); ואילו ״וישב עליהם את אונם״ (פרק צ״ד) הוא השיר של יום רביעי! אלא קינה בעלמא נפלה בפיהם, ואין לזה קשר לחיוב שירה על קרבן כלשהו.</div>
+    <div class="trans" data-when="en">Rava said, and some say it was Rav Ashi who said: And can you understand that this song was recited over any offering? The song of the day for Sunday, which is when the baraita says that the Temple was destroyed, is the psalm beginning with the verse: “A psalm of David. The earth is the Lord’s, and the fullness thereof” (Psalms 24:1). And yet the verse that the baraita says that the Levites were singing: “And He brought upon them their own iniquity,” is in the song for Wednesday, not the song for Sunday. Rather, it was merely a portentous lamentation that came into their mouths, not a song recited over an offering. Consequently, no proof can be offered from this baraita.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין י״ב א:ה׳ — Arakhin 12a:5</span></div>
+    <div class="orig">וְהָא ״עוֹמְדִים עַל דּוּכָנָן״ קָתָנֵי! כִּדְרֵישׁ לָקִישׁ, דְּאָמַר רֵישׁ לָקִישׁ: אוֹמֵר שִׁירָה שֶׁלֹּא עַל הַקׇּרְבָּן. אִי הָכִי, בִּנְסָכִים נָמֵי לֵימָא! נָפֵיק מִינֵּיהּ חוּרְבָּא.</div>
+    <div class="trans" data-when="he">שואלת הגמרא: והרי שנינו שהיו ״עומדים על דוכנם״ — הבמה המיוחדת שלהם, ומשמע שקיימו חיוב! עונה: כריש לקיש, שאמר: אומרים שירה גם שלא על הקרבן. שואלת: אם כן, שיאמרו שירה גם כשמביאים נסכים לבדם! עונה: יצא מזה חורבה (תקלה) — אם ישירו על נסכים לבדם, שהיא רק רשות, יחשבו שגם כשמביאים נסכים עם הקרבן השירה רשות, והרי שם היא חובה. לכן בנסכים לבדם אין אומרים שירה.</div>
+    <div class="trans" data-when="en">The Gemara asks: But isn’t it taught in the baraita that the Levites were standing on their platform near the altar, which is the place where they sing to accompany offerings? The Gemara answers: This can be explained in accordance with the opinion of Reish Lakish. As Reish Lakish says: The Levites are permitted to recite a song on the platform even when it is not for an offering. The Gemara asks: If so, let them also recite a song for libations that are brought without an animal offering, even if that is not required. The Gemara answers: This could result in a mishap, as the Levites might assume that just as singing for libations which are brought without an animal offering is optional, so too, singing for libations that accompany an animal offering is also optional.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-2">
+  <h2><span class="badge"><span data-when="he">סוגיה 2</span><span data-when="en">Sugya 2</span></span>
+      <span data-when="he">חורבן בית ראשון — במוצאי שביעית?</span><span data-when="en">Was the First Temple destroyed in the year after the Sabbatical Year?</span>
+      <span class="ref">Arakhin 12a:6-12b:1</span></h2>
+  <div class="lead"><span data-when="he">ר׳ יוסי: בית ראשון חרב במוצאי שביעית. אבל לפי יחזקאל (״בעשרים וחמש שנה לגלותנו… בעשור לחודש״ — שנת יובל — ״בארבע עשרה שנה אחר אשר הוכתה העיר״) החשבון יוצא 15 ולא 14. רבינא: לא מונים את שנת החורבן. ואז ״עשרים וחמש״ יוצא 26 — עד שמבארים שאין שלוש גלויות: נבוכדנצר כבש את יהויקים בשנתו השנייה, ולכן ״שבע / שמונה״ ו״שמונה עשרה / תשע עשרה״ הן אותן שנים בשני חשבונות, והכל מסתדר.</span><span data-when="en">R. Yosei: the First Temple fell in the year after a Sabbatical Year. But by Ezekiel’s verse (“the twenty-fifth year of our captivity… on the tenth of the month” — a Jubilee — “the fourteenth year after the city was smitten”) the count comes to 15, not 14. Ravina: the year of the Destruction is not counted. Then “twenty-five” comes to 26 — until it is explained that there were not three exiles: Nebuchadnezzar conquered Jehoiakim in his second year, so “seven / eight” and “eighteen / nineteen” are the same years in two counts, and everything works out.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① גופא: ר׳ יוסי — בית ראשון חרב בט׳ באב, במוצאי שבת, במוצאי שביעית"]:::statement
+  Q1{"② מוצאי שביעית? יחזקאל: ״בראש השנה בעשור לחודש״ — זה יובל, 14 שנה אחרי החורבן"}:::question
+  Q2{"③ אם חרב בשנה הראשונה של השמיטה — היובל 15 שנה אחריו, לא 14"}:::question
+  A1["④ רבינא: 14 שנה אחרי שנת החורבן — אותה לא מונים"]:::answer
+  Q3{"⑤ אם כן — ״עשרים וחמש שנה לגלותנו״ יוצא 26! גלו בשבע, גלו בשמונה"}:::question
+  S2["⑥ גלו בשמונה עשרה, גלו בתשע עשרה — אותה שנה בשני חשבונות"]:::statement
+  Q4{"⑦ החשבון: מ־7 עד 18 — 11, ועוד 15 — 26"}:::question
+  A2["⑧ רבינא: גם לך — מ־7 עד 19 — 12, ועוד 14 — 26! אלא לא מונים את שנת הגלות — וכך גם לי"]:::answer
+  Q5{"⑨ מכל מקום — ״תשע עשרה״ קשה לרבינא"}:::question
+  A3["⑩ לא היו שלוש גלויות: 7 לכיבוש יהויקים = 8 לנבוכדנצר; 18 לכיבוש יהויקים = 19 לנבוכדנצר — יוצא 25"]:::answer
+  P1["⑪ ראיה — ״דאמר מר״: בשנה הראשונה כבש נבוכדנצר את נינוה"]:::proof
+  C1["⑫ ובשנה השנייה כבש את יהויקים — הכל מסתדר"]:::conclusion
+  S1 -->|קושיא| Q1
+  Q1 -->|החשבון| Q2
+  Q2 -->|תירוץ| A1
+  A1 -->|קושיא| Q3
+  Q3 -->|ברייתא| S2
+  S2 -->|החשבון| Q4
+  Q4 -->|תירוץ| A2
+  A2 -->|קושיא| Q5
+  Q5 -->|תירוץ| A3
+  A3 -->|ראיה| P1
+  P1 -->|ובשנייה| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① The baraita itself: R. Yosei — the First Temple fell on 9 Av, after Shabbat, the year after a Sabbatical Year"]:::statement
+  Q1{"② After a Sabbatical Year? Ezekiel: “the start of the year, on the tenth” — a Jubilee, 14 years after the Destruction"}:::question
+  Q2{"③ If it fell in year one of the cycle — the Jubilee is 15 years later, not 14"}:::question
+  A1["④ Ravina: 14 years after the year of the Destruction — that year is not counted"]:::answer
+  Q3{"⑤ If so — “the twenty-fifth year of our captivity” comes to 26! Exiled in 7, exiled in 8"}:::question
+  S2["⑥ Exiled in 18, exiled in 19 — one year in two counts"]:::statement
+  Q4{"⑦ The math: from 7 to 18 is 11, plus 15 — 26"}:::question
+  A2["⑧ Ravina: you too — from 7 to 19 is 12, plus 14 — 26! So the exile year is not counted — for me too"]:::answer
+  Q5{"⑨ Still — “nineteen” is difficult for Ravina"}:::question
+  A3["⑩ There were not three exiles: year 7 of Jehoiakim’s subjugation = 8 of Nebuchadnezzar; 18 = 19 — it comes to 25"]:::answer
+  P1["⑪ Proof — “as the Master says”: in his first year Nebuchadnezzar conquered Nineveh"]:::proof
+  C1["⑫ And in his second year he conquered Jehoiakim — everything works out"]:::conclusion
+  S1 -->|objection| Q1
+  Q1 -->|the math| Q2
+  Q2 -->|answer| A1
+  A1 -->|objection| Q3
+  Q3 -->|baraita| S2
+  S2 -->|the math| Q4
+  Q4 -->|answer| A2
+  A2 -->|objection| Q5
+  Q5 -->|answer| A3
+  A3 -->|proof| P1
+  P1 -->|and in year two| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① גּוּפָא, רַבִּי יוֹסֵי אוֹמֵר: מְגַלְגְּלִין זְכוּת לְיוֹם זַכַּאי"]:::statement
+  Q1{"② בָּרִאשׁוֹנָה, בְּמוֹצָאֵי שְׁבִיעִית מִי מַשְׁכַּחַתְּ לַהּ? … הֱוֵי אוֹמֵר: זֶה יוֹבֵל"}:::question
+  Q2{"③ וְאִי סָלְקָא דַעְתָּךְ בְּחַד בְּשָׁבוּעַ חֲרוּב … חֲמֵשׁ עֶשְׂרֵה הָוְויָין"}:::question
+  A1["④ אָמַר רָבִינָא: בְּאַרְבַּע עֶשְׂרֵה שָׁנָה אַחַר שָׁנָה שֶׁהוּכְּתָה הָעִיר"]:::answer
+  Q3{"⑤ אִי הָכִי, ״בְּעֶשְׂרִים וְחָמֵשׁ שָׁנָה״? עֶשְׂרִים וָשֵׁשׁ הָוְיָין! דְּאָמַר מָר: גָּלוּ בְּשֶׁבַע, גָּלוּ בִּשְׁמוֹנֶה"}:::question
+  S2["⑥ גָּלוּ בִּשְׁמוֹנֶה עֶשְׂרֵה, גָּלוּ בִּתְשַׁע עֶשְׂרֵה"]:::statement
+  Q4{"⑦ מִשַּׁב וְעַד תַּמְנֵי סְרֵי — חַד סְרֵי, וַחֲמֵשׁ עֶשְׂרֵה — עֶשְׂרִים וְשֵׁית הָוְיָא!"}:::question
+  A2["⑧ וּלְדִידָךְ מִי נִיחָא? … לְבַר מִשַּׁתָּא דִּגְלוֹ בַּהּ. לְדִידִי נָמֵי — לְבַר מִשַּׁתָּא דִּגְלוֹ בַּהּ"]:::answer
+  Q5{"⑨ מִכׇּל מָקוֹם, תְּשַׁסְרֵי לְרָבִינָא קַשְׁיָא!"}:::question
+  A3["⑩ מִי סָבְרַתְּ שָׁלֹשׁ גָּלִיּוֹת הֲוַי? … גָּלוּ בִּשְׁמוֹנֶה עֶשְׂרֵה לְכִיבּוּשׁ יְהוֹיָקִים, שֶׁהִיא תְּשַׁע עֶשְׂרֵה לִנְבוּכַדְנֶצַּר"]:::answer
+  P1["⑪ דְּאָמַר מָר: שָׁנָה רִאשׁוֹנָה כִּיבֵּשׁ נִינְוֵה"]:::proof
+  C1["⑫ שְׁנִיָּה עָלָה וְכִיבֵּשׁ יְהוֹיָקִים"]:::conclusion
+  S1 -->|קושיא| Q1
+  Q1 -->|החשבון| Q2
+  Q2 -->|תירוץ| A1
+  A1 -->|קושיא| Q3
+  Q3 -->|ברייתא| S2
+  S2 -->|החשבון| Q4
+  Q4 -->|תירוץ| A2
+  A2 -->|קושיא| Q5
+  Q5 -->|תירוץ| A3
+  A3 -->|ראיה| P1
+  P1 -->|ובשנייה| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י״ב א:ו׳ — Arakhin 12a:6</span></div>
+    <div class="orig">גּוּפָא, רַבִּי יוֹסֵי אוֹמֵר: מְגַלְגְּלִין זְכוּת לְיוֹם זַכַּאי וְכוּ׳.</div>
+    <div class="trans" data-when="he">גופא (נחזור לברייתא עצמה): ר׳ יוסי אומר — מגלגלים זכות ליום זכאי וחובה ליום חייב. כשחרב הבית בראשונה היה תשעה באב, מוצאי שבת (יום ראשון), ומוצאי שביעית — כלומר השנה הראשונה במחזור השמיטה.</div>
+    <div class="trans" data-when="en">§ The Gemara discusses the matter itself cited in the baraita. Rabbi Yosei says: A fortunate matter is brought about on an auspicious day, and a deleterious matter on an inauspicious day. As the Sages said: When the Temple was destroyed for the first time, that day was the Ninth of Av; and it was the conclusion of Shabbat; and it was the year after a Sabbatical Year.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י״ב א:ז׳ — Arakhin 12a:7</span></div>
+    <div class="orig">בָּרִאשׁוֹנָה, בְּמוֹצָאֵי שְׁבִיעִית מִי מַשְׁכַּחַתְּ לַהּ? וְהָכְתִיב: ״בְּעֶשְׂרִים וְחָמֵשׁ שָׁנָה לְגָלוּתֵנוּ, בְּרֹאשׁ הַשָּׁנָה בֶּעָשׂוֹר לַחֹדֶשׁ, בְּאַרְבַּע עֶשְׂרֵה שָׁנָה אַחַר אֲשֶׁר הוּכְּתָה הָעִיר״! אֵיזוֹ הִיא שָׁנָה שֶׁרֹאשׁ הַשָּׁנָה בֶּעָשׂוֹר לַחֹדֶשׁ? הֱוֵי אוֹמֵר: זֶה יוֹבֵל.</div>
+    <div class="trans" data-when="he">וכי אפשר שבית ראשון חרב במוצאי שביעית? והרי כתוב ביחזקאל: ״בעשרים וחמש שנה לגלותנו, בראש השנה בעשור לחודש, בארבע עשרה שנה אחר אשר הוכתה העיר״ — אז הייתה לו נבואה. איזו שנה ״ראש השנה״ שלה בעשירי לחודש? הוי אומר — זו שנת היובל, שעיקרה ביום הכיפורים, בעשירי בתשרי. היובל הוא השנה החמישים, אחרי שבעה מחזורי שמיטה.</div>
+    <div class="trans" data-when="en">The Gemara asks: Can you find such a possibility, that when the Temple was destroyed for the first time it was in the year after a Sabbatical Year? But isn’t it written in a verse that Ezekiel experienced a prophecy “in the twenty-fifth year of our captivity, at the beginning of the year, on the tenth day of the month, in the fourteenth year after the city was smitten” (Ezekiel 40:1)? Which is the year when the beginning of the year is on the tenth of the month? You must say that this is referring to the Jubilee, which begins on Yom Kippur, the tenth of Tishrei.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י״ב א:ח׳ — Arakhin 12a:8</span></div>
+    <div class="orig">וְאִי סָלְקָא דַעְתָּךְ בְּחַד בְּשָׁבוּעַ חֲרוּב, מֵחַד בְּשָׁבוּעַ לְחַד בְּשָׁבוּעַ — תַּמְנֵי, לְחַד בְּשָׁבוּעַ אַחֲרִינָא — חֲמֵשׁ עֶשְׂרֵה הָוְויָין.</div>
+    <div class="trans" data-when="he">ואם תעלה על דעתך שהבית חרב בשנה הראשונה של מחזור השמיטה — החשבון אינו מסתדר: מן השנה הראשונה של מחזור אחד עד השנה הראשונה של המחזור הבא — שמונה שנים; ועד השנה הראשונה של מחזור נוסף — חמש עשרה. (היובל הוא גם השנה הראשונה של מחזור חדש, ולכן החורבן היה 15 שנה לפניו, ולא 14 כדברי יחזקאל.)</div>
+    <div class="trans" data-when="en">But if it enters your mind to say that the Temple was destroyed in the first year of the Sabbatical cycle, it is impossible that the Jubilee, which follows a Sabbatical Year, occurred on the fourteenth year after the destruction of the Temple: Counting from the first year of the Sabbatical cycle to the next first year of the Sabbatical cycle, one arrives at year eight. If one continues to count to the first year of yet another Sabbatical cycle, it is the fifteenth year after the year of the destruction of the Temple, not the fourteenth year.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין י״ב א:ט׳ — Arakhin 12a:9</span></div>
+    <div class="orig">אָמַר רָבִינָא: בְּאַרְבַּע עֶשְׂרֵה שָׁנָה אַחַר שָׁנָה שֶׁהוּכְּתָה הָעִיר.</div>
+    <div class="trans" data-when="he">אמר רבינא: כוונת הפסוק — ״בארבע עשרה שנה אחר השנה שהוכתה העיר״; את שנת החורבן עצמה לא מונים, ומתחילים לספור 14 מן השנה שאחריה, ואז ניבא יחזקאל.</div>
+    <div class="trans" data-when="en">The Gemara answers: Ravina said: The meaning of the verse is that it was in the fourteenth year after the year that the city was smitten. The year of the destruction is not counted as year one of the fourteen years; rather, year one was the following year. The destruction took place in the thirty-sixth year of the Jubilee cycle, and therefore the Jubilee occurred fourteen years later.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין י״ב א:י׳ — Arakhin 12a:10</span></div>
+    <div class="orig">אִי הָכִי, ״בְּעֶשְׂרִים וְחָמֵשׁ שָׁנָה״? עֶשְׂרִים וָשֵׁשׁ הָוְיָין! דְּאָמַר מָר: גָּלוּ בְּשֶׁבַע, גָּלוּ בִּשְׁמוֹנֶה.</div>
+    <div class="trans" data-when="he">אם כן, יש קושיה אחרת בפסוק: ״בעשרים וחמש שנה״ — הרי עשרים ושש הן! שהרי אמר מר (ברייתא): גלו בשבע, גלו בשמונה — יחזקאל גלה בשנה השביעית לכיבוש יהויקים, שהיא השנה השמינית למלכות נבוכדנצר.</div>
+    <div class="trans" data-when="en">The Gemara objects: If so, when the verse states that Ezekiel’s prophecy fourteen years after the destruction of the Temple was in the twenty-fifth year of captivity, that is not precise; it was actually the twenty-sixth year of captivity. As the Master says in a baraita: The Jews were exiled first in Nebuchadnezzar’s seventh year, and they were also exiled first in Nebuchadnezzar’s eighth year. This first exile took place during Nebuchadnezzar’s eighth year counting from the beginning of his reign; it was Nebuchadnezzar’s seventh year counting from the year he subjugated Jehoiakim, king of Judah.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין י״ב א:י״א — Arakhin 12a:11</span></div>
+    <div class="orig">גָּלוּ בִּשְׁמוֹנֶה עֶשְׂרֵה, גָּלוּ בִּתְשַׁע עֶשְׂרֵה.</div>
+    <div class="trans" data-when="he">גלו בשמונה עשרה, גלו בתשע עשרה — צדקיהו ורבים עמו גלו, והבית חרב, בשנה השמונה עשרה לכיבוש יהויקים, שהיא השנה התשע עשרה לנבוכדנצר. (לפי ההבנה הזאת, שבע ושמונה הן אותה שנה, וכן שמונה עשרה ותשע עשרה — רק בשני חשבונות.)</div>
+    <div class="trans" data-when="en">The baraita continues: They were then exiled a second time in Nebuchadnezzar’s eighteenth year, and they were exiled in Nebuchadnezzar’s nineteenth year, when the Temple was destroyed. This statement will be explained later.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין י״ב א:י״ב — Arakhin 12a:12</span></div>
+    <div class="orig">מִשַּׁב וְעַד תַּמְנֵי סְרֵי — חַד סְרֵי, וַחֲמֵשׁ עֶשְׂרֵה — עֶשְׂרִים וְשֵׁית הָוְיָא!</div>
+    <div class="trans" data-when="he">החשבון: משבע (גלות יחזקאל) עד שמונה עשרה (החורבן) — אחת עשרה שנים, ועוד חמש עשרה עד היובל, שבו ניבא — עשרים ושש הן, ולא עשרים וחמש!</div>
+    <div class="trans" data-when="en">The Gemara explains the objection: Now, from the seventh year, when the first exile occurred, until the eighteenth year, when the second exile occurred, in conjunction with the Temple’s destruction, is eleven years, not counting the year of the destruction, and an additional fifteen years, until the date mentioned in the verse in Ezekiel, equals twenty-six years from the first exile, not twenty-five.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין י״ב א:י״ג — Arakhin 12a:13</span></div>
+    <div class="orig">אָמַר לָךְ רָבִינָא: וּלְדִידָךְ מִי נִיחָא? מִכְּדֵי גָּלוּ נָמֵי בִּתְשַׁע עֶשְׂרֵה, מִשַּׁב וְעַד תְּשַׁסְרֵי — תַּרְתֵּי סְרֵי, וְאַרְבַּע סְרֵי — עֶשְׂרִים וְשֵׁית הָוְיָין! אֶלָּא מַאי אִית לָךְ לְמֵימַר? לְבַר מִשַּׁתָּא דִּגְלוֹ בַּהּ. לְדִידִי נָמֵי — לְבַר מִשַּׁתָּא דִּגְלוֹ בַּהּ.</div>
+    <div class="trans" data-when="he">רבינא היה משיב לך: וכי לשיטתך מסתדר? הרי גלו גם בתשע עשרה (שיטה זו מחזיקה ששמונה עשרה ותשע עשרה הן שתי שנים נפרדות). משבע עד תשע עשרה — שתים עשרה, ועוד ארבע עשרה עד היובל — גם כן עשרים ושש! אלא מה עליך לומר? שאין מונים את השנה שבה גלו. גם לשיטתי — אין מונים את השנה שבה גלו, ולכן ״עשרים וחמש״ מסתדר.</div>
+    <div class="trans" data-when="en">The Gemara explains that Ravina could have said to you: And according to you, who maintains that the fourteen years mentioned in the verse include the year of the destruction of the Temple, does it work out well? Now, they were also exiled in the nineteenth year, and it was then that the Temple was destroyed. From the seventh year until the nineteenth year is twelve years, and an additional fourteen years until the date mentioned in the verse in Ezekiel equals twenty-six years from the first exile, not twenty-five. Rather, what have you to say? That the twenty-five years are counted separate from the year when they were exiled for the first time. According to my opinion also, I can say that the twenty-five years are separate from the year when they were exiled for the first time.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">9</span> <span class="ref">ערכין י״ב א:י״ד — Arakhin 12a:14</span></div>
+    <div class="orig">מִכׇּל מָקוֹם, תְּשַׁסְרֵי לְרָבִינָא קַשְׁיָא!</div>
+    <div class="trans" data-when="he">מכל מקום, ״תשע עשרה״ קשה לרבינא: גם אם הגלות האחרונה נמשכה בשנים שמונה עשרה ותשע עשרה, החורבן היה באחרונה שבהן, בתשע עשרה — ומגלות יחזקאל עד החורבן אחת עשרה שנים, ועוד חמש עשרה עד היובל — עדיין עשרים ושש.</div>
+    <div class="trans" data-when="en">The Gemara objects: In any case, the assertion of the baraita that the destruction of the Temple occurred in the nineteenth year is difficult for Ravina, because there are eleven years from the first exile until the year of the destruction, not counting the year of the exile or the year of the destruction, and then an additional fifteen years, including the year of the destruction, until the date mentioned in the verse in Ezekiel, which is a total of twenty-six years, not twenty-five.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">10</span> <span class="ref">ערכין י״ב א:ט״ו — Arakhin 12a:15</span></div>
+    <div class="orig">מִי סָבְרַתְּ שָׁלֹשׁ גָּלִיּוֹת הֲוַי? גָּלוּ בְּשֶׁבַע לְכִיבּוּשׁ יְהוֹיָקִים, שֶׁהִיא שְׁמוֹנֶה לִנְבוּכַדְנֶצַּר, גָּלוּ בִּשְׁמוֹנֶה עֶשְׂרֵה לְכִיבּוּשׁ יְהוֹיָקִים, שֶׁהִיא תְּשַׁע עֶשְׂרֵה לִנְבוּכַדְנֶצַּר.</div>
+    <div class="trans" data-when="he">וכי סבור אתה שהיו שלוש גלויות? (לא, היו שתיים.) גלו בשבע לכיבוש יהויקים, שהיא שמונה לנבוכדנצר — גלות יחזקאל; וגלו בשמונה עשרה לכיבוש יהויקים, שהיא תשע עשרה לנבוכדנצר — החורבן. נמצא: מגלות יחזקאל עד החורבן אחת עשרה, ובלי שנת החורבן — עשר; ועוד חמש עשרה עד היובל — עשרים וחמש. ה״עשרים וחמש״ כולל את שנת הגלות, וה״ארבע עשרה״ אינו כולל את שנת החורבן — והפסוק מסתדר.</div>
+    <div class="trans" data-when="en">The Gemara explains: Do you hold that there were three separate exiles, one in the seventh or eighth year, a second one in the eighteenth year, and a third one in the nineteenth year? In truth there were only two exiles: They were exiled in the seventh year from Nebuchadnezzar’s subjugation of Jehoiakim, which was the eighth year of Nebuchadnezzar’s reign. They were then exiled a second time, when the Temple was destroyed, in the eighteenth year from the subjugation of Jehoiakim, which was actually in the nineteenth year of Nebuchadnezzar’s reign. Consequently, there were eleven years from the first exile to the destruction of the Temple, not counting the year of the exile, and another fourteen years until the verse in Ezekiel, which equals a total of twenty-five years.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">11</span> <span class="ref">ערכין י״ב א:ט״ז — Arakhin 12a:16</span></div>
+    <div class="orig">דְּאָמַר מָר: שָׁנָה רִאשׁוֹנָה כִּיבֵּשׁ נִינְוֵה,</div>
+    <div class="trans" data-when="he">הראיה שכיבוש יהויקים היה בשנתו השנייה של נבוכדנצר — שאמר מר (ברייתא): בשנה הראשונה למלכותו כבש את נינוה, בירת אשור,</div>
+    <div class="trans" data-when="en">The Gemara corroborates its interpretation of the baraita. As the Master says: In the first year of his reign, Nebuchadnezzar conquered Nineveh;</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">12</span> <span class="ref">ערכין י״ב ב:א׳ — Arakhin 12b:1</span></div>
+    <div class="orig">שְׁנִיָּה עָלָה וְכִיבֵּשׁ יְהוֹיָקִים.</div>
+    <div class="trans" data-when="he">ובשנה השנייה עלה לירושלים וכבש את יהויקים. וכך הכל מסתדר.</div>
+    <div class="trans" data-when="en">in his second year he ascended to Eretz Yisrael and conquered Jehoiakim.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-3">
+  <h2><span class="badge"><span data-when="he">סוגיה 3</span><span data-when="en">Sugya 3</span></span>
+      <span data-when="he">״וכן בשנייה״ — חורבן בית שני ושנות השמיטה</span><span data-when="en">“And likewise the second time” — the Second Temple and the Sabbatical count</span>
+      <span class="ref">Arakhin 12b:2-13a:4</span></h2>
+  <div class="lead"><span data-when="he">הברייתא אומרת ״וכן בשנייה״ — גם בית שני חרב במוצאי שביעית. אבל 420 שנות הבית לא מסתדרות (נשארות 6). שלוש תשובות: (א) הברייתא כר׳ יהודה — יובל הוא 49 שנה; והקושיה שלפיו בית ראשון יוצא בשנה השלישית מתורצת בכך שמגלות סנחריב עד שירמיה החזירם לא מנו. (ב) לעולם רבנן, ו״וכן בשנייה״ — על השאר (ט׳ באב, יום ראשון); וכך מסתבר, שהרי משמר יהויריב לא היה בבית שני. (ג) רב אשי: שש השנים עד שעלה עזרא וקידש את הארץ — לא נמנו.</span><span data-when="en">The baraita says “and likewise the second time” — the Second Temple too fell after a Sabbatical Year. But the Temple’s 420 years do not fit (6 are left over). Three answers: (1) the baraita follows R. Yehuda — a Jubilee cycle is 49 years; and the objection that the First Temple then falls in year three is answered: the years from Sennacherib’s exile until Jeremiah returned them were not counted. (2) It is really the Rabbis, and “likewise” refers to the rest (9 Av, Sunday) — which is reasonable, since the watch of Jehoiarib was not in the Second Temple. (3) Rav Ashi: the six years until Ezra came up and sanctified the land were not counted.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① ״וכן בשנייה״ — גם בית שני: ט׳ באב, יום ראשון, מוצאי שביעית"]:::statement
+  Q1{"② בית שני עמד 420: 400 — 8 יובלות, 14 — 2 שמיטות, נשארו 6 — לא מוצאי שביעית!"}:::question
+  A1["③ תירוץ א — ר׳ יהודה: שנת החמישים עולה לכאן ולכאן; עוד 8 ועוד 6 = 14 — מוצאי שביעית"]:::answer
+  Q2{"④ אם ר׳ יהודה — בבית ראשון לא יוצא! 17 יובלות; אם מנו משנכנסו — חרב בתחילת יובל"}:::question
+  S2["⑤ אלא הוצא 7 שכבשו ו־7 שחלקו — ומסתדר ״ארבע עשרה שנה״"]:::statement
+  Q3{"⑥ לר׳ יהודה — הוסף 17 שנה מ־17 היובלות: חרב בשנה השלישית לשמיטה!"}:::question
+  A2["⑦ השנים מגלות סנחריב עד שירמיה החזירם — לא נמנו; מניין חדש — חרב במוצאי שביעית"]:::answer
+  A3["⑧ תירוץ ב — לעולם רבנן: ״וכן בשנייה״ — על השאר: ט׳ באב, יום ראשון"]:::answer
+  P1["⑨ הכי נמי מסתברא: וכי משמר יהויריב היה בבית שני?"]:::proof
+  P2["⑩ ברייתא: ארבעה משמרות עלו מן הגולה — חולקו ל־24 בגורל; ידעיה נטל שש"]:::proof
+  C1["⑪ אפילו יעלה יהויריב — ידעיה עיקר. אלא ״וכן בשנייה״ — על השאר"]:::conclusion
+  A4["⑫ תירוץ ג — רב אשי: שש השנים עד שעלה עזרא וקידש — לא נמנו"]:::answer
+  P3["⑬ פסוקים: הבנייה חודשה בשנה השנייה לדריוש, והבית נגמר בשנה השישית"]:::proof
+  C2["⑭ ברייתא: לשנה הבאה עלה עזרא — ״השנה השביעית למלך״; רק אז התחיל המניין — חרב במוצאי שביעית"]:::conclusion
+  S1 -->|קושיא| Q1
+  Q1 -->|תירוץ א| A1
+  A1 -->|קושיא| Q2
+  Q2 -->|ברייתא| S2
+  S2 -->|קושיא| Q3
+  Q3 -->|תירוץ| A2
+  Q1 -->|תירוץ ב| A3
+  A3 -->|מסתברא| P1
+  P1 -->|ברייתא| P2
+  P2 -->|מסקנה| C1
+  Q1 -->|תירוץ ג| A4
+  A4 -->|ראיה| P3
+  P3 -->|ברייתא| C2
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① “And likewise the second time” — the Second Temple too: 9 Av, Sunday, after a Sabbatical Year"]:::statement
+  Q1{"② The Second Temple stood 420 years: 400 — 8 Jubilees, 14 — 2 cycles, 6 left — not after a Sabbatical Year!"}:::question
+  A1["③ Answer 1 — R. Yehuda: the fiftieth year counts both ways; 8 more plus 6 = 14 — after a Sabbatical Year"]:::answer
+  Q2{"④ If R. Yehuda — the First Temple does not fit! 17 Jubilees; counted from entry, it fell at a Jubilee’s start"}:::question
+  S2["⑤ Rather, remove 7 years of conquest and 7 of division — and “fourteen years” fits"]:::statement
+  Q3{"⑥ For R. Yehuda — add 17 years from the 17 Jubilees: it fell in year three of the cycle!"}:::question
+  A2["⑦ The years from Sennacherib’s exile until Jeremiah returned them were not counted; a new count — after a Sabbatical Year"]:::answer
+  A3["⑧ Answer 2 — really the Rabbis: “likewise” refers to the rest — 9 Av, Sunday"]:::answer
+  P1["⑨ So it is reasonable: was Jehoiarib’s watch in the Second Temple?"]:::proof
+  P2["⑩ Baraita: four watches came up from exile — divided into 24 by lot; Jedaiah drew six"]:::proof
+  C1["⑪ Even if Jehoiarib returns — Jedaiah stays first. So “likewise” refers to the rest"]:::conclusion
+  A4["⑫ Answer 3 — Rav Ashi: the six years until Ezra came up and sanctified were not counted"]:::answer
+  P3["⑬ Verses: building resumed in Darius’s second year, and the House was finished in his sixth"]:::proof
+  C2["⑭ Baraita: the next year Ezra came up — “the seventh year of the king”; only then did the count begin — it fell after a Sabbatical Year"]:::conclusion
+  S1 -->|objection| Q1
+  Q1 -->|answer 1| A1
+  A1 -->|objection| Q2
+  Q2 -->|baraita| S2
+  S2 -->|objection| Q3
+  Q3 -->|answer| A2
+  Q1 -->|answer 2| A3
+  A3 -->|reasonable| P1
+  P1 -->|baraita| P2
+  P2 -->|conclusion| C1
+  Q1 -->|answer 3| A4
+  A4 -->|proof| P3
+  P3 -->|baraita| C2
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① וְכֵן בַּשְּׁנִיָּה"]:::statement
+  Q1{"② וּשְׁנִיָּה בְּמוֹצָאֵי שְׁבִיעִית מִי מַשְׁכַּחַתְּ לַהּ? … פָּשׁוּ לְהוּ שֵׁית, הָוֵה לֵיהּ בְּשִׁיתָּא בַּשָּׁבוּעַ"}:::question
+  A1["③ רַבִּי יְהוּדָה הִיא … שְׁנַת חֲמִשִּׁים עוֹלָה לְכָאן וּלְכָאן … אִישְׁתְּכַח דִּבְמוֹצָאֵי שְׁבִיעִית חֲרוּב"]:::answer
+  Q2{"④ אִי רַבִּי יְהוּדָה, בָּרִאשׁוֹנָה לָא מַשְׁכַּחַתְּ לַהּ! … נִמְצָא בַּיִת חָרֵב בִּתְחִילַּת יוֹבֵל"}:::question
+  S2["⑤ אֶלָּא צֵא מֵהֶם שֶׁבַע שֶׁכִּיבְּשׁוּ, וְשֶׁבַע שֶׁחִילְּקוּ"]:::statement
+  Q3{"⑥ וְאִי רַבִּי יְהוּדָה, אַיְיתִי שַׁבְסְרֵי מִשַּׁבְסְרֵי יוֹבֵלֵי … הֲוָה לֵיהּ בִּתְלָתָא בַּשָּׁבוּעַ!"}:::question
+  A2["⑦ הָנָךְ שְׁנֵי דְּאַגְלִינְהוּ סַנְחֵרִיב, עַד דַּאֲתָא יִרְמְיָה אַהְדְּרִינְהוּ — לָא קָחָשֵׁיב לְהוּ"]:::answer
+  A3["⑧ אִיבָּעֵית אֵימָא: לְעוֹלָם רַבָּנַן … אַשְּׁאָרָא"]:::answer
+  P1["⑨ הָכִי נָמֵי מִסְתַּבְּרָא … מִשְׁמַרְתּוֹ שֶׁל יְהוֹיָרִיב בַּשְּׁנִיָּה מִי הֲוַאי?"]:::proof
+  P2["⑩ אַרְבַּע מִשְׁמָרוֹת עָלוּ מִן הַגּוֹלָה … בָּא יְדַעְיָה וְנָטַל חֶלְקוֹ וְחֵלֶק חֲבֵירָיו שֵׁשׁ"]:::proof
+  C1["⑪ יְדַעְיָה עִיקָּר וִיהוֹיָרִיב טָפֵל לוֹ, אֶלָּא אַשְּׁאָרָא"]:::conclusion
+  A4["⑫ רַב אָשֵׁי אָמַר: הָנָךְ שֵׁית שְׁנֵי עַד דְּסָלֵיק עֶזְרָא וּמְקַדֵּישׁ לָא קָא חָשֵׁיב לְהוּ"]:::answer
+  P3["⑬ בֵּאדַיִן בְּטֵלַת עֲבִידַת בֵּית אֱלָהָא … דְּהִיא שְׁנַת שֵׁית לְמַלְכוּת דָּרְיָוֶשׁ מַלְכָּא"]:::proof
+  C2["⑭ בְּאוֹתוֹ זְמַן לְשָׁנָה הַבָּאָה עָלָה עֶזְרָא וְגָלוּתוֹ עִמּוֹ"]:::conclusion
+  S1 -->|קושיא| Q1
+  Q1 -->|תירוץ א| A1
+  A1 -->|קושיא| Q2
+  Q2 -->|ברייתא| S2
+  S2 -->|קושיא| Q3
+  Q3 -->|תירוץ| A2
+  Q1 -->|תירוץ ב| A3
+  A3 -->|מסתברא| P1
+  P1 -->|ברייתא| P2
+  P2 -->|מסקנה| C1
+  Q1 -->|תירוץ ג| A4
+  A4 -->|ראיה| P3
+  P3 -->|ברייתא| C2
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י״ב ב:ב׳ — Arakhin 12b:2</span></div>
+    <div class="orig">וְכֵן בַּשְּׁנִיָּה.</div>
+    <div class="trans" data-when="he">הברייתא של ר׳ יוסי המשיכה: ״וכן בשנייה״ — גם בחורבן הבית השני היה כך; ומשמע שגם בית שני חרב ביום ראשון ובמוצאי שביעית, השנה הראשונה של מחזור השמיטה.</div>
+    <div class="trans" data-when="en">§ The Gemara continues its discussion of the baraita, which teaches: When the Temple was destroyed for the first time, that day was the Ninth of Av; and it was the conclusion of Shabbat; and it was the year after a Sabbatical Year; and likewise, the same happened when the Second Temple was destroyed.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י״ב ב:ג׳ — Arakhin 12b:3</span></div>
+    <div class="orig">וּשְׁנִיָּה בְּמוֹצָאֵי שְׁבִיעִית מִי מַשְׁכַּחַתְּ לַהּ? מִכְּדִי בַּיִת שֵׁנִי כַּמָּה קָם? אַרְבַּע מְאָה וְעֶשְׂרִים. אַרְבַּע מְאָה — תְּמָנְיָא יוֹבֵלֵי, אַרְבֵּסְרֵי — תְּרֵי שָׁבוּעַ, פָּשׁוּ לְהוּ שֵׁית, הָוֵה לֵיהּ בְּשִׁיתָּא בַּשָּׁבוּעַ.</div>
+    <div class="trans" data-when="he">וכי אפשר שבית שני חרב במוצאי שביעית? הרי — כמה זמן עמד הבית השני? ארבע מאות ועשרים שנה. ארבע מאות — שמונה יובלות (יובל הוא חמישים שנה); ארבע עשרה — שני מחזורי שמיטה; נשארו שש — נמצא שחרב בשנה השישית של המחזור, ולא במוצאי שביעית!</div>
+    <div class="trans" data-when="en">The Gemara asks: Can you find such a possibility, that the Second Temple was destroyed in the year after a Sabbatical Year? Now, for how many years did the Second Temple stand? It stood for 420 years. Four hundred years include exactly eight Jubilees, as the Jubilee cycle is fifty years. An additional fourteen years consist of two Sabbatical cycles. There are six years remaining during which the Temple stood, which means that the last year was the sixth year of the Sabbatical cycle, and therefore when the Temple was destroyed the following year it was a Sabbatical Year, not the year after the Sabbatical Year.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י״ב ב:ד׳ — Arakhin 12b:4</span></div>
+    <div class="orig">הָא מַנִּי? רַבִּי יְהוּדָה הִיא, דְּאָמַר: ״שְׁנַת חֲמִשִּׁים עוֹלָה לְכָאן וּלְכָאן״, אַיְיתִי תְּמָנְיָא מִתְּמָנְיָא יוֹבֵלֵי, וְהָנֵי שֵׁית — הָוֵי אַרְבֵּיסַר, אִישְׁתְּכַח דִּבְמוֹצָאֵי שְׁבִיעִית חֲרוּב.</div>
+    <div class="trans" data-when="he">כמי הברייתא? כר׳ יהודה, שאמר: שנת החמישים עולה לכאן ולכאן — היובל הוא גם השנה הראשונה של המחזור הבא, ולכן מחזור היובל הוא ארבעים ותשע שנה ולא חמישים. הוצא אפוא שמונה שנים משמונת היובלות, וצרף אותן לשש הנותרות — הרי ארבע עשרה (שני מחזורים שלמים); נמצא שחרב במוצאי שביעית.</div>
+    <div class="trans" data-when="en">The Gemara answers: In accordance with whose opinion is this baraita stated? It is in accordance with the opinion of Rabbi Yehuda, who says that the fiftieth year is counted for here and for there, i.e., it is both the Jubilee Year and the first year of the next Sabbatical cycle and Jubilee cycle, and therefore each Jubilee cycle is only forty-nine years rather than fifty years. Consequently, when calculating the number of years of the Sabbatical and Jubilee cycles until the destruction of the Second Temple, bring an additional eight years from the eight complete Jubilee cycles during which the Temple stood. The eight years and those six years that remained according to the previous calculation equal fourteen years, which are two complete Sabbatical cycles. Therefore, it is found that the Second Temple was destroyed in the year following the Sabbatical Year.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין י״ב ב:ה׳ — Arakhin 12b:5</span></div>
+    <div class="orig">אִי רַבִּי יְהוּדָה, בָּרִאשׁוֹנָה לָא מַשְׁכַּחַתְּ לַהּ! דְּתַנְיָא: שִׁבְעָה עָשָׂר יוֹבֵלוֹת מָנוּ יִשְׂרָאֵל מִשֶּׁנִּכְנְסוּ לָאָרֶץ וְעַד שֶׁיָּצְאוּ, וְאִי אַתָּה יָכוֹל לוֹמַר מִשָּׁעָה שֶׁנִּכְנְסוּ מָנוּ, שֶׁאִם אַתָּה אוֹמֵר כֵּן — נִמְצָא בַּיִת חָרֵב בִּתְחִילַּת יוֹבֵל, וְאִי אַתָּה מוֹצֵא ״בְּאַרְבַּע עֶשְׂרֵה שָׁנָה אַחַר אֲשֶׁר הֻכְּתָה הָעִיר״.</div>
+    <div class="trans" data-when="he">אם הברייתא כר׳ יהודה — בבית ראשון אי אפשר שחרב במוצאי שביעית! שהרי שנינו בברייתא: שבעה עשר יובלות מנו ישראל משנכנסו לארץ ועד שגלו (הבית נבנה 440 שנה אחרי הכניסה ועמד 410 — סך הכל 850, שהם 17 יובלות). ואי אפשר לומר שמנו מרגע שנכנסו, שאם כן — נמצא שהבית חרב בתחילת יובל, בשנת היובל עצמה, ולא יתקיים ״בארבע עשרה שנה אחר אשר הוכתה העיר״ (שהרי הנבואה הייתה בשנת יובל, 14 שנה אחרי החורבן).</div>
+    <div class="trans" data-when="en">The Gemara objects: But if one explains the baraita in accordance with the opinion of Rabbi Yehuda, the first clause of the baraita is problematic, as you do not find that the first time the Temple was destroyed was in the year after the Sabbatical Year. As it is taught in a baraita: The Jewish people counted seventeen Jubilees from when they entered Eretz Yisrael until they left, when the First Temple was destroyed. And you cannot say that they counted from the time they entered, because if you say this, the result is that the Temple was destroyed at the beginning of the Jubilee cycle, and you do not find that the Jubilee Year was “in the fourteenth year after the city was smitten” (Ezekiel 40:1).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין י״ב ב:ו׳ — Arakhin 12b:6</span></div>
+    <div class="orig">אֶלָּא צֵא מֵהֶם שֶׁבַע שֶׁכִּיבְּשׁוּ, וְשֶׁבַע שֶׁחִילְּקוּ, וְאַתָּה מוֹצֵא ״בְּאַרְבַּע עֶשְׂרֵה שָׁנָה אַחַר אֲשֶׁר הֻכְּתָה הָעִיר״.</div>
+    <div class="trans" data-when="he">אלא הוצא מהם שבע שנים שכבשו את הארץ ושבע שחילקו אותה — ורק אחריהן התחיל מניין היובל; ואז מתקיים ״בארבע עשרה שנה אחר אשר הוכתה העיר״.</div>
+    <div class="trans" data-when="en">Rather, remove from them the seven years when they conquered the land and the seven years when they divided the land, as they did not start counting the first Jubilee cycle until after those events. And you then find that the Jubilee Year was “in the fourteenth year after the city was smitten.”</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין י״ב ב:ז׳ — Arakhin 12b:7</span></div>
+    <div class="orig">וְאִי רַבִּי יְהוּדָה, אַיְיתִי שַׁבְסְרֵי מִשַּׁבְסְרֵי יוֹבֵלֵי, שְׁדִי אַהָנֵי — הֲוָה לֵיהּ בִּתְלָתָא בַּשָּׁבוּעַ!</div>
+    <div class="trans" data-when="he">ואם הברייתא כר׳ יהודה (יובל ארבעים ותשע) — הוצא שבע עשרה שנה משבעה עשר היובלות, והוסף אותן לחשבון; נמצא שהבית חרב בשנה השלישית של מחזור השמיטה — ולא כברייתא שחרב במוצאי שביעית!</div>
+    <div class="trans" data-when="en">The Gemara explains the difficulty from this baraita: But if one holds in accordance with the opinion of Rabbi Yehuda, that each Jubilee cycle is forty-nine years rather than fifty years, you must bring an additional seventeen years, one from each of the seventeen Jubilee cycles and add them to these seventeen cycles, and it turns out that the destruction of the Temple was in the third year of the Sabbatical cycle.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין י״ב ב:ח׳ — Arakhin 12b:8</span></div>
+    <div class="orig">הָנָךְ שְׁנֵי דְּאַגְלִינְהוּ סַנְחֵרִיב, עַד דַּאֲתָא יִרְמְיָה אַהְדְּרִינְהוּ — לָא קָחָשֵׁיב לְהוּ.</div>
+    <div class="trans" data-when="he">אותן שנים שהגלה סנחריב את עשרת השבטים, עד שבא ירמיה והחזירם — אינן נמנות, כי רוב ישראל לא היו בארץ ולא נהג יובל; כשהחזירם ירמיה התחיל מניין יובל חדש, ובשנה השלושים ושש שלו חרב הבית — השנה הראשונה של מחזור שמיטה. כך גם בית ראשון וגם בית שני חרבו במוצאי שביעית, לפי חשבון ר׳ יהודה.</div>
+    <div class="trans" data-when="en">The Gemara answers: Throughout those years from when Sennacherib exiled the ten tribes until Jeremiah came and returned them to their land, they did not count the Jubilee cycle, as the Jubilee applies only when all twelve tribes are in their ancestral lands. When the exiles returned, a new Jubilee cycle was started, and the Temple was destroyed thirty-six years later, in the year after a Sabbatical Year.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין י״ב ב:ט׳ — Arakhin 12b:9</span></div>
+    <div class="orig">אִיבָּעֵית אֵימָא: לְעוֹלָם רַבָּנַן, וְכִי קָתָנֵי ״וְכֵן בַּשְּׁנִיָּה״ — אַשְּׁאָרָא.</div>
+    <div class="trans" data-when="he">ואם תרצה, אמור: לעולם הברייתא כרבנן, וכשהיא אומרת ״וכן בשנייה״ — הכוונה לשאר הפרטים: שגם הבית השני חרב בתשעה באב, ביום ראשון; אבל לעניין השנה במחזור השמיטה — אינו כמו בית ראשון.</div>
+    <div class="trans" data-when="en">The Gemara suggests a second answer to its question about the statement of the baraita which equates the destructions of the First Temple and the Second Temple. And if you wish, say instead: Actually, the baraita is in accordance with the opinion of the Rabbis, and when it teaches: And likewise, the same happened when the Second Temple was destroyed, it is not asserting that the Temple was destroyed in a year after a Sabbatical Year, because in fact the Second Temple was destroyed during a Sabbatical Year. Rather, it is referring to the other details the baraita provides with regard to the timing of the destruction, i.e., that it occurred on the Ninth of Av and on a Sunday.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">9</span> <span class="ref">ערכין י״ב ב:י׳ — Arakhin 12b:10</span></div>
+    <div class="orig">הָכִי נָמֵי מִסְתַּבְּרָא, דְּאִי לָא תֵּימָא הָכִי, מִשְׁמַרְתּוֹ שֶׁל יְהוֹיָרִיב בַּשְּׁנִיָּה מִי הֲוַאי?</div>
+    <div class="trans" data-when="he">וכך גם מסתבר, שאם לא תאמר כן — הברייתא אומרת שבחורבן הראשון היה משמר יהויריב, ו״וכן בשנייה״ משמע שגם בחורבן השני; וכי משמר יהויריב היה בבית השני?</div>
+    <div class="trans" data-when="en">The Gemara comments: So too, it is reasonable to conclude that not all of the details pertaining to the destruction of the First Temple also apply to the destruction of the Second Temple. As, if you do not say so, then with regard to the statement that the destruction occurred during the week of the priestly watch of Jehoiarib, was the priestly watch of Jehoiarib present during the time of the Second Temple?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">10</span> <span class="ref">ערכין י״ב ב:י״א — Arakhin 12b:11</span></div>
+    <div class="orig">וְהָתַנְיָא: אַרְבַּע מִשְׁמָרוֹת עָלוּ מִן הַגּוֹלָה — יְדַעְיָה וְחָרִים פַּשְׁחוּר וְאִימֵּר, עָמְדוּ נְבִיאִים שֶׁבֵּינֵיהֶם וְחִלְּקוּם לְעֶשְׂרִים וְאַרְבַּע מִשְׁמָרוֹת, בְּלָלוּם וּנְתָנוּם בַּקַּלְפִּי, בָּא יְדַעְיָה וְנָטַל חֶלְקוֹ וְחֵלֶק חֲבֵירָיו שֵׁשׁ,</div>
+    <div class="trans" data-when="he">והרי שנינו בברייתא: רק ארבעה משמרות (משפחות) של כהנים עלו מן הגולה בבניין הבית השני — ידעיה, חרים, פשחור ואימר. עמדו הנביאים שביניהם וחילקום לעשרים וארבעה משמרות (כל משפחה לשש), ערבבו את שמות המשמרות ונתנום בקלפי. בא ידעיה (נציג המשפחה) ונטל את חלקו וחלק חבריו — שש;</div>
+    <div class="trans" data-when="en">But isn’t it taught in a baraita that the watch of Jehoiarib did not exist during the Second Temple era? As it is taught: Only four priestly watches ascended from the Babylonian exile, while the other twenty stayed in Babylonia. And these are the watches who returned: The descendants of Jedaiah, Harim, Pashḥur, and Immer. The prophets among those who returned arose and divided these four families into twenty-four watches. They achieved this as follows: They wrote the names of these new twenty-four watches on pieces of paper, mixed them up, and put them in a receptacle [kalpi] from which lots were drawn. A representative from the family of Jedaiah came and drew his portion and the lot of five other watches, for a total of six.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">11</span> <span class="ref">ערכין י״ג א:א׳ — Arakhin 13a:1</span></div>
+    <div class="orig">בָּא חָרִים וְנָטַל חֶלְקוֹ וְחֵלֶק חֲבֵירָיו שֵׁשׁ, וְכֵן פַּשְׁחוּר וְכֵן אִימֵּר. הִתְקִינוּ נְבִיאִים שֶׁבֵּינֵיהֶם שֶׁאֲפִילּוּ יְהוֹיָרִיב רֹאשׁ מִשְׁמָרוֹת עוֹלֶה — לֹא יִדָּחֶה יְדַעְיָה מִמְּקוֹמוֹ, אֶלָּא יְדַעְיָה עִיקָּר וִיהוֹיָרִיב טָפֵל לוֹ, אֶלָּא אַשְּׁאָרָא.</div>
+    <div class="trans" data-when="he">בא חרים ונטל חלקו וחלק חבריו — שש, וכן פשחור וכן אימר. והתקינו הנביאים שביניהם: אפילו יעלה יהויריב — שהיה ראש המשמרות — מבבל, לא יידחה ידעיה ממקומו, אלא ידעיה עיקר ויהויריב טפל לו. נמצא שבית שני לא חרב במשמר יהויריב; אלא ״וכן בשנייה״ — על השאר: תשעה באב, יום ראשון.</div>
+    <div class="trans" data-when="en">Harim came and also drew his portion and the lot of five other watches, for a total of six. And likewise Pashḥur, and likewise Immer. The prophets among them stipulated that even if the descendants of Jehoiarib, who originally headed the priestly watches, would ascend to Eretz Yisrael, Jedaiah would not be demoted from its place as the first of the watches. Rather, the watch of Jedaiah would retain precedence, and Jehoiarib would be subordinate to it. The Gemara concludes: Rather, when the baraita equates the details pertaining to the destruction of the two Temples, it is referring to other details, i.e., that both were destroyed on the Ninth of Av and on a Sunday, but it is not equating them with regard to all the details.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">12</span> <span class="ref">ערכין י״ג א:ב׳ — Arakhin 13a:2</span></div>
+    <div class="orig">רַב אָשֵׁי אָמַר: הָנָךְ שֵׁית שְׁנֵי עַד דְּסָלֵיק עֶזְרָא וּמְקַדֵּישׁ לָא קָא חָשֵׁיב לְהוּ,</div>
+    <div class="trans" data-when="he">תירוץ שלישי — רב אשי אמר: אותן שש שנים, עד שעלה עזרא מבבל וקידש את הארץ מחדש, אינן נמנות. (לפי חשבון חכמים בית שני חרב בשמיטה; כשמורידים שש שנים — נמצא שחרב בשנה הראשונה של המחזור, וגם הברייתא יכולה להיות כחכמים.)</div>
+    <div class="trans" data-when="en">The Gemara cites a third answer to its question about how the baraita can claim that the Second Temple was destroyed in a year following a Sabbatical Year, when a calculation of the number of years that it stood indicates that it was destroyed in a Sabbatical Year. Rav Ashi said: Those six years from the time the Second Temple was built until Ezra ascended to Eretz Yisrael and sanctified the land are not counted, as the Sabbatical cycle was not in effect during that period. Consequently, the Second Temple was destroyed in a year following a Sabbatical Year.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">13</span> <span class="ref">ערכין י״ג א:ג׳ — Arakhin 13a:3</span></div>
+    <div class="orig">דִּכְתִיב: ״בֵּאדַיִן בְּטֵלַת עֲבִידַת בֵּית אֱלָהָא דִּי בִּירוּשְׁלֶם״, וּכְתִיב: ״וְשֵׁיצִיא בַּיְתָא דְּנָא עַד יוֹם תְּלָתָא לִירַח אֲדָר דְּהִיא שְׁנַת שֵׁית לְמַלְכוּת דָּרְיָוֶשׁ מַלְכָּא״.</div>
+    <div class="trans" data-when="he">שכתוב: ״באדין בטלת עבידת בית אלהא די בירושלם״ — אז נעצרה עבודת בית ה׳ בירושלים (כורש נתן רשות לבנות, הכותים הלשינו והבנייה נעצרה, עד שדריוש נתן רשות בשנה השנייה למלכותו — היא השנה הראשונה לבית). וכתוב: ״ושיציא ביתא דנה עד יום תלתא לירח אדר די היא שנת שית למלכות דריוש מלכא״ — הבית נגמר בשלושה באדר, בשנה השישית לדריוש, כלומר בשנה החמישית לבית.</div>
+    <div class="trans" data-when="en">It is known that Ezra ascended to Eretz Yisrael six years after the beginning of the construction of the Second Temple, as it is written: “Then ceased the work of the House of God, which is at Jerusalem; and it ceased until the second year of the reign of Darius, king of Persia” (Ezra 4:24). This proves that construction on the Temple started in the second year of the reign of Darius. And it is written: “And this house was finished on the third day of the month Adar, which was in the sixth year of the reign of Darius the king” (Ezra 6:15), which was the fifth year from when they started building.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">14</span> <span class="ref">ערכין י״ג א:ד׳ — Arakhin 13a:4</span></div>
+    <div class="orig">וְתָנָא: בְּאוֹתוֹ זְמַן לְשָׁנָה הַבָּאָה עָלָה עֶזְרָא וְגָלוּתוֹ עִמּוֹ, דִּכְתִיב: ״וַיָּבֹא יְרוּשָׁלִַם בַּחֹדֶשׁ הַחֲמִישִׁי הִיא הַשָּׁנָה הַשְּׁבִיעִית לַמֶּלֶךְ״.</div>
+    <div class="trans" data-when="he">ושנינו בברייתא: באותו זמן בשנה הבאה עלה עזרא ועמו גולי בבל, שכתוב: ״ויבא ירושלם בחדש החמישי היא שנת השביעית למלך״ — בחודש אב, בשנה השביעית לדריוש. נמצא שעזרא הגיע בשנה השישית לבית, ורק אז התחיל מניין היובל.</div>
+    <div class="trans" data-when="en">And the Sages taught in a baraita: At that same time in the following year Ezra ascended from Babylonia together with his company of exiles, as it is written, “And he came to Jerusalem in the fifth month, which was in the seventh year of the king” (Ezra 7:8). Accordingly, Ezra came to Eretz Yisrael six years after the beginning of the construction of the Temple. It was at that time that the counting of the Sabbatical and Jubilee cycles began. The counting continued for 414 years until the destruction of the Temple, which means that the Temple was destroyed in a Sabbatical Year.</div>
+  </div>
+</section>
+
+  <footer>
+    <span data-when="he">נבנה ממקור ספריא (Sefaria) · מהדורת William Davidson · המפה היא סיכום לימודי ואינה תחליף ללימוד המקור</span>
+    <span data-when="en">Built from Sefaria · William Davidson Edition · this map is a study aid, not a substitute for the source</span>
+  </footer>
+</div>
+
+<button class="report-pill" type="button" data-feedback-path="/feedback"></button>
+<div class="report-modal" role="dialog" aria-modal="true">
+  <div class="report-dialog">
+    <button class="report-close" type="button" aria-label="close">×</button>
+    <iframe title="report a correction" src="about:blank"></iframe>
+  </div>
+</div>
+
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad:false, securityLevel:'loose', theme:'base',
+    themeVariables:{ fontFamily:'Frank Ruhl Libre, Heebo, serif', fontSize:'15px' },
+    flowchart:{ htmlLabels:true, useMaxWidth:true, curve:'basis', nodeSpacing:45, rankSpacing:55 }
+  });
+
+  const meta = (n) => document.querySelector('meta[name="' + n + '"]')?.content || '';
+  // page language defaults from the URL's trailing /he|/en leaf (ADR 0006), else he.
+  let pageLang = ((location.pathname.match(/\/(he|en)\/?$/i) || [])[1] || 'he').toLowerCase();
+
+  const LABELS = {
+    he:{ showOrig:'הצג ארמית (מקור) ⇄', showMeaning:'הצג עברית ⇄', report:'דווחו על טעות' },
+    en:{ showOrig:'Show Aramaic (source) ⇄', showMeaning:'Show English ⇄', report:'Report a correction' }
+  };
+
+  let _seq = 0;
+  async function renderChart(chart){
+    const view = chart.dataset.view || 'meaning';            // 'meaning' | 'original'
+    const lang = view === 'original' ? 'ar' : pageLang;
+    const holder = chart.querySelector('.src-' + lang) || chart.querySelector('.src-he');
+    const target = chart.querySelector('.mermaid-target');
+    if(!holder || !target) return;
+    try{
+      const { svg, bindFunctions } = await mermaid.render('mm' + (_seq++), holder.textContent.trim());
+      target.innerHTML = svg;
+      if(bindFunctions) bindFunctions(target);              // overview click→section links
+    }catch(e){
+      target.innerHTML = '<pre style="color:#b91c1c;direction:ltr;text-align:left">Mermaid error: ' + (e && e.message || e) + '</pre>';
+    }
+    target.style.direction = (lang === 'en') ? 'ltr' : 'rtl';
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn) btn.textContent = (view === 'original') ? LABELS[pageLang].showMeaning : LABELS[pageLang].showOrig;
+  }
+
+  function applyPageLang(){
+    // page language is path-driven (/he|/en) at load — no on-page switch.
+    document.documentElement.lang = pageLang;
+    document.documentElement.dir = (pageLang === 'he') ? 'rtl' : 'ltr';
+    document.body.dataset.lang = pageLang;
+    const rp = document.querySelector('.report-pill');
+    if(rp) rp.textContent = LABELS[pageLang].report;
+    for(const chart of document.querySelectorAll('.chart')) renderChart(chart);
+  }
+
+  // wire per-chart toggles (only charts that actually carry an Aramaic source)
+  for(const chart of document.querySelectorAll('.chart')){
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn && chart.querySelector('.src-ar')){
+      btn.addEventListener('click', () => {
+        chart.dataset.view = (chart.dataset.view === 'original') ? 'meaning' : 'original';
+        renderChart(chart);
+      });
+    } else if(btn){ btn.remove(); }   // e.g. the overview has no Aramaic original
+  }
+
+  // report-a-correction modal (iframe lazy-loaded; ref from metadata, lang = page lang;
+  // embed=1 signals the site to render /feedback in chrome-free embed mode for the modal)
+  const pill = document.querySelector('.report-pill');
+  const modal = document.querySelector('.report-modal');
+  if(pill && modal){
+    const frame = modal.querySelector('iframe');
+    const base = pill.dataset.feedbackPath || '/feedback';
+    const open = () => {
+      const ref = encodeURIComponent(meta('gemara-map:sefaria-ref'));
+      frame.src = base + '?ref=' + ref + '&lang=' + pageLang + '&embed=1';
+      modal.classList.add('open');
+    };
+    const close = () => { modal.classList.remove('open'); frame.src = 'about:blank'; };
+    pill.addEventListener('click', open);
+    modal.addEventListener('click', (e) => { if(e.target === modal) close(); });
+    modal.querySelector('.report-close')?.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape') close(); });
+  }
+
+  applyPageLang();
+</script>
+
+
+<style id="xref-crosslink-style">
+  /* Cross-link: shapes <-> their reference entries + mobile toggle visibility.
+     Behavior layered on the existing circled-numeral (①) <-> .num correspondence;
+     no authored-content change. */
+  section.sugya .chart .node,
+  section.sugya .chart .node * { cursor: pointer; }
+  section.sugya .quote > div:first-child { cursor: pointer; }
+  section.sugya .quote > div:first-child:hover .ref { text-decoration: underline; }
+  /* On touch devices the meaning<->original toggle should stay faint/translucent
+     (like the "report a correction" pill), not solid. The template bumps it to
+     full opacity on :hover/:focus — which a tap latches on mobile, leaving it
+     stuck opaque — so pin it transparent and neutralize that bump here. */
+  @media (hover: none) {
+    .chart .lang-toggle,
+    .chart .lang-toggle:hover,
+    .chart .lang-toggle:focus,
+    .chart .lang-toggle:focus-visible {
+      opacity: .55;
+      color: var(--ink-2);
+      border-color: var(--border);
+    }
+  }
+  @keyframes xref-cite-flash {
+    0%   { background: #fde68a; }
+    100% { background: transparent; }
+  }
+  .xref-flash-cite { animation: xref-cite-flash 1.3s ease-out; border-radius: 4px; }
+  @keyframes xref-node-flash {
+    0%, 100% { filter: none; }
+    35%      { filter: drop-shadow(0 0 0.5rem #d97706); }
+  }
+  .xref-flash-node { animation: xref-node-flash 1.2s ease-out; }
+  @media (prefers-reduced-motion: reduce) {
+    .xref-flash-cite, .xref-flash-node { animation: none; }
+  }
+</style>
+<script id="xref-crosslink">
+(function () {
+  // Circled numerals ①..⑳ (U+2460..U+2473) -> 1..20
+  var CIRCLED = {};
+  for (var i = 0; i < 20; i++) CIRCLED[String.fromCharCode(0x2460 + i)] = i + 1;
+
+  function numFromText(t) {
+    if (!t) return null;
+    for (var i = 0; i < t.length; i++) {
+      if (CIRCLED[t.charAt(i)] != null) return CIRCLED[t.charAt(i)];
+    }
+    return null;
+  }
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function scrollToEl(el) {
+    if (el) el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }
+  function flash(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.getBoundingClientRect();   // restart the animation
+    el.classList.add(cls);
+    setTimeout(function () { el.classList.remove(cls); }, 1400);
+  }
+  function nodeAncestor(chart, target) {
+    var el = target;
+    while (el && el !== chart) {
+      if (el.classList && el.classList.contains('node')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function findNode(chart, n) {
+    var ns = chart.querySelectorAll('.node');
+    for (var i = 0; i < ns.length; i++) {
+      if (numFromText(ns[i].textContent) === n) return ns[i];
+    }
+    return null;
+  }
+  function findQuote(sec, n) {
+    var qs = sec.querySelectorAll('.quote');
+    for (var i = 0; i < qs.length; i++) {
+      var b = qs[i].querySelector('.num');
+      if (b && parseInt(b.textContent, 10) === n) return qs[i];
+    }
+    return null;
+  }
+  function selectionInside(el) {
+    var s = window.getSelection && window.getSelection();
+    return !!(s && !s.isCollapsed && s.anchorNode && el.contains(s.anchorNode));
+  }
+  function isToggle(t) { return !!(t && t.closest && t.closest('.lang-toggle')); }
+
+  function wire(sec) {
+    var chart = sec.querySelector('.chart');
+    if (!chart || chart.getAttribute('data-xref') === '1') return;
+    chart.setAttribute('data-xref', '1');
+
+    // Shape -> citation. Delegated on the stable .chart container, so it
+    // survives the meaning<->original re-render with no re-binding. Pointer
+    // events + a tap test (ignore drags/scrolls) make it work for touch as
+    // well as mouse — plain `click` does not fire on SVG nodes in iOS Safari.
+    function go(node) {
+      if (!node) return;
+      var n = numFromText(node.textContent);
+      if (n == null) return;
+      var q = findQuote(sec, n);
+      if (q) { scrollToEl(q); flash(q, 'xref-flash-cite'); }
+    }
+    if (window.PointerEvent) {
+      var sx = 0, sy = 0, moved = false, downNode = null;
+      chart.addEventListener('pointerdown', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        downNode = nodeAncestor(chart, e.target);
+        sx = e.clientX; sy = e.clientY; moved = false;
+      }, true);
+      chart.addEventListener('pointermove', function (e) {
+        if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) moved = true;
+      }, true);
+      chart.addEventListener('pointerup', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        var up = nodeAncestor(chart, e.target);
+        if (!moved && up && up === downNode) go(up);
+        downNode = null;
+      }, true);
+      chart.addEventListener('pointercancel', function () { downNode = null; });
+    } else {
+      chart.addEventListener('click', function (e) {
+        if (isToggle(e.target)) return;
+        go(nodeAncestor(chart, e.target));
+      });
+    }
+
+    // Citation head line (number badge + ref) -> its shape. Delegated on the
+    // section; body text (orig/translation) stays selectable. `click` is fine
+    // here — the head line is ordinary HTML, which taps fine on mobile.
+    sec.addEventListener('click', function (e) {
+      var quote = e.target.closest && e.target.closest('.quote');
+      if (!quote) return;
+      var head = quote.firstElementChild;
+      if (!head || !head.contains(e.target)) return;   // clicked the body text
+      if (selectionInside(head)) return;
+      var b = head.querySelector('.num');
+      if (!b) return;
+      var n = parseInt(b.textContent, 10);
+      if (isNaN(n)) return;
+      var node = findNode(chart, n);
+      if (node) { scrollToEl(node); flash(node, 'xref-flash-node'); }
+    });
+  }
+
+  function start() {
+    var secs = document.querySelectorAll('section.sugya');
+    for (var i = 0; i < secs.length; i++) wire(secs[i]);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
+</script>
+
+</body>
+</html>
