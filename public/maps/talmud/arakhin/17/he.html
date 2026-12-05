@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<!--
+  gemara-map template — bilingual (HE⇄EN), site-aligned, self-describing.
+  Fill the placeholders and write the result as one self-contained .html file
+  that serves both /he and /en (ADR 0006: client JS defaults from the URL leaf).
+
+  TWO orthogonal toggles:
+   - page HE⇄EN (whole page): the authored layer — node "meaning" labels, the
+     citation translation column, and all chrome. Default from the URL's trailing
+     /he|/en (fallback he); also flips <html lang>/dir.
+   - per-chart meaning⇄original: flips that chart's node labels to the VERBATIM
+     Aramaic original (available on both language pages).
+  ⇒ each sugya chart carries THREE graph sources: src-he, src-en, src-ar.
+
+  Placeholders:
+    META          -> the gemara-map: <meta> block + <meta name="description"> (he blurb).
+    TITLE         -> structural <title> (Hebrew).
+    TITLE_HE / TITLE_EN, SUBTITLE_HE / SUBTITLE_EN, TAKEAWAY_HE / TAKEAWAY_EN.
+    OVERVIEW      -> overview <section> (src-he + src-en, no toggle) or "" for a single sugya.
+    SECTIONS      -> one sugya section per sugya (see SKILL.md for the shape).
+    FEEDBACK      -> the report-a-correction pill+modal markup, or "" when no feedback_path.
+  (All written WITHOUT the double-brace tokens in this comment on purpose, so a
+  global string-replace won't match here. The live tokens appear once below.)
+-->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מפת הסוגיא — ערכין י״ז</title>
+<meta name="description" content="בערכין השג יד נקבע לפי הנודר — עני שהעריך עשיר נותן ערך עני — אבל מי שקיבל עליו קרבנות מצורע: לרבנן עני שנדר על מצורע עשיר מביא קרבן עשיר, ולרבי, ההולך בתר חיובא דגברא, גם עשיר שנדר על מצורע עני מביא קרבן עשיר. מי שהעשיר או העני בין הערך לתשלום נותן ערך עשיר, ולר׳ יהודה ״מך הוא״ — רק מי שעני מתחילתו ועד סופו; מצורע ועדות שונים, כל אחד מפסוק משלו.">
+<meta name="gemara-map:corpus" content="talmud">
+<meta name="gemara-map:book" content="arakhin">
+<meta name="gemara-map:location" content="17">
+<meta name="gemara-map:sefaria-ref" content="Arakhin 17">
+<meta name="gemara-map:topic-he" content="השג יד: נודר, מצורע ושינוי עושר">
+<meta name="gemara-map:topic-en" content="Affordability: vower, leper, changing wealth">
+<meta name="gemara-map:title-he" content="מפת הסוגיא — ערכין י״ז">
+<meta name="gemara-map:title-en" content="Sugya map — Arakhin 17">
+<meta name="gemara-map:blurb-he" content="בערכין השג יד נקבע לפי הנודר — עני שהעריך עשיר נותן ערך עני — אבל מי שקיבל עליו קרבנות מצורע: לרבנן עני שנדר על מצורע עשיר מביא קרבן עשיר, ולרבי, ההולך בתר חיובא דגברא, גם עשיר שנדר על מצורע עני מביא קרבן עשיר. מי שהעשיר או העני בין הערך לתשלום נותן ערך עשיר, ולר׳ יהודה ״מך הוא״ — רק מי שעני מתחילתו ועד סופו; מצורע ועדות שונים, כל אחד מפסוק משלו.">
+<meta name="gemara-map:blurb-en" content="In valuations affordability follows the vower — a poor man who valuated a rich man pays a poor man’s valuation — but for one who took on a leper’s offerings: for the Rabbis a poor man pledging for a rich leper brings a rich man’s offering, and for Rabbi, who follows the person’s own obligation, a rich man pledging for a poor leper also brings a rich man’s offering. One who became rich or poor between valuation and payment pays a rich man’s valuation, and for R. Yehuda “if he is too poor” means poor from beginning to end; the leper and the witness are different, each by its own verse.">
+<meta name="gemara-map:sugya-count" content="6">
+<meta name="gemara-map:languages" content="he,en">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=David+Libre:wght@400;500;700&family=Frank+Ruhl+Libre:wght@400;500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* bone palette — aligned to the Chazarah site (src/styles/global.css) */
+    --bg:#f1ece2; --ink:#1c1815; --ink-2:#574f48; --muted:#8a8278;
+    --card:#f8f3e8; --border:#e3dccd;
+    --accent:#2a3a6b; --accent-soft:#3d4f7e;   /* structural chrome only */
+    /* functional node colors — carry meaning, match the legend; do NOT site-align */
+    --mishnah:#fde68a;  --mishnah-line:#b45309;
+    --statement:#e0e7ff;--statement-line:#3730a3;
+    --question:#fecaca; --question-line:#b91c1c;
+    --answer:#bbf7d0;   --answer-line:#15803d;
+    --proof:#ddd6fe;    --proof-line:#6d28d9;
+    --conclusion:#fef08a;--conclusion-line:#a16207;
+    --font-display:'David Libre',Georgia,serif;       /* h1 only (dominant header) */
+    --font-serif:'Frank Ruhl Libre',Georgia,serif;    /* reading content + h2/h3 */
+    --font-body:'Heebo','Segoe UI',Arial,sans-serif;  /* UI/body */
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--font-body); line-height:1.7}
+  body[data-lang="he"]{direction:rtl} body[data-lang="en"]{direction:ltr}
+  /* bilingual chrome: show only the active language */
+  [data-when]{display:none}
+  body[data-lang="he"] [data-when="he"]{display:revert}
+  body[data-lang="en"] [data-when="en"]{display:revert}
+
+  .wrap{max-width:1040px; margin:0 auto; padding:28px 20px 110px}
+  header{text-align:center; margin-bottom:18px}
+  h1{font-family:var(--font-display); font-size:2rem; margin:0 0 6px; color:var(--ink)}
+  .subtitle{color:var(--muted); font-size:.95rem}
+  .takeaway{background:#fffdf6; border:1px solid var(--accent-soft); border-radius:12px; padding:14px 18px; margin:18px 0; font-size:1.05rem}
+  .takeaway b{font-family:var(--font-serif)}
+  .legend{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:16px 0 24px; font-size:.85rem}
+  .legend span.chip{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; border:1px solid var(--border); background:var(--card)}
+  .swatch{width:13px; height:13px; border-radius:3px; display:inline-block}
+  .chart{position:relative; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; overflow-x:auto; box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .mermaid-target{display:flex; justify-content:center; min-height:40px}
+  /* Hebrew and Aramaic charts run right to left: the rtl-flip script below mirrors the
+     drawing and flips each label back. */
+  .mermaid-target svg.rtl-flip{transform:scaleX(-1)}
+  .chart .nodeLabel,.chart .edgeLabel{font-family:var(--font-serif) !important}
+  /* per-chart Aramaic toggle — low-contrast until hover, like .report-pill */
+  .lang-toggle{position:absolute; top:10px; inset-inline-start:10px; z-index:2; cursor:pointer; font-family:var(--font-body); font-size:.72rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:3px 10px; opacity:.4; transition:opacity .15s ease, color .15s ease, border-color .15s ease}
+  .lang-toggle:hover, .lang-toggle:focus-visible{opacity:1; color:var(--accent); border-color:var(--accent); outline:none}
+  .overview h2{text-align:center}
+  section.sugya{margin-top:34px; padding-top:6px}
+  section.sugya h2{font-family:var(--font-serif); margin:0 0 4px; border-bottom:2px solid var(--border); padding-bottom:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .badge{background:var(--accent); color:#fff; font-size:.8rem; font-weight:700; border-radius:999px; padding:2px 12px}
+  section.sugya h2 .ref{margin-inline-start:auto; color:var(--muted); font-size:.8rem; font-weight:400}
+  .lead{color:var(--ink-2); margin:8px 0 14px}
+  h2,h3{font-family:var(--font-serif)}
+  h3{color:var(--muted); margin:18px 0 10px; font-size:1rem}
+  .quote{background:var(--card); border:1px solid var(--border); border-inline-start:5px solid var(--accent); border-radius:10px; padding:12px 16px; margin:0 0 12px}
+  .quote .num{display:inline-block; min-width:1.7em; height:1.7em; line-height:1.7em; text-align:center; background:var(--accent); color:#fff; border-radius:50%; font-weight:700; font-size:.85rem; margin-inline-end:8px}
+  .quote .ref{color:var(--muted); font-size:.8rem}
+  .quote .orig{font-family:var(--font-serif); font-size:1.15rem; margin:6px 0 6px; direction:rtl; text-align:right}
+  .quote .trans{color:var(--ink-2)}
+  .quote .trans[data-when="he"]{direction:rtl; text-align:right}
+  .quote .trans[data-when="en"]{direction:ltr; text-align:left}
+  .quote .trans[data-when="he"]:before{content:"תרגום: "; color:var(--muted); font-weight:500}
+  .quote .trans[data-when="en"]:before{content:"Davidson (Sefaria): "; color:var(--muted); font-weight:500}
+  footer{text-align:center; color:var(--muted); font-size:.8rem; margin-top:44px}
+
+  /* report-a-correction affordance */
+  .report-pill{position:fixed; bottom:16px; inset-inline-end:16px; z-index:20; cursor:pointer; font-family:var(--font-body); font-size:.82rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:8px 16px; box-shadow:0 2px 6px rgba(0,0,0,.08); opacity:.55; transition:opacity .15s}
+  .report-pill:hover{opacity:1; border-color:var(--accent)}
+  .report-modal{position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:rgba(28,24,21,.45)}
+  .report-modal.open{display:flex}
+  .report-dialog{position:relative; width:min(680px,94vw); height:min(720px,90vh); background:var(--card); border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.3); overflow:hidden}
+  .report-dialog iframe{width:100%; height:100%; border:0}
+  .report-close{position:absolute; top:8px; inset-inline-end:10px; z-index:2; cursor:pointer; font-size:1.4rem; line-height:1; border:0; background:transparent; color:var(--ink-2)}
+</style>
+<script id="rtl-flip">
+/* Mirror Hebrew/Aramaic charts once drawn: flip the <svg> (CSS class) and flip each
+   label back by wrapping its <foreignObject> in an SVG <g> transform. CSS transforms on
+   SVG content are unreliable on iOS Safari, so the label flip uses SVG attributes. */
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  function mirrored(target) {
+    var chart = target.closest('.chart');
+    return document.body.getAttribute('data-lang') === 'he' || (chart && chart.getAttribute('data-view') === 'original');
+  }
+  function flip(svg) {
+    svg.setAttribute('data-rtl-done', '1');
+    var target = svg.closest('.mermaid-target');
+    if (!target || !mirrored(target)) return;
+    var fos = svg.querySelectorAll('foreignObject');
+    for (var i = 0; i < fos.length; i++) {
+      var fo = fos[i];
+      var x = parseFloat(fo.getAttribute('x')) || 0;
+      var w = parseFloat(fo.getAttribute('width')) || 0;
+      if (!w) continue;
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('transform', 'translate(' + (2 * x + w) + ',0) scale(-1,1)');
+      fo.parentNode.insertBefore(g, fo);
+      g.appendChild(fo);
+    }
+    svg.classList.add('rtl-flip');
+  }
+  function scan() {
+    var svgs = document.querySelectorAll('.mermaid-target > svg:not([data-rtl-done])');
+    for (var i = 0; i < svgs.length; i++) flip(svgs[i]);
+  }
+  new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
+<style id="sources-collapse-css">
+/* Collapsible "Sources & translation" (closed by default; a chart-node tap opens it).
+   Same snippet the site wrapper injects (src/lib/sources-collapse.ts): keep identical. */
+details.sources > summary{list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+details.sources > summary::-webkit-details-marker{display:none}
+details.sources > summary h3{display:flex;align-items:center;gap:8px}
+details.sources > summary h3::before{content:'';flex:none;width:.42em;height:.42em;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+html[dir="rtl"] details.sources > summary h3::before{transform:rotate(135deg)}
+details.sources[open] > summary h3::before,html[dir="rtl"] details.sources[open] > summary h3::before{transform:rotate(45deg)}
+details.sources > summary h3 .sources-count{font-weight:400;opacity:.7}
+details.sources > summary:hover h3{color:var(--ink,inherit)}
+@media (prefers-reduced-motion: reduce){details.sources > summary h3::before{transition:none}}
+</style>
+<script id="sources-collapse">
+(function () {
+  function nodeOf(el, stop) {
+    while (el && el !== stop) {
+      if (el.classList && el.classList.contains('node')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function collapse(sec) {
+    if (sec.getAttribute('data-sources-done')) return;
+    sec.setAttribute('data-sources-done', '1');
+    var h3 = null;
+    for (var c = sec.firstElementChild; c; c = c.nextElementSibling) {
+      if (c.tagName === 'H3' && c.nextElementSibling && c.nextElementSibling.classList.contains('quote')) { h3 = c; break; }
+    }
+    if (!h3) return;
+    var det = document.createElement('details');
+    det.className = 'sources';
+    var sum = document.createElement('summary');
+    det.appendChild(sum);
+    sec.insertBefore(det, h3);
+    sum.appendChild(h3);
+    var n = 0;
+    while (det.nextSibling) {
+      var s = det.nextSibling;
+      if (s.nodeType === 1 && s.classList.contains('quote')) n++;
+      det.appendChild(s);
+    }
+    var cnt = document.createElement('span');
+    cnt.className = 'sources-count';
+    cnt.textContent = '(' + n + ')';
+    h3.appendChild(cnt);
+    var chart = sec.querySelector('.chart');
+    if (!chart) return;
+    var sx = 0, sy = 0;
+    function down(e) { sx = e.clientX; sy = e.clientY; }
+    function up(e) {
+      if (e.target.closest && e.target.closest('.lang-toggle')) return;
+      if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) return;
+      if (chart.contains(e.target) && nodeOf(e.target, chart)) det.open = true;
+    }
+    if (window.PointerEvent) {
+      sec.addEventListener('pointerdown', down, true);
+      sec.addEventListener('pointerup', up, true);
+    } else {
+      sec.addEventListener('mousedown', down, true);
+      sec.addEventListener('click', up, true);
+    }
+  }
+  function start() {
+    var secs = document.querySelectorAll('section.sugya');
+    for (var i = 0; i < secs.length; i++) collapse(secs[i]);
+  }
+  window.addEventListener('beforeprint', function () {
+    var ds = document.querySelectorAll('details.sources');
+    for (var i = 0; i < ds.length; i++) ds[i].open = true;
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+</head>
+<body data-lang="he">
+
+<div class="wrap">
+  <header>
+    <h1><span data-when="he">מפת הסוגיא — ערכין י״ז</span><span data-when="en">Sugya map — Arakhin 17</span></h1>
+    <div class="subtitle"><span data-when="he">ערכין י״ז א:ב׳-י״ח א:ד׳ · Arakhin 17a:2-18a:4 · מקור: ספריא (William Davidson)</span><span data-when="en">Arakhin 17a:2-18a:4 · ערכין י״ז א:ב׳-י״ח א:ד׳ · Source: Sefaria (William Davidson)</span></div>
+  </header>
+
+  <div class="takeaway">
+    <span data-when="he"><b>שורה תחתונה:</b> בערכין השג יד נקבע לפי הנודר — עני שהעריך עשיר נותן ערך עני — אבל מי שקיבל עליו קרבנות מצורע: לרבנן עני שנדר על מצורע עשיר מביא קרבן עשיר, ולרבי, ההולך בתר חיובא דגברא, גם עשיר שנדר על מצורע עני מביא קרבן עשיר. מי שהעשיר או העני בין הערך לתשלום נותן ערך עשיר, ולר׳ יהודה ״מך הוא״ — רק מי שעני מתחילתו ועד סופו; מצורע ועדות שונים, כל אחד מפסוק משלו.</span>
+    <span data-when="en"><b>Bottom line:</b> In valuations affordability follows the vower — a poor man who valuated a rich man pays a poor man’s valuation — but for one who took on a leper’s offerings: for the Rabbis a poor man pledging for a rich leper brings a rich man’s offering, and for Rabbi, who follows the person’s own obligation, a rich man pledging for a poor leper also brings a rich man’s offering. One who became rich or poor between valuation and payment pays a rich man’s valuation, and for R. Yehuda “if he is too poor” means poor from beginning to end; the leper and the witness are different, each by its own verse.</span>
+  </div>
+
+  <div class="legend">
+    <span class="chip"><i class="swatch" style="background:var(--mishnah)"></i><span data-when="he">משנה</span><span data-when="en">Mishnah</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--statement)"></i><span data-when="he">מימרא / דעה</span><span data-when="en">Statement</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--question)"></i><span data-when="he">קושיא / מיתיבי</span><span data-when="en">Question / objection</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--answer)"></i><span data-when="he">תירוץ / יישוב</span><span data-when="en">Answer</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--proof)"></i><span data-when="he">ראיה / תא שמע</span><span data-when="en">Proof</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--conclusion)"></i><span data-when="he">מסקנה</span><span data-when="en">Conclusion</span></span>
+  </div>
+
+  <section class="overview">
+  <h2><span data-when="he">מפת־על — סדר הסוגיות</span><span data-when="en">Overview — the sugyot in order</span></h2>
+  <div class="chart">
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef mishnah fill:#fde68a,stroke:#b45309,color:#1f2937;
+  O1["1 · אף האבות — צדקות ה׳<br/>17a:2"]:::statement
+  O2["2 · דור לפי פרנס — תוקפא וניחותא<br/>17a:3-8"]:::statement
+  O3(["3 · משנה: השג יד בנודר<br/>17a:9-15"]):::mishnah
+  O4["4 · קרבן מצורע ע״י מדירו<br/>17a:16-17b:5"]:::statement
+  O5(["5 · משנה: עני והעשיר — ערך עשיר<br/>17b:6-8"]):::mishnah
+  O6["6 · ר׳ יהודה: ״הוא״ — מתחילתו ועד סופו<br/>17b:9-18a:4"]:::statement
+  O1 --> O2
+  O2 --> O3
+  O3 --> O4
+  O4 --> O5
+  O5 --> O6
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+  click O4 "#sugya-4"
+  click O5 "#sugya-5"
+  click O6 "#sugya-6"
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef mishnah fill:#fde68a,stroke:#b45309,color:#1f2937;
+  O1["1 · Even the Patriarchs — God’s righteousness<br/>17a:2"]:::statement
+  O2["2 · Generation and leader — harsh or gentle<br/>17a:3-8"]:::statement
+  O3(["3 · Mishnah: affordability follows the vower<br/>17a:9-15"]):::mishnah
+  O4["4 · A leper’s offering pledged by another<br/>17a:16-17b:5"]:::statement
+  O5(["5 · Mishnah: poor then rich — rich valuation<br/>17b:6-8"]):::mishnah
+  O6["6 · R. Yehuda: “he” — beginning to end<br/>17b:9-18a:4"]:::statement
+  O1 --> O2
+  O2 --> O3
+  O3 --> O4
+  O4 --> O5
+  O5 --> O6
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+  click O4 "#sugya-4"
+  click O5 "#sugya-5"
+  click O6 "#sugya-6"
+    </script>
+  </div>
+</section>
+
+  <section class="sugya" id="sugya-1">
+  <h2><span class="badge"><span data-when="he">סוגיה 1</span><span data-when="en">Sugya 1</span></span>
+      <span data-when="he">אף האבות לא היו עומדים בתוכחה</span><span data-when="en">Even the Patriarchs could not withstand rebuke</span>
+      <span class="ref">Arakhin 17a:2</span></h2>
+  <div class="lead"><span data-when="he">המשך עניין התוכחה מהדף הקודם: אילו בא ה׳ בדין עם אברהם, יצחק ויעקב — לא היו עומדים בתוכחה. ״צדקות ה׳ אשר עשה… ואת אבותיכם״ — גם האבות הגדולים היו צריכים לצדקה ועזרה מה׳ כדי לעמוד בדין.</span><span data-when="en">Continuing the previous daf’s theme of rebuke: had God entered into judgment with Abraham, Isaac and Jacob, they could not have withstood the rebuke. “The righteous acts of the Lord which He did… to your fathers” — even the great Patriarchs needed God’s righteousness and help to stand in judgment.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① ר׳ אליעזר הגדול: אילו בא ה׳ בדין עם האבות — לא היו עומדים בתוכחה"]:::statement
+  P1["① ראיה: ״את כל צדקות ה׳ אשר עשה… ואת אבותיכם״"]:::proof
+  C1["① גם האבות נזקקו לצדקה ועזרה מה׳ בדין"]:::conclusion
+  S1 -->|שנאמר| P1
+  P1 -->|כלומר| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① R. Eliezer the Great: had God judged the Patriarchs — they could not withstand rebuke"]:::statement
+  P1["① Proof: “all the righteous acts of the Lord… to your fathers”"]:::proof
+  C1["① Even the Patriarchs needed God’s righteousness to stand in judgment"]:::conclusion
+  S1 -->|as stated| P1
+  P1 -->|meaning| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① רַבִּי אֱלִיעֶזֶר הַגָּדוֹל אוֹמֵר: אִלְמָלֵא בָּא הַקָּדוֹשׁ בָּרוּךְ הוּא עִם אַבְרָהָם יִצְחָק וְיַעֲקֹב בְּדִין, אֵין יְכוֹלִין לַעֲמוֹד מִפְּנֵי תּוֹכֵחָה"]:::statement
+  P1["① שֶׁנֶּאֱמַר: ״וְעַתָּה הִתְיַצְּבוּ … אֵת כׇּל צִדְקוֹת ה׳ אֲשֶׁר עָשָׂה אִתְּכֶם וְאֶת אֲבוֹתֵיכֶם״"]:::proof
+  C1["① אֵת כׇּל צִדְקוֹת ה׳ … וְאֶת אֲבוֹתֵיכֶם"]:::conclusion
+  S1 -->|שנאמר| P1
+  P1 -->|כלומר| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י״ז א:ב׳ — Arakhin 17a:2</span></div>
+    <div class="orig">תַּנְיָא, רַבִּי אֱלִיעֶזֶר הַגָּדוֹל אוֹמֵר: אִלְמָלֵא בָּא הַקָּדוֹשׁ בָּרוּךְ הוּא עִם אַבְרָהָם יִצְחָק וְיַעֲקֹב בְּדִין, אֵין יְכוֹלִין לַעֲמוֹד מִפְּנֵי תּוֹכֵחָה, שֶׁנֶּאֱמַר: ״וְעַתָּה הִתְיַצְּבוּ וְאִשָּׁפְטָה אִתְּכֶם לִפְנֵי ה׳ אֵת כׇּל צִדְקוֹת ה׳ אֲשֶׁר עָשָׂה אִתְּכֶם וְאֶת אֲבוֹתֵיכֶם״.</div>
+    <div class="trans" data-when="he">ברייתא: ר׳ אליעזר הגדול אומר: אילו בא הקב״ה בדין עם אברהם, יצחק ויעקב — אפילו הם, האבות הגדולים, לא היו יכולים לעמוד בפני התוכחה. שנאמר: ״ועתה התיצבו ואשפטה אתכם לפני ה׳ את כל צדקות ה׳ אשר עשה אתכם ואת אבותיכם״ — ה׳ עשה ״צדקות״ עם האבות: גם אברהם, יצחק ויעקב היו צריכים לצדקה ולעזרה מה׳ כדי לעמוד בדין ובתוכחה.</div>
+    <div class="trans" data-when="en">§ The Gemara returns to the topic of rebuke. It is taught in a baraita that Rabbi Eliezer the Great says: Were the Holy One, Blessed be He, to have entered into judgment with Abraham, Isaac and Jacob, they would not have been able to stand before the rebuke. As it is stated: “Now therefore stand still, that I may plead with you before the Lord concerning all the righteous acts of the Lord, which He did to you and to your fathers” (I Samuel 12:7). This indicates that God acted towards the patriarchs with righteousness, i.e., mercy, not as they deserved according to the strict letter of the law.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-2">
+  <h2><span class="badge"><span data-when="he">סוגיה 2</span><span data-when="en">Sugya 2</span></span>
+      <span data-when="he">דור לפי פרנס — תוקפא וניחותא</span><span data-when="en">Generation and leader — harsh or gentle</span>
+      <span class="ref">Arakhin 17a:3-8</span></h2>
+  <div class="lead"><span data-when="he">״זה דור דורשיו״ — ״דור״ הוא העם ו״דורשיו״ המנהיגים. ר׳ יהודה נשיאה ורבנן נחלקו: הדור לפי המנהיג, או המנהיג לפי הדור. לא לעניין צדקות — הרי צדקיהו היה צדיק ודורו לא, ויהויקים להפך — אלא לעניין תוקפא (כעס) וניחותא (נוח לרצות). כאן מסתיים הפרק השלישי.</span><span data-when="en">“This is the generation of them that seek after Him” — “generation” is the people, “them that seek” its leaders. R. Yehuda Nesia and the Rabbis disagree: the generation follows the leader, or the leader follows the generation. Not with regard to righteousness — Zedekiah was righteous and his generation not, and Jehoiakim the reverse — but with regard to harshness (anger) and gentleness (easily appeased). The third chapter ends here.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① ״זה דור דורשיו״ — הדור ומנהיגיו"]:::statement
+  S2["① חד אמר: הדור לפי המנהיג"]:::statement
+  S3["① וחד אמר: המנהיג לפי הדור"]:::statement
+  Q1{"② קושיא: לעניין מה? אם בצדקות — הרי צדקיהו צדיק ודורו לא, ויהויקים להפך!"}:::question
+  P1["③ רשב״י: ״בראשית ממלכות״ — ביהויקים ובצדקיה"]:::proof
+  P2["④ ה׳ רצה להחזיר לתוהו ובוהו בשביל יהויקים — הסתכל בדורו ונתיישבה דעתו"]:::proof
+  P3["④ ובשביל דורו של צדקיהו — הסתכל בצדקיהו ונתיישבה דעתו"]:::proof
+  A1["⑤ תירוץ: לעניין תוקפא (כעס) וניחותא (נוח לרצות)"]:::answer
+  E1["⑥ סיום פרק ״יש בערכין״"]:::statement
+  S1 -->|מחלוקת| S2
+  S1 -->|מחלוקת| S3
+  S2 -->|למאי הלכתא?| Q1
+  S3 -->|למאי הלכתא?| Q1
+  Q1 -->|דאמר| P1
+  P1 --> P2
+  P1 --> P3
+  P2 -->|אלא| A1
+  P3 -->|אלא| A1
+  A1 -->|הדרן| E1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① “This is the generation of them that seek Him” — a generation and its leaders"]:::statement
+  S2["① One says: the generation follows the leader"]:::statement
+  S3["① The other says: the leader follows the generation"]:::statement
+  Q1{"② Question: about what? If righteousness — Zedekiah was good and his generation not; Jehoiakim the reverse!"}:::question
+  P1["③ R. Shimon b. Yoḥai: “in the beginning of the reign” — of Jehoiakim and of Zedekiah"]:::proof
+  P2["④ God wished to return the world to chaos for Jehoiakim — saw his generation and relented"]:::proof
+  P3["④ And for Zedekiah’s generation — saw Zedekiah and relented"]:::proof
+  A1["⑤ Answer: about harshness (anger) and gentleness (easily appeased)"]:::answer
+  E1["⑥ End of the chapter “Yesh BaArakhin”"]:::statement
+  S1 -->|dispute| S2
+  S1 -->|dispute| S3
+  S2 -->|about what?| Q1
+  S3 -->|about what?| Q1
+  Q1 -->|as said| P1
+  P1 --> P2
+  P1 --> P3
+  P2 -->|rather| A1
+  P3 -->|rather| A1
+  A1 -->|hadran| E1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① ״זֶה דּוֹר דֹּרְשָׁיו מְבַקְשֵׁי פָנֶיךָ יַעֲקֹב סֶלָה״"]:::statement
+  S2["① פְּלִיגִי בַּהּ רַבִּי יְהוּדָה נְשִׂיאָה וְרַבָּנַן, חַד אָמַר: דּוֹר לְפִי פַּרְנָס"]:::statement
+  S3["① וְחַד אָמַר: פַּרְנָס לְפִי דוֹרוֹ"]:::statement
+  Q1{"② לְמַאי הִלְכְתָא? אִילֵּימָא לִמְעַלְּיוּתָא … הָא אִיכָּא צִדְקִיָּה, דַּהֲוָה מְעַלֵּי וְדָרֵיהּ לָא הֲוָה מְעַלֵּי, וְהָא יְהוֹיָקִים, דְּלָא הֲוָה מְעַלֵּי וְדָרֵיהּ הֲוָה מְעַלֵּי"}:::question
+  P1["③ דְּאָמַר רַבִּי יוֹחָנָן מִשּׁוּם רַבִּי שִׁמְעוֹן בֶּן יוֹחַי: מַאי דִּכְתִיב ״בְּרֵאשִׁית מַמְלְכוּת יְהוֹיָקִים מֶלֶךְ יְהוּדָה״ ״וּבְרֵאשִׁית מַמְלְכוּת צִדְקִיָּה״"]:::proof
+  P2["④ בִּיקֵּשׁ הַקָּדוֹשׁ בָּרוּךְ הוּא לְהַחֲזִיר אֶת הָעוֹלָם לְתוֹהוּ וָבֹהוּ בִּשְׁבִיל יְהוֹיָקִים, כֵּיוָן שֶׁנִּסְתַּכֵּל בְּדוֹרוֹ נִתְיַישְּׁבָה דַּעְתּוֹ"]:::proof
+  P3["④ מִפְּנֵי דּוֹרוֹ שֶׁל צִדְקִיָּהוּ, כֵּיוָן שֶׁנִּסְתַּכֵּל בְּצִדְקִיָּהוּ נִתְיַישְּׁבָה דַּעְתּוֹ"]:::proof
+  A1["⑤ אֶלָּא לְעִנְיַן תּוּקְפָּא וְנִיחוּתָא קָאָמְרִינַן"]:::answer
+  E1["⑥ הֲדַרַן עֲלָךְ יֵשׁ בַּעֲרָכִין"]:::statement
+  S1 -->|מחלוקת| S2
+  S1 -->|מחלוקת| S3
+  S2 -->|למאי הלכתא?| Q1
+  S3 -->|למאי הלכתא?| Q1
+  Q1 -->|דאמר| P1
+  P1 --> P2
+  P1 --> P3
+  P2 -->|אלא| A1
+  P3 -->|אלא| A1
+  A1 -->|הדרן| E1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י״ז א:ג׳ — Arakhin 17a:3</span></div>
+    <div class="orig">״זֶה דּוֹר דֹּרְשָׁיו מְבַקְשֵׁי פָנֶיךָ יַעֲקֹב סֶלָה״, פְּלִיגִי בַּהּ רַבִּי יְהוּדָה נְשִׂיאָה וְרַבָּנַן, חַד אָמַר: דּוֹר לְפִי פַּרְנָס, וְחַד אָמַר: פַּרְנָס לְפִי דוֹרוֹ.</div>
+    <div class="trans" data-when="he">דרשה נוספת: ״זה דור דורשיו מבקשי פניך יעקב סלה״ — ״דור״ הוא העם, ו״דורשיו״ הם מנהיגי הדור. נחלקו בזה ר׳ יהודה נשיאה (נכדו של רבי יהודה הנשיא) ורבנן: אחד אומר — הדור לפי הפרנס (המנהיג), ואחד אומר — הפרנס לפי דורו.</div>
+    <div class="trans" data-when="en">§ The verse states: “This is the generation of them that seek after Him, that seek Your face, Jacob. Selah” (Psalms 24:6). This verse teaches that the level of the generation and those who lead them, i.e., those who seek after Him, are the same. Rabbi Yehuda Nesia and the Rabbis disagree about this. One says: The level of the generation follows the level of the leader, and one says: The level of the leader follows the level of his generation.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י״ז א:ד׳ — Arakhin 17a:4</span></div>
+    <div class="orig">לְמַאי הִלְכְתָא? אִילֵּימָא לִמְעַלְּיוּתָא, דְּמָר סָבַר: אִי מְעַלֵּי דָּרָא מְעַלֵּי פַּרְנָס, וּמָר סָבַר: אִי מְעַלֵּי פַּרְנָס מְעַלֵּי דָּרָא — הָא אִיכָּא צִדְקִיָּה, דַּהֲוָה מְעַלֵּי וְדָרֵיהּ לָא הֲוָה מְעַלֵּי, וְהָא יְהוֹיָקִים, דְּלָא הֲוָה מְעַלֵּי וְדָרֵיהּ הֲוָה מְעַלֵּי!</div>
+    <div class="trans" data-when="he">לעניין מה נאמר הדבר? אם נאמר שמדובר בצדקות — שאחד סובר: אם הדור טוב גם המנהיג טוב, והשני סובר: אם המנהיג טוב גם הדור טוב — אין זה נכון: הרי צדקיה המלך היה צדיק ודורו לא היה טוב, ויהויקים לא היה טוב ודורו היה טוב!</div>
+    <div class="trans" data-when="en">The Gemara asks: With regard to what halakha, i.e., matter, is this stated? If we say for good, that one Sage holds that if the generation is good then their leader will be good, and one Sage holds that if the leader is good then his generation will be good, this cannot be correct, as there is the case of King Zedekiah, who was good, but his generation was not good. And conversely, there is the case of Jehoiakim who was not good, but his generation was good.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י״ז א:ה׳ — Arakhin 17a:5</span></div>
+    <div class="orig">דְּאָמַר רַבִּי יוֹחָנָן מִשּׁוּם רַבִּי שִׁמְעוֹן בֶּן יוֹחַי: מַאי דִּכְתִיב ״בְּרֵאשִׁית מַמְלְכוּת יְהוֹיָקִים מֶלֶךְ יְהוּדָה״ [״וּבְרֵאשִׁית מַמְלְכוּת צִדְקִיָּה״]?</div>
+    <div class="trans" data-when="he">ומניין? שאמר ר׳ יוחנן משום ר׳ שמעון בן יוחי: מה פירוש הכתוב ״בראשית ממלכות יהויקים מלך יהודה״, וכן ״ובראשית ממלכות צדקיה״? בדרך כלל אצל מלכים נאמר ״בשנה הראשונה למלכותו״, ולא לשון ״בראשית״ — מה ההסבר?</div>
+    <div class="trans" data-when="en">The Gemara cites proof for these claims. As Rabbi Yoḥanan says in the name of Rabbi Shimon ben Yoḥai: What is the meaning of that which is written: “In the beginning of the reign of Jehoiakim, son of Josiah, king of Judah, came this word from the Lord, saying” (Jeremiah 26:1), and similarly with regard to Zedekiah the verse states: “And it came to pass the same year, in the beginning of the reign of Zedekiah, king of Judah, in the fourth year, in the fifth month, that Hananiah, son of Azzur, the prophet, who was of Gibeon, spoke to me in the house of the Lord, in the presence of the priests and of all the people, saying” (Jeremiah 28:1). Why did the prophet use the term “in the beginning” exclusively with regard to these two kings, as opposed to: During the first year of his reign, or a similar formulation?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין י״ז א:ו׳ — Arakhin 17a:6</span></div>
+    <div class="orig">בִּיקֵּשׁ הַקָּדוֹשׁ בָּרוּךְ הוּא לְהַחֲזִיר אֶת הָעוֹלָם לְתוֹהוּ וָבֹהוּ בִּשְׁבִיל יְהוֹיָקִים, כֵּיוָן שֶׁנִּסְתַּכֵּל בְּדוֹרוֹ נִתְיַישְּׁבָה דַּעְתּוֹ. בִּיקֵּשׁ הַקָּדוֹשׁ בָּרוּךְ הוּא לְהַחְזִיר אֶת הָעוֹלָם לְתוֹהוּ וָבֹהוּ מִפְּנֵי דּוֹרוֹ שֶׁל צִדְקִיָּהוּ, כֵּיוָן שֶׁנִּסְתַּכֵּל בְּצִדְקִיָּהוּ נִתְיַישְּׁבָה דַּעְתּוֹ.</div>
+    <div class="trans" data-when="he">״בראשית״ — הקב״ה רצה להחזיר את העולם לתוהו ובוהו, כפי שהיה בבריאה, בגלל יהויקים שהיה רשע; אך כשהסתכל בדורו — נתיישבה דעתו ולא עשה זאת. וכן רצה הקב״ה להחזיר את העולם לתוהו ובוהו בגלל דורו של צדקיהו; אך כשהסתכל בצדקיהו עצמו, שהיה צדיק — נתיישבה דעתו. רואים שאם אחד מהם — המנהיג או הדור — צדיק, אין זה אומר שגם השני כך.</div>
+    <div class="trans" data-when="en">This term teaches that the Holy One, Blessed be He, sought to revert the world to chaos and void, as it was in the beginning before Creation (Genesis 1:1–2), on account of Jehoiakim, who did evil in the eyes of God. Once He observed the people of his generation, His mind was settled. Likewise, the Holy One, Blessed be He, sought to revert the world to chaos and void, on account of the generation of Zedekiah, but once He observed Zedekiah, His mind was settled. This shows that the leader and his generation are not necessarily on the same level in terms of righteousness.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין י״ז א:ז׳ — Arakhin 17a:7</span></div>
+    <div class="orig">אֶלָּא לְעִנְיַן תּוּקְפָּא וְנִיחוּתָא קָאָמְרִינַן.</div>
+    <div class="trans" data-when="he">אלא המחלוקת היא לעניין תוקפא וניחותא — תוקפא: כעס (כפירוש רש״י), ניחותא: נוח לרצות. למאן דאמר ״פרנס לפי דורו״ — הקב״ה ממנה מנהיג שדומה לעם: דור עז — מנהיג עז, דור נוח — מנהיג נוח. ולמאן דאמר ״דור לפי פרנס״ — העם מושפע ממנהיגו ונעשה כמותו.</div>
+    <div class="trans" data-when="en">The Gemara answers: Rather, we are speaking in terms of harshness and gentleness. One Sage holds that if the leader is harsh, then the generation will be harsh. If the leader is gentle and kind, the generation will be the same. The other Sage holds that if the people of a certain generation are harsh, they will have a harsh leader; if the generation is gentle and kind, the leader will be similar.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין י״ז א:ח׳ — Arakhin 17a:8</span></div>
+    <div class="orig">הֲדַרַן עֲלָךְ יֵשׁ בַּעֲרָכִין.</div>
+    <div class="trans" data-when="he">סיום הפרק השלישי של המסכת, ״יש בערכין״ — ומכאן ממשיכים לפרק הרביעי.</div>
+    <div class="trans" data-when="en"></div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-3">
+  <h2><span class="badge"><span data-when="he">סוגיה 3</span><span data-when="en">Sugya 3</span></span>
+      <span data-when="he">משנה: השג יד בנודר</span><span data-when="en">Mishnah: affordability follows the vower</span>
+      <span class="ref">Arakhin 17a:9-15</span></h2>
+  <div class="lead"><span data-when="he">מונחים: השג יד — כמה שהאדם יכול לשלם; דין זה יש רק בערך (סכום קבוע לפי מין וגיל), לא בנדר (שווי שוק). נודר/מעריך — מי שאמר; נידר/נערך — מי שעליו נאמר. המשנה: השג יד לפי הנודר; הגיל והמין לפי הנערך; הסכום לפי שעת הערך. בקרבן מצורע הדין אחר — ורבי משווה ערכין לקרבנות. הגמרא: לשון ״נודר״ ו״נידר״ היא לשון הפסוק, והמקור — ״אשר תשיג יד הנודר״.</span><span data-when="en">Terms: affordability — what a person can pay; it exists only for a valuation (a fixed sum by sex and age), not for a vow of worth (market value). The vower / valuer — the one who spoke; the vowed / valuated — the one about whom it was said. The Mishnah: affordability follows the vower; age and sex follow the one valuated; the sum follows the time of the valuation. A leper’s offering is different — and Rabbi equates valuations with offerings. The Gemara: “vower” and “vowed” are the verse’s language, and the source is “according to the means of him who vowed.”</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① משנה: השג יד לפי הנודר; גיל ומין לפי הנערך; לפי שעת הערך"]):::mishnah
+  M2(["② עני שהעריך עשיר — ערך עני; עשיר שהעריך עני — ערך עשיר"]):::mishnah
+  M3(["③ אבל בקרבנות: ״קרבנו של מצורע זה עלי״ — לפי המצורע"]):::mishnah
+  M4(["④ רבי: אף בערכין כן — עני שאמר ״מה שאמר זה עלי״ נותן ערך עשיר"]):::mishnah
+  Q1{"⑤ קושיא: השג יד שייך במעריך — למה ״נודר״?"}:::question
+  A1["⑤ תירוץ: כלשון הפסוק — ״יד הנודר״"]:::answer
+  Q2{"⑥ קושיא: ״השנים בנידר״ — בנערך הוא!"}:::question
+  A2["⑥ תירוץ: אגב ״נודר״ — לשון אחידה"]:::answer
+  Q3{"⑦ מאי טעמא עני שהעריך עשיר נותן ערך עני?"}:::question
+  C1["⑦ ״אשר תשיג יד הנודר״ — בנודר תלתה התורה"]:::conclusion
+  M1 -->|כיצד| M2
+  M2 -->|אבל בקרבנות| M3
+  M3 -->|רבי חולק| M4
+  M4 -->|גמ׳| Q1
+  Q1 -->|תירוץ| A1
+  A1 -->|קושיא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|מאי טעמא| Q3
+  Q3 -->|דאמר קרא| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① Mishnah: affordability by the vower; age and sex by the valuated; at the time of the valuation"]):::mishnah
+  M2(["② A poor man who valuated a rich man — a poor man’s valuation; the reverse — a rich man’s"]):::mishnah
+  M3(["③ But offerings: “this leper’s offering is on me” — by the leper"]):::mishnah
+  M4(["④ Rabbi: valuations too — a poor man who said “what he said is on me” pays a rich man’s"]):::mishnah
+  Q1{"⑤ Question: affordability belongs to valuations — why “vower”?"}:::question
+  A1["⑤ Answer: the verse’s wording — “him who vowed”"]:::answer
+  Q2{"⑥ Question: “age by the vowed” — it should say the valuated!"}:::question
+  A2["⑥ Answer: following “vower” — consistent wording"]:::answer
+  Q3{"⑦ Why does a poor man who valuated a rich man pay a poor man’s valuation?"}:::question
+  C1["⑦ “The means of him who vowed” — the Torah made it depend on the vower"]:::conclusion
+  M1 -->|how so| M2
+  M2 -->|but offerings| M3
+  M3 -->|Rabbi differs| M4
+  M4 -->|Gemara| Q1
+  Q1 -->|answer| A1
+  A1 -->|question| Q2
+  Q2 -->|answer| A2
+  A2 -->|what is the reason| Q3
+  Q3 -->|the verse says| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① הֶשֵּׂג יָד בַּנּוֹדֵר, וְהַשָּׁנִים בַּנִּידָּר, וְהָעֲרָכִין בַּנֶּעֱרָךְ, וְהָעֵרֶךְ בִּזְמַן הָעֵרֶךְ"]):::mishnah
+  M2(["② עָנִי שֶׁהֶעֱרִיךְ אֶת הֶעָשִׁיר — נוֹתֵן עֵרֶךְ עָנִי, וְעָשִׁיר שֶׁהֶעֱרִיךְ אֶת הֶעָנִי — נוֹתֵן עֵרֶךְ עָשִׁיר"]):::mishnah
+  M3(["③ אֲבָל בַּקׇּרְבָּנוֹת אֵינוֹ כֵּן … הָיָה מְצוֹרָע עָנִי — מֵבִיא קׇרְבַּן עָנִי, עָשִׁיר — מֵבִיא קׇרְבַּן עָשִׁיר"]):::mishnah
+  M4(["④ רַבִּי אוֹמֵר, אוֹמֵר אֲנִי: אַף בָּעֲרָכִין כֵּן … וְשָׁמַע עָנִי וְאָמַר: ״מַה שֶּׁאָמַר זֶה עָלַי״ — נוֹתֵן עֵרֶךְ עָשִׁיר"]):::mishnah
+  Q1{"⑤ הֶשֵּׂג יָד בַּמַּעֲרִיךְ הוּא"}:::question
+  A1["⑤ כְּדִכְתִיב: ״אֲשֶׁר תַּשִּׂיג יַד הַנּוֹדֵר יַעֲרִיכֶנּוּ הַכֹּהֵן״"]:::answer
+  Q2{"⑥ הַשָּׁנִים בַּנִּידָּר? בַּנֶּעֱרָךְ הוּא"}:::question
+  A2["⑥ אַיְּידֵי דְּאָמַר ״הֶשֵּׂג יָד בַּנּוֹדֵר״, אָמַר נָמֵי ״הַשָּׁנִים בַּנִּידָּר״"]:::answer
+  Q3{"⑦ עָנִי שֶׁהֶעֱרִיךְ אֶת הֶעָשִׁיר נוֹתֵן עֵרֶךְ עָנִי. מַאי טַעְמָא"}:::question
+  C1["⑦ דְּאָמַר קְרָא: ״אֲשֶׁר תַּשִּׂיג יַד הַנֹּדֵר״ — בְּנוֹדֵר תְּלָה רַחֲמָנָא"]:::conclusion
+  M1 -->|כיצד| M2
+  M2 -->|אבל בקרבנות| M3
+  M3 -->|רבי חולק| M4
+  M4 -->|גמ׳| Q1
+  Q1 -->|תירוץ| A1
+  A1 -->|קושיא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|מאי טעמא| Q3
+  Q3 -->|דאמר קרא| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י״ז א:ט׳ — Arakhin 17a:9</span></div>
+    <div class="orig">מַתְנִי׳ הֶשֵּׂג יָד בַּנּוֹדֵר, וְהַשָּׁנִים בַּנִּידָּר, וְהָעֲרָכִין בַּנֶּעֱרָךְ, וְהָעֵרֶךְ בִּזְמַן הָעֵרֶךְ.</div>
+    <div class="trans" data-when="he">משנה: השג יד (כמה שהאדם יכול לשלם) — לפי הנודר, מי שאמר את הערך. השנים (הגיל, שלפיו נקבע סכום הערך) — לפי הנידר, מי שהערך נאמר עליו. והערכין (הסכום לפי זכר או נקבה) — לפי הנערך. והערך — לפי שעת הערך: אם השתנה גילו עד התשלום, הולכים אחר גילו בשעה שאמר.</div>
+    <div class="trans" data-when="en">MISHNA: Affordability, which is written in the Torah: “According to the means of him who vowed shall the priest valuate him” (Leviticus 27:8), is determined in accordance with the means of the one taking the vow, and the sum fixed by the Torah based on the years of age is in accordance with the age of the subject of the vow. And the distinction based on sex that is written in the halakhot of valuations is stated with regard to the one valuated, and the different valuation based on the age of the one valuated is determined at the time one takes the vow of valuation.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י״ז א:י׳ — Arakhin 17a:10</span></div>
+    <div class="orig">הֶשֵּׂג יָד בַּנּוֹדֵר, כֵּיצַד? עָנִי שֶׁהֶעֱרִיךְ אֶת הֶעָשִׁיר — נוֹתֵן עֵרֶךְ עָנִי, וְעָשִׁיר שֶׁהֶעֱרִיךְ אֶת הֶעָנִי — נוֹתֵן עֵרֶךְ עָשִׁיר.</div>
+    <div class="trans" data-when="he">השג יד בנודר — כיצד? עני שהעריך את העשיר (אמר ״ערכו של עשיר זה עלי״) — נותן ערך עני, כפי שהוא עצמו, העני, יכול. ועשיר שהעריך את העני — נותן ערך עשיר, הערך המלא.</div>
+    <div class="trans" data-when="en">The mishna elaborates: Affordability is in accordance with the means of the one taking the vow; how so? A destitute person who valuated a wealthy person gives the valuation in accordance with the means of a destitute person, as determined by the priest. And a wealthy person who valuated a destitute person gives the valuation in accordance with the means of a wealthy person, the sum of which is fixed in the Torah.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י״ז א:י״א — Arakhin 17a:11</span></div>
+    <div class="orig">אֲבָל בַּקׇּרְבָּנוֹת אֵינוֹ כֵּן, הֲרֵי שֶׁאָמַר: ״קׇרְבָּנוֹ שֶׁל מְצוֹרָע זֶה עָלַי״, הָיָה מְצוֹרָע עָנִי — מֵבִיא קׇרְבַּן עָנִי, עָשִׁיר — מֵבִיא קׇרְבַּן עָשִׁיר.</div>
+    <div class="trans" data-when="he">אבל בקרבנות — שגם בהם יש השג יד: מי שיכול מביא קרבן אחד, ומי שאינו יכול מביא קרבן אחר — אין הדין כן. מי שאמר ״קרבנו של מצורע זה עלי״ (אני אביא את הקרבנות שהמצורע חייב): אם המצורע עני — מביא קרבן עני, אף אם הנודר עשיר; ואם המצורע עשיר — מביא קרבן עשיר, אף אם הנודר עני.</div>
+    <div class="trans" data-when="en">But with regard to offerings that is not so, as one who took a vow and said: It is incumbent upon me to provide the offering of this leper, to a leper who requires it for his purification; if the one undergoing purification was a destitute leper, the one who took the vow brings the offering of a destitute leper, which is one male sheep, a tenth of an ephah of fine flour, and two doves or two pigeons (see Leviticus 14:21–22). If the one undergoing purification was a wealthy leper, the one who took the vow brings the offering of a wealthy leper, which is two male sheep, a ewe, and three-tenths of a ephah of fine flour (see Leviticus 14:10).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין י״ז א:י״ב — Arakhin 17a:12</span></div>
+    <div class="orig">רַבִּי אוֹמֵר, אוֹמֵר אֲנִי: אַף בָּעֲרָכִין כֵּן, וְכִי מִפְּנֵי מָה עָנִי שֶׁהֶעֱרִיךְ אֶת הֶעָשִׁיר נוֹתֵן עֵרֶךְ עָנִי, שֶׁאֵין הֶעָשִׁיר חַיָּיב כְּלוּם. אֲבָל עָשִׁיר שֶׁאָמַר: ״עֶרְכִּי עָלַי״, וְשָׁמַע עָנִי וְאָמַר: ״מַה שֶּׁאָמַר זֶה עָלַי״ — נוֹתֵן עֵרֶךְ עָשִׁיר.</div>
+    <div class="trans" data-when="he">רבי אומר: אני אומר — גם בערכין כך. מדוע עני שהעריך את העשיר נותן ערך עני? משום שהעשיר עצמו אינו חייב כלום — הוא רק מושא הערך, ולכן דנים את העני בהשג יד. (במצורע — המצורע עצמו חייב בקרבנות, ולכן מי שקיבל אותם עליו מביא מה שהמצורע חייב.) ובמקרה מקביל בערכין: עשיר שאמר ״ערכי עלי״ — שחייב ערך מלא, ושמע עני ואמר ״מה שאמר זה עלי״ — נותן ערך עשיר, כי הוא משלם את מה שהעשיר חייב.</div>
+    <div class="trans" data-when="en">Rabbi Yehuda HaNasi says: I say: Even with regard to valuations it is so. He explains: For what reason does a destitute person who valuated a wealthy person give the valuation in accordance with the means of a destitute person? It is due to the fact that the wealthy person is not obligated to pay anything, as the debt was generated by the destitute person who vowed to donate the valuation of a wealthy individual. But in a case similar to that of the offerings of a leper, in the case of a wealthy person who said: It is incumbent upon me to donate my valuation, and a destitute person heard him and said: It is incumbent upon me to donate that which he said, the destitute person gives the valuation of a wealthy person.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין י״ז א:י״ג — Arakhin 17a:13</span></div>
+    <div class="orig">גְּמָ׳ הֶשֵּׂג יָד בַּמַּעֲרִיךְ הוּא! כְּדִכְתִיב: ״אֲשֶׁר תַּשִּׂיג יַד הַנּוֹדֵר יַעֲרִיכֶנּוּ הַכֹּהֵן״.</div>
+    <div class="trans" data-when="he">גמרא: השג יד שייך במעריך — בערכין, ולא בנדרים (בנדר משלם שווי שוק ואין בו השג יד)! מדוע אמרה המשנה ״בנודר״? כי כך לשון הפסוק: ״אשר תשיג יד הנודר יעריכנו הכהן״ — בערכין נאמרה לשון ״נודר״.</div>
+    <div class="trans" data-when="en">GEMARA: The mishna teaches that affordability is determined in accordance with the means of the one taking the vow. The Gemara asks: The halakha of affordability is written in the Torah with regard to the case of one who valuates, i.e., one who says he will give the Temple treasury the set sum assigned to a particular individual’s age and sex. Why, then, is the mishna referring to affordability in the context of one pledging another’s worth by taking a vow, in which the obligation is calculated individually rather than by predetermined assigned values? The Gemara answers: The mishna employs the language of the verse, which uses the word “vow,” as it is written: “According to the means of him who vowed shall the priest valuate him” (Leviticus 27:8).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין י״ז א:י״ד — Arakhin 17a:14</span></div>
+    <div class="orig">הַשָּׁנִים בַּנִּידָּר? בַּנֶּעֱרָךְ הוּא! אַיְּידֵי דְּאָמַר ״הֶשֵּׂג יָד בַּנּוֹדֵר״, אָמַר נָמֵי ״הַשָּׁנִים בַּנִּידָּר״.</div>
+    <div class="trans" data-when="he">״השנים בנידר״? — ״בנערך״ היה צריך לומר! אלא כיון שאמרה המשנה ״השג יד בנודר״ (בלשון הפסוק), אמרה גם ״השנים בנידר״, כדי לשמור על לשון אחידה.</div>
+    <div class="trans" data-when="en">Similarly, the Gemara asks: Is the mishna’s wording accurate when it states that the sum of the obligation based on the years of age is in accordance with the age of the subject of the vow? The mishna should state that the sum based on years is determined in accordance with the age of the subject of the valuation, not the vow. The Gemara answers: Although it is discussing valuations, since the mishna uses the term vow when it says: Affordability is determined in accordance with the means of the one taking the vow, the mishna also deploys the same term when it says: The sum of the obligation based on the years of age is in accordance with the age of the subject of the vow.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין י״ז א:ט״ו — Arakhin 17a:15</span></div>
+    <div class="orig">הֶשֵּׂג יָד בַּנּוֹדֵר, כֵּיצַד? עָנִי שֶׁהֶעֱרִיךְ אֶת הֶעָשִׁיר נוֹתֵן עֵרֶךְ עָנִי. מַאי טַעְמָא? דְּאָמַר קְרָא: ״אֲשֶׁר תַּשִּׂיג יַד הַנֹּדֵר״ — בְּנוֹדֵר תְּלָה רַחֲמָנָא.</div>
+    <div class="trans" data-when="he">השג יד בנודר, כיצד? עני שהעריך את העשיר נותן ערך עני. מה הטעם? שאמר הפסוק ״אשר תשיג יד הנודר״ — בנודר תלתה התורה את הדבר: אם הוא אינו יכול, משלם פחות.</div>
+    <div class="trans" data-when="en">The mishna further teaches: Affordability is in accordance with the one taking the vow; how so? A destitute person who valuated a wealthy person gives the valuation in accordance with the means of the destitute person. The Gemara asks: What is the reason? As the verse states: “According to the means of him who vowed,” which teaches that the Merciful One renders the matter dependent on the one who vows, not upon the subject of the vow.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-4">
+  <h2><span class="badge"><span data-when="he">סוגיה 4</span><span data-when="en">Sugya 4</span></span>
+      <span data-when="he">קרבן מצורע ע״י מדירו — עני ועשיר</span><span data-when="en">A leper’s offering pledged by another — poor and rich</span>
+      <span class="ref">Arakhin 17a:16-17b:5</span></h2>
+  <div class="lead"><span data-when="he">״מדירו״ — מי שנדר להביא את קרבנות המצורע. המשנה: מצורע עני — מביא קרבן עני; ואף אם המדיר עשיר? ר׳ יצחק: כשגם המדיר עני — ו״ואין ידו משגת״ מרבה אותו; מדיר עשיר מביא קרבן עשיר. אז מה ״אבל בקרבנות אינו כן״? שני מקרים, וממעטים מצורע עשיר ומדירו עני (״אם דל הוא״). כל זה לרבנן; ולרבי, ההולך בתר חיובא דגברא, ״הוא״ ממעט מצורע עני ומדירו עשיר.</span><span data-when="en">“The one who vowed for him” — whoever pledged to bring the leper’s offerings. The Mishnah: a poor leper — a poor man’s offering; even if the pledger is rich? Rabbi Yitzḥak: when the pledger is also poor — “and his means do not suffice” includes him; a rich pledger brings a rich man’s offering. Then what is “but offerings are not so”? Two cases, excluding a rich leper with a poor pledger (“if he is poor”). That is the Rabbis; for Rabbi, who follows the person’s own obligation, “he” excludes a poor leper with a rich pledger.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① קושיא: מדירו עשיר יביא קרבן עני? ״ואם דל הוא״ — והמדיר אינו דל"}:::question
+  A1["② ר׳ יצחק: כשמדירו עני"]:::answer
+  Q2{"② ושמא רק על המצורע חסה התורה — ״הוא״"}:::question
+  A2["③ רב אדא בר אהבה: ״ואין ידו משגת״ — לרבות את הנודר"]:::answer
+  S1["④ אבל מדירו עשיר — אכן מביא קרבן עשיר"]:::statement
+  Q3{"⑤ קושיא: אם כן מה ״אבל בקרבנות אינו כן״?"}:::question
+  A3["⑥ שני דינים: מצורע עני ומדירו עני — עני; ולמעט מצורע עשיר ומדירו עני — עשיר"]:::answer
+  S2["⑦ חידוש: הייתי אומר — הואיל ונתרבה, נתרבה"]:::statement
+  P1["⑧ ברייתא: לא כמו בערכין — ״אם דל הוא״"]:::proof
+  Q4{"⑨ לרבי — בתר חיובא דגברא; ״הוא״ למעט מה?"}:::question
+  C1["⑩ למעט מצורע עני ומדירו עשיר — מביא קרבן עשיר"]:::conclusion
+  Q1 -->|תירוץ| A1
+  A1 -->|ודלמא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|ומכאן| S1
+  S1 -->|אם כן| Q3
+  Q3 -->|תירוץ| A3
+  A3 -->|מה החידוש| S2
+  S2 -->|וכן תניא| P1
+  P1 -->|ולרבי?| Q4
+  Q4 -->|תירוץ| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① Question: a rich pledger brings a poor man’s offering? “If he is poor” — the pledger is not"}:::question
+  A1["② R. Yitzḥak: when the pledger is poor"]:::answer
+  Q2{"② But perhaps the Torah spared only the leper — “he”"}:::question
+  A2["③ Rav Adda bar Ahava: “and his means do not suffice” — includes the pledger"]:::answer
+  S1["④ But a rich pledger — indeed brings a rich man’s offering"]:::statement
+  Q3{"⑤ Question: then what is “but offerings are not so”?"}:::question
+  A3["⑥ Two rulings: poor leper, poor pledger — poor; excluding rich leper, poor pledger — rich"]:::answer
+  S2["⑦ The novelty: one might say — once included, always included"]:::statement
+  P1["⑧ Baraita: not as with valuations — “if he is poor”"]:::proof
+  Q4{"⑨ For Rabbi — follow the person’s obligation; what does “he” exclude?"}:::question
+  C1["⑩ Excludes a poor leper with a rich pledger — he brings a rich man’s offering"]:::conclusion
+  Q1 -->|answer| A1
+  A1 -->|but perhaps| Q2
+  Q2 -->|answer| A2
+  A2 -->|hence| S1
+  S1 -->|if so| Q3
+  Q3 -->|answer| A3
+  A3 -->|the novelty| S2
+  S2 -->|so taught| P1
+  P1 -->|and for Rabbi?| Q4
+  Q4 -->|answer| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① הָיָה מְצוֹרָע עָנִי מֵבִיא קׇרְבַּן עָנִי, וְאַף עַל גַּב דְּמַדִּירוֹ עָשִׁיר? וְאִם דַּל הוּא אָמַר רַחֲמָנָא, וְלֹא דַּל הוּא"}:::question
+  A1["② אָמַר רַבִּי יִצְחָק: כְּשֶׁהָיָה מַדִּירוֹ עָנִי"]:::answer
+  Q2{"② וְדִלְמָא עֲלֵיהּ דִּידֵיהּ חָס רַחֲמָנָא, אַמַּדִּירוֹ לָא, דְּהָכְתִיב: ״הוּא״"}:::question
+  A2["③ אָמַר רַב אַדָּא בַּר אַהֲבָה: ״וְאֵין יָדוֹ מַשֶּׂגֶת״ לְרַבּוֹת אֶת הַנּוֹדֵר"]:::answer
+  S1["④ אֲבָל מַדִּירוֹ עָשִׁיר, הָכִי נָמֵי דְּמַיְיתֵי בַּעֲשִׁירוּת"]:::statement
+  Q3{"⑤ אִם כֵּן, מַאי ״אֲבָל בַּקׇּרְבָּנוֹת אֵינוֹ כֵּן״"}:::question
+  A3["⑥ חֲדָא אַמְּצוֹרָע עָנִי וּמַדִּירוֹ עָנִי, וַחֲדָא לְמַעוֹטֵי מְצוֹרָע עָשִׁיר וּמַדִּירוֹ עָנִי"]:::answer
+  S2["⑦ סָלְקָא דַּעְתָּךְ אָמֵינָא: הוֹאִיל וְאִיתְרַבּוֹ, אִיתְרַבּוֹ, קָא מַשְׁמַע לַן"]:::statement
+  P1["⑧ לְפִי שֶׁמָּצִינוּ בַּעֲרָכִין … יָכוֹל אַף זֶה כֵּן, תַּלְמוּד לוֹמַר ״אִם דַּל הוּא״"]:::proof
+  Q4{"⑨ וּלְרַבִּי … בָּתַר חִיּוּבָא דְּגַבְרָא אָזְלִינַן, וְהָא לָא צְרִיכָא קְרָא לְמַעוֹטֵי הוּא, לְמַעוֹטֵי מַאי"}:::question
+  C1["⑩ לְמַעוֹטֵי מְצוֹרָע עָנִי וּמַדִּירוֹ עָשִׁיר … קָא מַשְׁמַע לַן"]:::conclusion
+  Q1 -->|תירוץ| A1
+  A1 -->|ודלמא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|ומכאן| S1
+  S1 -->|אם כן| Q3
+  Q3 -->|תירוץ| A3
+  A3 -->|מה החידוש| S2
+  S2 -->|וכן תניא| P1
+  P1 -->|ולרבי?| Q4
+  Q4 -->|תירוץ| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י״ז א:ט״ז — Arakhin 17a:16</span></div>
+    <div class="orig">אֲבָל בַּקׇּרְבָּנוֹת אֵינוֹ כֵּן, הֲרֵי שֶׁאָמַר: ״קׇרְבָּנוֹ שֶׁל מְצוֹרָע זֶה עָלַי׳״, הָיָה מְצוֹרָע עָנִי מֵבִיא קׇרְבַּן עָנִי, וְאַף עַל גַּב דְּמַדִּירוֹ עָשִׁיר? וְאִם דַּל הוּא אָמַר רַחֲמָנָא, וְלֹא דַּל הוּא.</div>
+    <div class="trans" data-when="he">המשנה אמרה: אבל בקרבנות אינו כן — מי שאמר ״קרבנו של מצורע זה עלי״, אם המצורע עני מביא קרבן עני. ואף על פי שמדירו (מי שנדר על המצורע) עשיר? הרי התורה אמרה ״ואם דל הוא״ — המצורע דל ולכן מביא קרבן זול; אבל המדיר אינו דל — מדוע יביא קרבן עני?</div>
+    <div class="trans" data-when="en">§ The mishna teaches: But with regard to offerings that is not so, as in the case of one who vowed and said: It is incumbent upon me to provide the offering of this leper, if the one undergoing purification was a destitute leper, the one who vowed brings the offering of a destitute leper. The Gemara asks: And is this the halakha even though it was a wealthy person who takes the vow to provide the offerings for him? But the Merciful One states: “And if he is poor, and his means do not suffice, then he shall take one sheep” (Leviticus 14:21). This indicates that the specified offering is only for the poor, and in this instance the one taking the vow is not poor.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י״ז א:י״ז — Arakhin 17a:17</span></div>
+    <div class="orig">אָמַר רַבִּי יִצְחָק: כְּשֶׁהָיָה מַדִּירוֹ עָנִי, וְדִלְמָא עֲלֵיהּ דִּידֵיהּ חָס רַחֲמָנָא, אַמַּדִּירוֹ לָא, דְּהָכְתִיב: ״הוּא״.</div>
+    <div class="trans" data-when="he">ר׳ יצחק: צדקת — המשנה מדברת כשגם המדיר עני. ושמא רק על המצורע עצמו חסה התורה, שיביא קרבן זול, ועל המדיר — לא, ויהיה חייב להביא קרבן עשיר אף שהוא עני? שהרי כתוב ״הוא״ — ״ואם דל הוא״: ההדגשה מלמדת שרק המצורע ולא המדיר.</div>
+    <div class="trans" data-when="en">Rabbi Yitzḥak said: The mishna is referring specifically to a case where it was a poor person who was taking the vow to provide the offerings for the leper. The Gemara asks: But what is the basis for this ruling? Perhaps the Merciful One had compassion on him, i.e., the leper, and not on the one taking the vow to provide the offerings for him. As isn’t it written: “And if he is poor”? If so, the leniency that a destitute leper brings less expensive offerings should apply only to an actual leper, and not to one who vows to bring the leper’s offerings, even if he too is poor.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י״ז א:י״ח — Arakhin 17a:18</span></div>
+    <div class="orig">אָמַר רַב אַדָּא בַּר אַהֲבָה: ״וְאֵין יָדוֹ מַשֶּׂגֶת״ לְרַבּוֹת אֶת הַנּוֹדֵר.</div>
+    <div class="trans" data-when="he">רב אדא בר אהבה: ״ואין ידו משגת״ — כפל לשון, שהרי כבר נאמר ״ואם דל הוא״ — בא לרבות את הנודר (המדיר): אם גם הוא עני, מביא קרבן עני.</div>
+    <div class="trans" data-when="en">Rav Adda bar Ahava said: The next clause in the verse: “And his means do not suffice,” serves to include the one taking the vow to provide the offering, i.e., if he too is poor he provides the offering mandated for a destitute leper.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין י״ז א:י״ט — Arakhin 17a:19</span></div>
+    <div class="orig">אֲבָל מַדִּירוֹ עָשִׁיר, הָכִי נָמֵי דְּמַיְיתֵי בַּעֲשִׁירוּת?</div>
+    <div class="trans" data-when="he">אבל אם המדיר עשיר — אכן כך: מביא קרבן של עשיר, אף שהמצורע עני.</div>
+    <div class="trans" data-when="en">The Gemara raises a difficulty with the answer of Rabbi Yitzḥak: But according to this answer, when a wealthy person takes the vow to provide the offering for him, so too, the halakha is that he brings the offering of the leper brought in a situation of wealth.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין י״ז א:כ׳ — Arakhin 17a:20</span></div>
+    <div class="orig">אִם כֵּן, מַאי ״אֲבָל בַּקׇּרְבָּנוֹת אֵינוֹ כֵּן״?</div>
+    <div class="trans" data-when="he">אם כן — מה פירוש ״אבל בקרבנות אינו כן״? המשנה אמרה שבערכין הכל לפי הנודר, ובקרבנות אינו כן — משמע שבקרבנות הכל לפי הנידר, המצורע ויכולתו. ולפי מה שאמרנו, גם בקרבנות הכל לפי הנודר!</div>
+    <div class="trans" data-when="en">If so, what is the meaning of the mishna’s statement that valuations are determined based on the means of the one making the commitment, but with regard to offerings, that is not so? This clause seems to indicate that unlike the previous ruling, where a wealthy person who valuated a destitute individual gives the valuation in accordance with the means of a wealthy person, here it all depends on the means of the one undergoing purification. Therefore, in this case a wealthy person brings the offerings of one who is destitute, contrary to the statement of Rabbi Yitzḥak.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין י״ז ב:א׳ — Arakhin 17b:1</span></div>
+    <div class="orig">חֲדָא אַמְּצוֹרָע עָנִי וּמַדִּירוֹ עָנִי, וַחֲדָא לְמַעוֹטֵי מְצוֹרָע עָשִׁיר וּמַדִּירוֹ עָנִי.</div>
+    <div class="trans" data-when="he">המשנה מדברת בשני מקרים: אחד — מצורע עני ומדירו עני: מביא קרבן עני. ואחד — בא למעט מצורע עשיר ומדירו עני: העני חייב להביא קרבן עשיר.</div>
+    <div class="trans" data-when="en">The Gemara explains: The mishna states two different principles with regard to one who vows to provide the offering of a leper on behalf of another. One principle applies to a destitute leper for whom another destitute person takes a vow to provide his offering. In that case, he provides the offering of the destitute. And the one other principle, i.e., the statement that the halakha is different in the case of offerings, serves to exclude the case of a wealthy leper for whom a destitute person takes a vow to provide his offering. In that situation, although the one who took the vow is destitute, he must provide the offering of a wealthy person.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין י״ז ב:ב׳ — Arakhin 17b:2</span></div>
+    <div class="orig">סָלְקָא דַּעְתָּךְ אָמֵינָא: הוֹאִיל וְאִיתְרַבּוֹ, אִיתְרַבּוֹ, קָא מַשְׁמַע לַן.</div>
+    <div class="trans" data-when="he">מה החידוש? הייתי אומר: הואיל ונתרבה המדיר העני (מ״ואין ידו משגת״) — נתרבה, ואף כשהמצורע עשיר יביא רק קרבן עני. קמ״ל שלא.</div>
+    <div class="trans" data-when="en">The Gemara explains why this last ruling is necessary. It might enter your mind to say: Since the destitute were included in the verse: “And his means do not suffice,” with regard to the leniency which allows them to bring the offering of the destitute when taking vows to provide for destitute lepers, they should likewise be included in this leniency when providing for all lepers, even wealthy ones. Consequently, the tanna teaches us that this leniency does not apply when the lepers are wealthy.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין י״ז ב:ג׳ — Arakhin 17b:3</span></div>
+    <div class="orig">לְפִי שֶׁמָּצִינוּ בַּעֲרָכִין, עָנִי שֶׁהֶעֱרִיךְ אֶת הֶעָשִׁיר נוֹתֵן עֵרֶךְ עָנִי, יָכוֹל אַף זֶה כֵּן, תַּלְמוּד לוֹמַר ״אִם דַּל הוּא״.</div>
+    <div class="trans" data-when="he">וכן בברייתא: לפי שמצאנו בערכין שעני שהעריך את העשיר נותן ערך עני, יכול אף כאן כך — עני שנדר להביא קרבנות מצורע עשיר יביא קרבן עני? תלמוד לומר ״אם דל הוא״ — ״הוא״, המצורע עצמו: מקלים רק עליו ולא על המדיר.</div>
+    <div class="trans" data-when="en">Similarly, it is taught in a baraita: Since we find with regard to valuations that a destitute person who valuated a wealthy person gives the valuation in accordance with the means of a destitute person, one might have thought that in this case, where one takes a vow to provide the offering of a wealthy leper, the halakha is also so. Consequently, the verse states: “And if he is poor,” from which it is derived that the offering of the destitute leper is brought only when the leper himself is destitute.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">9</span> <span class="ref">ערכין י״ז ב:ד׳ — Arakhin 17b:4</span></div>
+    <div class="orig">וּלְרַבִּי, דְּאָמַר: ״אוֹמֵר אֲנִי אַף בַּעֲרָכִין כֵּן״ — אַלְמָא אָמַר: בָּתַר חִיּוּבָא דְּגַבְרָא אָזְלִינַן, וְהָא לָא צְרִיכָא קְרָא לְמַעוֹטֵי הוּא, לְמַעוֹטֵי מַאי?</div>
+    <div class="trans" data-when="he">כל זה לשיטת רבנן. אבל לרבי, שאמר ״אומר אני אף בערכין כן״ והשווה ערכין למצורע — אלמא סובר שהולכים אחר חיובו של האדם עצמו (החייב המקורי), בין בערכין ובין במצורע. אם כן אין צורך בפסוק למעט עני שנדר על מצורע עשיר — פשוט שישלם כעשיר. ״הוא״ — למעט מה?</div>
+    <div class="trans" data-when="en">The Gemara objects: But according to the opinion of Rabbi Yehuda HaNasi, this is difficult. As he says in the mishna: I say even with regard to valuations it is so, i.e., that if a wealthy person said: It is incumbent upon me to donate my valuation, and a destitute person heard him and said: It is incumbent upon me to donate that which he said, then the destitute person gives the valuation of a wealthy person. Evidently, Rabbi Yehuda HaNasi says: We follow the obligation of the original person valuated, even with regard to valuations. And if so, then the reasoning stated in the aforementioned baraita does not apply, and therefore a verse is not necessary to exclude a destitute person who takes a vow to provide a wealthy leper’s offering from having the leniency of bringing the offering of a destitute leper. Consequently, when the verse specifies: “And if he is poor,” this serves to exclude what?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">10</span> <span class="ref">ערכין י״ז ב:ה׳ — Arakhin 17b:5</span></div>
+    <div class="orig">לְמַעוֹטֵי מְצוֹרָע עָנִי וּמַדִּירוֹ עָשִׁיר, סָלְקָא דַּעְתָּךְ אָמֵינָא: הוֹאִיל וְאָמַר רַבִּי: ״בָּתַר חִיּוּבָא דְּגַבְרָא אָזְלִינַן״, קָא מַשְׁמַע לַן.</div>
+    <div class="trans" data-when="he">למעט מצורע עני ומדירו עשיר: העשיר מביא קרבן עשיר. החידוש: הייתי אומר — הואיל ואמר רבי ״בתר חיובא דגברא אזלינן״, גם מדיר עשיר יביא רק קרבן עני. קמ״ל ״הוא״: ההקלה של קרבן עני היא רק למצורע העני עצמו, ולא למדירו העשיר.</div>
+    <div class="trans" data-when="en">The Gemara explains: The verse serves to exclude the case of a destitute leper for whom a wealthy person takes a vow. In that case, it might enter your mind to say that since Rabbi Yehuda HaNasi says: We follow the obligation of the original person specified as the subject of the vow, therefore the wealthy person brings only the offering of the destitute leper. Consequently, the exclusion from the verse: “And if he is poor,” teaches us that in this case he brings the offering of a wealthy individual, not that of the destitute leper.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-5">
+  <h2><span class="badge"><span data-when="he">סוגיה 5</span><span data-when="en">Sugya 5</span></span>
+      <span data-when="he">משנה: עני והעשיר — ערך עשיר</span><span data-when="en">Mishnah: poor then rich — a rich man’s valuation</span>
+      <span class="ref">Arakhin 17b:6-8</span></h2>
+  <div class="lead"><span data-when="he">מי שהעשיר או העני בין הערך לתשלום — נותן ערך עשיר; ולר׳ יהודה גם עני שהעשיר וחזר והעני. בקרבנות — לפי שעת ההבאה. המקורות בגמרא: ״תשיג״ — כפי שידו משגת עכשיו; ״על פי אשר תשיג יד הנודר״ (בגירסת רש״י) — ״הנודר״: בשעת הנדר.</span><span data-when="en">One who became rich or poor between the valuation and payment gives a rich man’s valuation; for R. Yehuda, even one who was poor, became rich and became poor again. With offerings — by the time of bringing. The Gemara’s sources: “suffice” — his means now; “according to the means of him who vowed” (Rashi’s reading) — “who vowed”: at the time of the vow.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① משנה: עני והעשיר, עשיר והעני — ערך עשיר"]):::mishnah
+  M2(["① ר׳ יהודה: אף עני והעשיר וחזר והעני — ערך עשיר"]):::mishnah
+  M3(["② אבל בקרבנות — לפי שעת ההבאה"]):::mishnah
+  M4(["② ירושת אביו או ספינה בדרך — אין להקדש בהן כלום"]):::mishnah
+  P1["③ עני והעשיר: ״אשר תשיג״ — ידו עכשיו"]:::proof
+  P2["③ עשיר והעני: ״על פי… יד הנודר״ — בשעת הנדר"]:::proof
+  M1 -->|ר׳ יהודה מוסיף| M2
+  M2 -->|אבל| M3
+  M3 -->|אפילו| M4
+  M4 -->|גמ׳: מניין| P1
+  P1 -->|ובהפך| P2
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① Mishnah: poor then rich, rich then poor — a rich man’s valuation"]):::mishnah
+  M2(["① R. Yehuda: even poor, rich, then poor again — a rich man’s valuation"]):::mishnah
+  M3(["② But offerings — by the time they are brought"]):::mishnah
+  M4(["② A father’s legacy or a ship at sea — the Temple has no share in it"]):::mishnah
+  P1["③ Poor then rich: “whose means suffice” — his means now"]:::proof
+  P2["③ Rich then poor: “according to… him who vowed” — at the time of the vow"]:::proof
+  M1 -->|R. Yehuda adds| M2
+  M2 -->|but| M3
+  M3 -->|even| M4
+  M4 -->|Gemara: source| P1
+  P1 -->|and the reverse| P2
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① הָיָה עָנִי וְהֶעֱשִׁיר, עָשִׁיר וְהֶעֱנִי — נוֹתֵן עֵרֶךְ עָשִׁיר"]):::mishnah
+  M2(["① רַבִּי יְהוּדָה אוֹמֵר: עָנִי וְהֶעֱשִׁיר וְחָזַר וְהֶעֱנִי — נוֹתֵן עֵרֶךְ עָשִׁיר"]):::mishnah
+  M3(["② אֲבָל בַּקׇּרְבָּנוֹת אֵינוֹ כֵּן"]):::mishnah
+  M4(["② אֲפִילּוּ מֵת אָבִיו וְהִנִּיחַ לוֹ רִיבּוֹא, אוֹ סְפִינָתוֹ בַּיָּם … אֵין לַהֶקְדֵּשׁ בָּהּ כְּלוּם"]):::mishnah
+  P1["③ עָנִי וְהֶעֱשִׁיר — ״אֲשֶׁר תַּשִּׂיג יַד הַנֹּדֵר״"]:::proof
+  P2["③ עָשִׁיר וְהֶעֱנִי — ״עַל פִּי אֲשֶׁר תַּשִּׂיג יַד הַנֹּדֵר״"]:::proof
+  M1 -->|ר׳ יהודה מוסיף| M2
+  M2 -->|אבל| M3
+  M3 -->|אפילו| M4
+  M4 -->|גמ׳: מניין| P1
+  P1 -->|ובהפך| P2
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י״ז ב:ו׳ — Arakhin 17b:6</span></div>
+    <div class="orig">מַתְנִי׳ הָיָה עָנִי וְהֶעֱשִׁיר, עָשִׁיר וְהֶעֱנִי — נוֹתֵן עֵרֶךְ עָשִׁיר. רַבִּי יְהוּדָה אוֹמֵר: עָנִי וְהֶעֱשִׁיר וְחָזַר וְהֶעֱנִי — נוֹתֵן עֵרֶךְ עָשִׁיר.</div>
+    <div class="trans" data-when="he">משנה: היה עני בשעה שהעריך והעשיר לפני שפרע, או עשיר בשעה שהעריך והעני — בשני המקרים נותן ערך עשיר, הערך המלא. ר׳ יהודה מוסיף: אפילו עני והעשיר וחזר והעני, הכל לפני זמן התשלום — נותן ערך עשיר.</div>
+    <div class="trans" data-when="en">MISHNA: If when one took a vow of valuation he was destitute and he became wealthy, or if he was wealthy and became destitute, he gives the valuation in accordance with the means of a wealthy person. Rabbi Yehuda says: This is the halakha not only in a case where one was wealthy either at the time he took the vow or at the time of payment; even if when one took a vow of valuation he was destitute and he became wealthy and again became destitute, he gives the valuation in accordance with the means of a wealthy person.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י״ז ב:ז׳ — Arakhin 17b:7</span></div>
+    <div class="orig">אֲבָל בַּקׇּרְבָּנוֹת אֵינוֹ כֵּן, אֲפִילּוּ מֵת אָבִיו וְהִנִּיחַ לוֹ רִיבּוֹא, אוֹ סְפִינָתוֹ בַּיָּם וּבָאָה לוֹ בְּרִבּוֹאוֹת — אֵין לַהֶקְדֵּשׁ בָּהּ כְּלוּם.</div>
+    <div class="trans" data-when="he">אבל בקרבנות אינו כן — בקרבנות מביא כפי שידו משגת בשעה שמביא את הקרבן. ובערכין: אפילו מת אביו והניח לו עשרת אלפים, או ספינתו בים ובאה לו בעשרות אלפים — אין להקדש בהם כלום: עדיין דנים אותו בהשג יד, ואין לכסף אביו קשר לכך. (הגמרא תבאר בהמשך במה מדובר.)</div>
+    <div class="trans" data-when="en">But with regard to the offerings of a leper that is not so, as the offerings that one brings are determined by his status at the time he brings them. Even if it is common knowledge that his father died and left him an inheritance of ten thousand dinars, or that his ship is at sea and merchandise valued at ten thousand dinars is coming into his possession, the Temple treasury has no share in it. His payment is determined solely by his present situation.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י״ז ב:ח׳ — Arakhin 17b:8</span></div>
+    <div class="orig">גְּמָ׳ עָנִי וְהֶעֱשִׁיר — ״אֲשֶׁר תַּשִּׂיג יַד הַנֹּדֵר״. עָשִׁיר וְהֶעֱנִי — ״עַל פִּי אֲשֶׁר תַּשִּׂיג [יַד הַנֹּדֵר]״.</div>
+    <div class="trans" data-when="he">גמרא: עני והעשיר — מניין שנותן ערך עשיר? ״אשר תשיג יד הנודר״ — ״תשיג״: כפי שידו משגת עכשיו, בשעת התשלום, והוא עשיר. עשיר והעני — מניין? ״על פי אשר תשיג יד הנודר״ (בגירסת רש״י): ההדגשה היא על ״הנודר״ — בשעה שנדר היה עשיר, ולכן משלם כעשיר.</div>
+    <div class="trans" data-when="en">GEMARA: The mishna teaches: If he was destitute when he took the oath and he became wealthy, he gives the valuation appropriate for a wealthy individual. The Gemara explains that this is derived from the verse: “According to the means of him who vowed shall the priest valuate him” (Leviticus 27:8), and in this case he had the means of a wealthy individual when he was ready to give the donation. The mishna further teaches that one who was wealthy and became destitute also gives the valuation as though he was wealthy. The Gemara explains that this is derived from the beginning of the same verse: “According to [al pi] the means of him who vowed shall the priest valuate him.” The phrase al pi serves to emphasize the moment when the person uttered the vow with his mouth [peh], and at that moment he was wealthy.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-6">
+  <h2><span class="badge"><span data-when="he">סוגיה 6</span><span data-when="en">Sugya 6</span></span>
+      <span data-when="he">ר׳ יהודה: ״הוא״ — מתחילתו ועד סופו</span><span data-when="en">R. Yehuda: “he” — from beginning to end</span>
+      <span class="ref">Arakhin 17b:9-18a:4</span></h2>
+  <div class="lead"><span data-when="he">ר׳ יהודה דורש ״ואם מך הוא״ — עני רק מי שבעניותו מתחילתו ועד סופו. שתי קושיות מ״הוא״ במקומות אחרים: במצורע (״ואם דל הוא״) — שם שלושת התנאים דורשים ״בטהרתו״ והולכים אחר קרבן אחד, ו״הוא״ משמש לרבי ולרבנן כשיטתם; ובעדות (״והוא עד״) — שם התורה תלתה בראייה ובהגדה, ו״והוא עד״ מלמד שצריך לייחד את העדים. אין קושיא על ר׳ יהודה.</span><span data-when="en">R. Yehuda expounds “but if he is too poor” — poor only if poor from beginning to end. Two challenges from “he” elsewhere: the leper (“if he is poor”) — there the three tanna’im expound “in his purification” and follow one offering, while “he” serves Rabbi and the Rabbis each by his view; and testimony (“and he is a witness”) — there the Torah made it depend on seeing and telling, and “and he is a witness” teaches the witnesses must be singled out. No difficulty for R. Yehuda.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① טעם ר׳ יהודה: ״ואם מך הוא״ — עני מתחילתו ועד סופו"]:::statement
+  Q1{"② קושיא: אם כן ״ואם דל הוא״ במצורע — גם מתחילתו ועד סופו!"}:::question
+  Q2{"③ וכי תימא הכי נמי? והתנן — מצורע שהעשיר או העני באמצע"}:::question
+  P1["③ ר׳ שמעון: הכל הולך אחר החטאת"]:::proof
+  P2["④ ר׳ יהודה: אחר האשם"]:::proof
+  P3["④ ראב״י: אחר הציפורים"]:::proof
+  A1["⑤ תירוץ: מצורע שונה — שלושתם דרשו ״בטהרתו״"]:::answer
+  S2["⑤ ר׳ שמעון: המכפר — חטאת"]:::statement
+  S3["⑥ ר׳ יהודה: המכשיר — אשם"]:::statement
+  S4["⑥ ראב״י: הגורם טהרה — ציפורים"]:::statement
+  Q3{"⑦ אם כן ״הוא״ במצורע — למה לי?"}:::question
+  A2["⑦ לרבי — כשיטתו, ולרבנן — כשיטתם"]:::answer
+  Q4{"⑧ קושיא: ״והוא עד״ — כשר מתחילתו ועד סופו!"}:::question
+  Q5{"⑨ והתניא: נעשה חתנו, נתחרש, נסתמא, נשתטה — פסול"}:::question
+  P4["⑩ חזר לכשרותו — כשר: כל שתחילתו וסופו בכשרות"]:::proof
+  A3["⑪ תירוץ: שאני עדות — ״או ראה… אם לא יגיד״: בראייה והגדה"]:::answer
+  Q6{"⑪ אם כן ״והוא״ למה לי?"}:::question
+  A4["⑫ השביע סיעה ״אם יודעים אתם״ — לא ייחד עדיו: פטורים"]:::answer
+  C1["⑬ אמר ״כל מי״ — ייחד עדיו: חייבים; אין קושיא על ר׳ יהודה"]:::conclusion
+  S1 -->|אלא מעתה| Q1
+  Q1 -->|וכי תימא| Q2
+  Q2 --> P1
+  Q2 --> P2
+  Q2 --> P3
+  P1 -->|הא איתמר עלה| A1
+  P2 -->|הא איתמר עלה| A1
+  P3 -->|הא איתמר עלה| A1
+  A1 --> S2
+  A1 --> S3
+  A1 --> S4
+  S2 -->|קושיא| Q3
+  S3 -->|קושיא| Q3
+  S4 -->|קושיא| Q3
+  Q3 -->|תירוץ| A2
+  A2 -->|אלא מעתה| Q4
+  Q4 -->|וכי תימא| Q5
+  Q5 -->|אבל| P4
+  P4 -->|שאני התם| A3
+  A3 -->|קושיא| Q6
+  Q6 -->|לכדתניא| A4
+  A4 -->|יכול| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① R. Yehuda’s reason: “if he is too poor” — poor from beginning to end"]:::statement
+  Q1{"② Question: then “if he is poor” for a leper — also beginning to end!"}:::question
+  Q2{"③ And if you say so? The Mishnah — a leper who became rich or poor midway"}:::question
+  P1["③ R. Shimon: everything follows the sin offering"]:::proof
+  P2["④ R. Yehuda: after the guilt offering"]:::proof
+  P3["④ R. Eliezer b. Ya’akov: after the birds"]:::proof
+  A1["⑤ Answer: the leper is different — all three expound “in his purification”"]:::answer
+  S2["⑤ R. Shimon: what atones — the sin offering"]:::statement
+  S3["⑥ R. Yehuda: what makes him fit — the guilt offering"]:::statement
+  S4["⑥ R. Eliezer b. Ya’akov: what purifies — the birds"]:::statement
+  Q3{"⑦ Then why “he” for the leper?"}:::question
+  A2["⑦ For Rabbi — as he holds; for the Rabbis — as they hold"]:::answer
+  Q4{"⑧ Question: “and he is a witness” — fit from beginning to end!"}:::question
+  Q5{"⑨ But the baraita: became his son-in-law, deaf, blind, insane — disqualified"}:::question
+  P4["⑩ Became fit again — qualified: whoever is fit at beginning and end"]:::proof
+  A3["⑪ Answer: testimony differs — “has seen… does not utter”: seeing and telling"]:::answer
+  Q6{"⑪ Then why “and he”?"}:::question
+  A4["⑫ Adjured a crowd “if you know” — did not single out his witnesses: exempt"]:::answer
+  C1["⑬ Said “whoever” — singled them out: liable; no difficulty for R. Yehuda"]:::conclusion
+  S1 -->|if so| Q1
+  Q1 -->|and if you say| Q2
+  Q2 --> P1
+  Q2 --> P2
+  Q2 --> P3
+  P1 -->|it was stated| A1
+  P2 -->|it was stated| A1
+  P3 -->|it was stated| A1
+  A1 --> S2
+  A1 --> S3
+  A1 --> S4
+  S2 -->|question| Q3
+  S3 -->|question| Q3
+  S4 -->|question| Q3
+  Q3 -->|answer| A2
+  A2 -->|if so| Q4
+  Q4 -->|and if you say| Q5
+  Q5 -->|but| P4
+  P4 -->|there it differs| A3
+  A3 -->|question| Q6
+  Q6 -->|as taught| A4
+  A4 -->|one might think| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① מַאי טַעְמָא דְּרַבִּי יְהוּדָה? אָמַר קְרָא: ״וְאִם מָךְ הוּא מֵעֶרְכֶּךָ״ — עַד שֶׁיְּהֵא בְּמָכוּתוֹ מִתְּחִלָּתוֹ וְעַד סוֹפוֹ"]:::statement
+  Q1{"② אֶלָּא מֵעַתָּה, וְאִם ״דַּל הוּא״, הָכִי נָמֵי עַד שֶׁיְּהֵא בְּדַלּוּתוֹ מִתְּחִלָּתוֹ וְעַד סוֹפוֹ"}:::question
+  Q2{"③ וְכִי תֵּימָא הָכִי נָמֵי, וְהָתְנַן: מְצוֹרָע שֶׁהֵבִיא קׇרְבְּנוֹתָיו עָנִי וְהֶעֱשִׁיר, עָשִׁיר וְהֶעֱנִי"}:::question
+  P1["③ הַכֹּל הוֹלֵךְ אַחַר חַטָּאת, דִּבְרֵי רַבִּי שִׁמְעוֹן"]:::proof
+  P2["④ רַבִּי יְהוּדָה אוֹמֵר: הַכֹּל הוֹלֵךְ אַחַר אָשָׁם"]:::proof
+  P3["④ רַבִּי אֱלִיעֶזֶר בֶּן יַעֲקֹב אוֹמֵר: הַכֹּל הוֹלֵךְ אַחַר צִפֳּרִים"]:::proof
+  A1["⑤ הָא אִתְּמַר עֲלַהּ … וּשְׁלׇשְׁתָּן מִקְרָא אֶחָד דָּרְשׁוּ, ״אֲשֶׁר לֹא תַשִּׂיג יָדוֹ בְּטׇהֳרָתוֹ״"]:::answer
+  S2["⑤ רַבִּי שִׁמְעוֹן סָבַר: דָּבָר הַמְכַפֵּר, מַאי נִיהוּ — חַטָּאת"]:::statement
+  S3["⑥ וְרַבִּי יְהוּדָה סָבַר: דָּבָר הַמַּכְשִׁיר, וּמַאי נִיהוּ — אָשָׁם"]:::statement
+  S4["⑥ רַבִּי אֱלִיעֶזֶר בֶּן יַעֲקֹב סָבַר: הַגּוֹרֵם לוֹ טׇהֳרָה, וּמַאי נִיהוּ — צִיפֳּרִים"]:::statement
+  Q3{"⑦ וְאֶלָּא ״הוּא״ לְמָה לִי"}:::question
+  A2["⑦ לְרַבִּי — כִּדְאִית לֵיהּ, וּלְרַבָּנַן — כִּדְאִית לְהוּ"]:::answer
+  Q4{"⑧ אֶלָּא מֵעַתָּה, ״וְהוּא עֵד״, עַד שֶׁיְּהֵא כָּשֵׁר מִתְּחִלָּתוֹ וְעַד סוֹפוֹ"}:::question
+  Q5{"⑨ וְהָא תַּנְיָא: הָיָה יוֹדֵעַ לוֹ בְּעֵדוּת עַד שֶׁלֹּא נַעֲשָׂה חֲתָנוֹ, וְנַעֲשָׂה חֲתָנוֹ … הֲרֵי זֶה פָּסוּל"}:::question
+  P4["⑩ זֶה הַכְּלָל: כֹּל שֶׁתְּחִילָּתוֹ וְסוֹפוֹ בְּכַשְׁרוּת — כָּשֵׁר"]:::proof
+  A3["⑪ שָׁאנֵי הָתָם … בִּרְאִיָּיה וְהַגָּדָה תְּלָא רַחְמָנָא מִילְּתָא, וְהָא אִיכָּא"]:::answer
+  Q6{"⑪ וְאֶלָּא ״וְהוּא״ לְמָה לִי"}:::question
+  A4["⑫ רָאָה סִיאָה שֶׁל בְּנֵי אָדָם עוֹמְדִין … תַּלְמוּד לוֹמַר ״וְהוּא עֵד״, וַהֲרֵי לֹא יִיחֵד עֵידָיו"]:::answer
+  C1["⑬ יָכוֹל אֲפִילּוּ אָמַר ״כׇּל מִי״? תַּלְמוּד לוֹמַר ״וְהוּא עֵד״, וַהֲרֵי יִיחֵד עֵידָיו"]:::conclusion
+  S1 -->|אלא מעתה| Q1
+  Q1 -->|וכי תימא| Q2
+  Q2 --> P1
+  Q2 --> P2
+  Q2 --> P3
+  P1 -->|הא איתמר עלה| A1
+  P2 -->|הא איתמר עלה| A1
+  P3 -->|הא איתמר עלה| A1
+  A1 --> S2
+  A1 --> S3
+  A1 --> S4
+  S2 -->|קושיא| Q3
+  S3 -->|קושיא| Q3
+  S4 -->|קושיא| Q3
+  Q3 -->|תירוץ| A2
+  A2 -->|אלא מעתה| Q4
+  Q4 -->|וכי תימא| Q5
+  Q5 -->|אבל| P4
+  P4 -->|שאני התם| A3
+  A3 -->|קושיא| Q6
+  Q6 -->|לכדתניא| A4
+  A4 -->|יכול| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין י״ז ב:ט׳ — Arakhin 17b:9</span></div>
+    <div class="orig">רַבִּי יְהוּדָה אוֹמֵר: אֲפִילּוּ עָנִי וְהֶעֱשִׁיר וְחָזַר וְהֶעֱנִי — נוֹתֵן עֵרֶךְ עָשִׁיר. מַאי טַעְמָא דְּרַבִּי יְהוּדָה? אָמַר קְרָא: ״וְאִם מָךְ הוּא מֵעֶרְכֶּךָ״ — עַד שֶׁיְּהֵא בְּמָכוּתוֹ מִתְּחִלָּתוֹ וְעַד סוֹפוֹ.</div>
+    <div class="trans" data-when="he">ר׳ יהודה אומר: אפילו עני והעשיר וחזר והעני — נותן ערך עשיר. מה טעמו? אמר הפסוק ״ואם מך הוא מערכך״ — ״הוא״: עד שיהא במכותו (בעניותו) מתחילתו ועד סופו. וכיון שבאמצע נעשה עשיר, אינו עני מתחילה ועד סוף — ולכן משלם כעשיר.</div>
+    <div class="trans" data-when="en">§ The mishna teaches that Rabbi Yehuda says: Even if one made a valuation when he was destitute and he became wealthy and again became destitute, he gives the valuation according to the means of a wealthy person. The Gemara asks: What is the reasoning of Rabbi Yehuda? The verse states: “But if he is too poor for your valuation” (Leviticus 27:8). The word order serves to emphasize “he,” which indicates that he is considered poor only if he remains in his state of poverty from his beginning until his end of involvement with the vow.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין י״ז ב:י׳ — Arakhin 17b:10</span></div>
+    <div class="orig">אֶלָּא מֵעַתָּה, וְאִם ״דַּל הוּא״, הָכִי נָמֵי עַד שֶׁיְּהֵא בְּדַלּוּתוֹ מִתְּחִלָּתוֹ וְעַד סוֹפוֹ!</div>
+    <div class="trans" data-when="he">אם כן, ״ואם דל הוא״ שנאמר במצורע — שאם אינו יכול להביא קרבנות של עשיר מביא כעני — גם כן: עד שיהא בדלותו מתחילתו ועד סופו!</div>
+    <div class="trans" data-when="en">The Gemara objects: If that is so, then when the verse similarly states with regard to a destitute leper: “And if he is poor” (Leviticus 14:21), so too, Rabbi Yehuda should maintain that he is considered poor only if he is in his state of poverty from his beginning until his end of bringing the leper’s offering, but if he was wealthy in between he should be obligated to bring the offering of a wealthy individual, even if he is now poor.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין י״ז ב:י״א — Arakhin 17b:11</span></div>
+    <div class="orig">וְכִי תֵּימָא הָכִי נָמֵי, וְהָתְנַן: מְצוֹרָע שֶׁהֵבִיא קׇרְבְּנוֹתָיו עָנִי וְהֶעֱשִׁיר, עָשִׁיר וְהֶעֱנִי — הַכֹּל הוֹלֵךְ אַחַר חַטָּאת, דִּבְרֵי רַבִּי שִׁמְעוֹן.</div>
+    <div class="trans" data-when="he">ואם תאמר שאכן כך — שאם התעשר המצורע באמצע, אף שחזר והעני, יביא קרבן עשיר — הרי שנינו במשנה: מצורע שהביא חלק מקרבנותיו כשהיה עני והעשיר, או עשיר והעני — הכל הולך אחר החטאת: לפי מצבו כשהביא את החטאת יביא את שאר קרבנותיו. דברי ר׳ שמעון.</div>
+    <div class="trans" data-when="en">And if you would say that indeed, this is the halakha, but didn’t we learn in a mishna (Nega’im 14:11): With regard to a leper who brought his offerings when he was destitute, and subsequently became wealthy, or he brought his offerings when he was wealthy and then became destitute, everything follows the sin offering that the leper brings. If he was wealthy when he brought the sin offering he brings the burnt offering of a wealthy individual; if he was destitute when he brought the sin offering he brings the burnt offering of a destitute individual. This is the statement of Rabbi Shimon.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין י״ז ב:י״ב — Arakhin 17b:12</span></div>
+    <div class="orig">רַבִּי יְהוּדָה אוֹמֵר: הַכֹּל הוֹלֵךְ אַחַר אָשָׁם, וְתַנְיָא, רַבִּי אֱלִיעֶזֶר בֶּן יַעֲקֹב אוֹמֵר: הַכֹּל הוֹלֵךְ אַחַר צִפֳּרִים!</div>
+    <div class="trans" data-when="he">ר׳ יהודה אומר: הכל הולך אחר האשם. ובברייתא: ר׳ אליעזר בן יעקב אומר: הכל הולך אחר הציפורים (שתי הציפורים שכל מצורע מביא). כלומר, לכל הדעות, גם אם מצבו השתנה באמצע, ממשיך להביא כפי שהתחיל — ולא כפי שר׳ יהודה דורש ״הוא״.</div>
+    <div class="trans" data-when="en">Rabbi Yehuda says: Everything, i.e., the sin offering and the burnt offering, follows his status at the time the leper’s guilt offering is brought. And it is taught in a baraita that Rabbi Eliezer ben Ya’akov says: Everything follows the offering of the birds, which are brought by the leper seven days earlier as part of his purification process. Clearly, everyone agrees that one brings the offerings of the destitute even if he is not destitute from the beginning until the end of the process.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין י״ז ב:י״ג — Arakhin 17b:13</span></div>
+    <div class="orig">הָא אִתְּמַר עֲלַהּ, אָמַר רַב יְהוּדָה אָמַר רַב: וּשְׁלׇשְׁתָּן מִקְרָא אֶחָד דָּרְשׁוּ, ״אֲשֶׁר לֹא תַשִּׂיג יָדוֹ בְּטׇהֳרָתוֹ״. רַבִּי שִׁמְעוֹן סָבַר: דָּבָר הַמְכַפֵּר, מַאי נִיהוּ — חַטָּאת.</div>
+    <div class="trans" data-when="he">כבר נאמר על כך — שמצורע שונה: אמר רב יהודה אמר רב: שלושתם דרשו פסוק אחד — ״אשר לא תשיג ידו בטהרתו״. מה פירוש ״בטהרתו״? ר׳ שמעון סובר: הדבר המכפר — ומהו? החטאת, שמכפרת על העבירה שבגללה לקה בצרעת; ולכן השג ידו תלוי בחטאת.</div>
+    <div class="trans" data-when="en">The Gemara explains: It was stated with regard to this dispute that Rav Yehuda says that Rav says: And all three of these tanna’im derived their opinions from one verse, which deals with the destitute leper: “This is the law of him in whom is the mark of leprosy, whose means do not suffice for that which pertains to his purification” (Leviticus 14:32). Rabbi Shimon holds: The individual’s status depends on an item that atones, and what is it? The sin offering.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין י״ז ב:י״ד — Arakhin 17b:14</span></div>
+    <div class="orig">וְרַבִּי יְהוּדָה סָבַר: דָּבָר הַמַּכְשִׁיר, וּמַאי נִיהוּ — אָשָׁם. רַבִּי אֱלִיעֶזֶר בֶּן יַעֲקֹב סָבַר: הַגּוֹרֵם לוֹ טׇהֳרָה, וּמַאי נִיהוּ — צִיפֳּרִים.</div>
+    <div class="trans" data-when="he">ור׳ יהודה סובר: הדבר המכשיר — ומהו? האשם, שאחריו יכול להיכנס למקדש ולאכול קדשים. ור׳ אליעזר בן יעקב סובר: הגורם לו טהרה — ומהו? הציפורים. הרי שמצורע שונה, מכוח הפסוק ״בטהרתו״.</div>
+    <div class="trans" data-when="en">And Rabbi Yehuda holds: His status depends on an item that renders him fit to enter the Temple and eat consecrated food, and what is it? The guilt offering. Rabbi Eliezer ben Ya’akov holds: His status depends on that which causes him ritual purity, and what is it? The sacrificial birds, as the rite of the birds partially purifies him and enables him to bring the rest of his offerings and to complete his purification process. If so, in the particular case of a leper bringing his own offerings, it is a Torah edict that one does not need to be destitute throughout the entire process, which is why, with regard to one who takes a vow to bring the offerings of a leper, Rabbi Yehuda does not derive from the verse: “And if he is poor,” that he is considered poor only if he is in a state of poverty from the beginning, i.e., when he takes the vow, until the end, i.e., when he fulfills it.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין י״ז ב:ט״ו — Arakhin 17b:15</span></div>
+    <div class="orig">וְאֶלָּא ״הוּא״ לְמָה לִי? לְרַבִּי — כִּדְאִית לֵיהּ, וּלְרַבָּנַן — כִּדְאִית לְהוּ.</div>
+    <div class="trans" data-when="he">אם כן, ״הוא״ (״ואם דל הוא״) במצורע — למה לי? לרבי — כשיטתו, ולרבנן — כשיטתם: כפי שלמדנו בראש העמוד, רבי ממעט בו עשיר שנדר להביא קרבנות מצורע עני — שמביא קרבן עשיר; ורבנן ממעטים בו עני שנדר להביא קרבנות מצורע עשיר — שמביא קרבן עשיר.</div>
+    <div class="trans" data-when="en">But in that case why do I need the exclusion in the verse: “And if he is poor”? The Gemara answers: According to Rabbi Yehuda HaNasi, it is necessary in accordance with his opinion stated earlier, that it serves to exclude a wealthy individual who vows to provide the offering of a destitute leper, i.e., he must bring the offering of a wealthy individual. And according to the Rabbis, it is necessary in accordance with their opinion, that it serves to exclude a destitute individual who vows to provide the offering of the wealthy leper, and he must bring the offering of a wealthy individual.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין י״ז ב:ט״ז — Arakhin 17b:16</span></div>
+    <div class="orig">אֶלָּא מֵעַתָּה, ״וְהוּא עֵד״, עַד שֶׁיְּהֵא כָּשֵׁר מִתְּחִלָּתוֹ וְעַד סוֹפוֹ!</div>
+    <div class="trans" data-when="he">קושיא נוספת על דרשת ״הוא״ של ר׳ יהודה: אם כן, ״והוא עד״ (בעדות) — עד שיהא העד כשר מתחילתו ועד סופו!</div>
+    <div class="trans" data-when="en">The Gemara objects: If that is so, that Rabbi Yehuda maintains that the phrase: “And if he is poor,” teaches that one is classified as destitute only if he is destitute from beginning to end, he should similarly derive from a verse that deals with testimony: “And he is a witness, whether he has seen or known, if he does not utter it, then he shall bear his iniquity” (Leviticus 5:1), that this applies only if the witness is fit to testify from his beginning, when he obtained the information about which he is testifying, until his end, when he testifies.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">9</span> <span class="ref">ערכין י״ז ב:י״ז — Arakhin 17b:17</span></div>
+    <div class="orig">וְכִי תֵּימָא הָכִי נָמֵי, וְהָא תַּנְיָא: הָיָה יוֹדֵעַ לוֹ בְּעֵדוּת עַד שֶׁלֹּא נַעֲשָׂה חֲתָנוֹ, וְנַעֲשָׂה חֲתָנוֹ, פִּקֵּחַ וְנִתְחָרֵשׁ, פָּתוּחַ וְנִסְתַּמֵּא, שָׁפוּי וְנִשְׁתַּטָּה — הֲרֵי זֶה פָּסוּל. אֲבָל הָיָה יוֹדֵעַ לוֹ עֵדוּת עַד שֶׁלֹּא נַעֲשָׂה חֲתָנוֹ, וְנַעֲשָׂה חֲתָנוֹ,</div>
+    <div class="trans" data-when="he">ואם תאמר שאכן כך — והרי שנינו בברייתא: היה יודע עדות לאדם לפני שנעשה חתנו, ונעשה חתנו (ועכשיו הם קרובים); או פיקח ונתחרש; פתוח (רואה) ונסתמא; שפוי ונשתטה — הרי זה פסול להעיד. אבל היה יודע לו עדות לפני שנעשה חתנו, ונעשה חתנו,</div>
+    <div class="trans" data-when="en">And if you would say that indeed, that is the halakha with regard to the qualification of a witness, but isn’t it taught in a baraita: If someone knew testimony about another before he, the one who knew the testimony, became the other’s son-in-law, and then he became his son-in-law; or when he was able to hear, and then he became a deaf-mute; or when he could see, and he subsequently became blind; or while he was halakhically competent, and he then became an imbecile; in all these cases, he is disqualified from testifying. But if someone knew testimony about another before he became his son-in-law, and he then became his son-in-law,</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">10</span> <span class="ref">ערכין י״ח א:א׳ — Arakhin 18a:1</span></div>
+    <div class="orig">וְאַחַר כָּךְ מֵתָה בִּתּוֹ, פִּקֵּחַ וְנִתְחָרֵשׁ וְחָזַר וְנִתְפַּקֵּחַ, פָּתוּחַ וְנִסְתַּמֵּא וְאַחַר כָּךְ נִתְפַּתֵּחַ, שָׁפוּי וְנִשְׁתַּטָּה וְחָזַר וְנִשְׁתַּפָּה — כָּשֵׁר. זֶה הַכְּלָל: כֹּל שֶׁתְּחִילָּתוֹ וְסוֹפוֹ בְּכַשְׁרוּת — כָּשֵׁר.</div>
+    <div class="trans" data-when="he">ואחר כך מתה בתו (אשתו), כך שאינו חתנו עוד; או פיקח ונתחרש וחזר ונתפקח; פתוח ונסתמא וחזר ונתפתח; שפוי ונשתטה וחזר ונשתפה — כשר להעיד. זה הכלל: כל שתחילתו וסופו בכשרות — כשר, אף שבאמצע היה פסול. רואים שלא כר׳ יהודה!</div>
+    <div class="trans" data-when="en">and afterward his wife, who was the daughter of the father-in-law, died, which means that the witness is no longer related to the party involved; or when he was able to hear, and then became a deaf-mute, and again became able to hear; or when he could see, and subsequently became blind, and afterward could see again; or when he was halakhically competent, and then became an imbecile, and again became halakhically competent; in all these cases he is fit to testify.This is the principle: Any individual whose beginning and end is in a state of qualification to serve as a witness is qualified to testify, even if he was unfit in the interim. Evidently, it is not derived from the verse: “And he is a witness,” that the witness must be fit from the beginning to the end.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">11</span> <span class="ref">ערכין י״ח א:ב׳ — Arakhin 18a:2</span></div>
+    <div class="orig">שָׁאנֵי הָתָם, דְּאָמַר קְרָא: ״אוֹ רָאָה... אִם לֹא יַגִּיד״, בִּרְאִיָּיה וְהַגָּדָה תְּלָא רַחְמָנָא מִילְּתָא, וְהָא אִיכָּא. וְאֶלָּא ״וְהוּא״ לְמָה לִי?</div>
+    <div class="trans" data-when="he">שונה עדות, שאמר הפסוק ״או ראה… אם לא יגיד״ — בראייה ובהגדה תלתה התורה את הדבר: אם בשתי הנקודות האלה — כשראה וכשמגיד בבית דין — הוא כשר, אין זה משנה שבאמצע היה פסול; וכך היה בכל המקרים בברייתא. אם כן, ״והוא״ — למה לי? משמע שבא למעט משהו.</div>
+    <div class="trans" data-when="en">The Gemara explains: The halakha is different there, with regard to testimony, as the verse states: “He is a witness, whether he has seen…if he does not utter” (Leviticus 5:1). This formulation indicates that the Merciful One renders the matter of testimony dependent on seeing and recounting the content of his testimony. And in this instance there is both valid seeing and valid recounting, despite the fact that the witness was disqualified in the interim. The Gemara asks: But if so, why do I need the exclusion of the verse: “And he is a witness”?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">12</span> <span class="ref">ערכין י״ח א:ג׳ — Arakhin 18a:3</span></div>
+    <div class="orig">לְכִדְתַנְיָא: רָאָה סִיאָה שֶׁל בְּנֵי אָדָם עוֹמְדִין, וְעֵידָיו בֵּינֵיהֶן, וְאָמַר ״מַשְׁבִּיעַנִי עֲלֵיכֶם אִם יוֹדְעִים אַתֶּם לִי עֵדוּת שֶׁתָּבוֹאוּ וּתְעִידוּנִי״, יָכוֹל יְהוּ חַיָּיבִין? תַּלְמוּד לוֹמַר ״וְהוּא עֵד״, וַהֲרֵי לֹא יִיחֵד עֵידָיו.</div>
+    <div class="trans" data-when="he">לכדתניא: ראה קבוצה של בני אדם עומדים ועדיו ביניהם, ואמר: ״משביע אני עליכם, אם יודעים אתם לי עדות, שתבואו ותעידוני״. (עד שיודע עדות ואינו מגיד עובר; ואם נשבעו העדים שאינם יודעים ושיקרו — חייבים קרבן שבועת העדות.) יכול יהיו חייבים? תלמוד לומר ״והוא עד״ — והרי לא ייחד את עדיו: השביע את כולם יחד, ולכן העדים פטורים.</div>
+    <div class="trans" data-when="en">The Gemara answers: The limiting clause is necessary for that which is taught in a baraita: If someone saw a crowd of people standing, and his witnesses were among them, and he said: I hereby administer an oath to you, if you know any testimony relating to me, that you will come and testify for me, one might have thought that this form of address suffices to single out the witnesses. This would mean that if the witnesses take a false oath that they do not know testimony with regard to the person who addressed them, they would be obligated to bring an offering of an oath of testimony. Therefore, the verse states: “And he is a witness,” to emphasize that the offering applies only to one who is singled out as a witness, and in this case the individual did not single out his witnesses, as he addressed a whole crowd of people. Consequently, the witnesses are exempt.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">13</span> <span class="ref">ערכין י״ח א:ד׳ — Arakhin 18a:4</span></div>
+    <div class="orig">יָכוֹל אֲפִילּוּ אָמַר ״כׇּל מִי״? תַּלְמוּד לוֹמַר ״וְהוּא עֵד״, וַהֲרֵי יִיחֵד עֵידָיו.</div>
+    <div class="trans" data-when="he">יכול אפילו אמר ״כל מי שיודע לי עדות — יבוא ויעיד״, יהיו פטורים? תלמוד לומר ״והוא עד״ — והרי ייחד עדיו: מלשונו ברור שהשביע רק את היודעים לו עדות, ולכן חייבים. שוב — אין קושיא על ר׳ יהודה.</div>
+    <div class="trans" data-when="en">The baraita continues: One might have thought that even if this individual said to the crowd: I adjure whoever knows testimony relating to me that he will come and testify for me, that even in the case of this more specific address the witnesses are likewise exempt from the offering of an oath of testimony. Therefore, the verse states: “And he is a witness,” and by clarifying his appeal the individual did single out his witnesses. Consequently, in this situation the witnesses would be obligated to bring the offering.</div>
+  </div>
+</section>
+
+  <footer>
+    <span data-when="he">נבנה ממקור ספריא (Sefaria) · מהדורת William Davidson · המפה היא סיכום לימודי ואינה תחליף ללימוד המקור</span>
+    <span data-when="en">Built from Sefaria · William Davidson Edition · this map is a study aid, not a substitute for the source</span>
+  </footer>
+</div>
+
+<button class="report-pill" type="button" data-feedback-path="/feedback"></button>
+<div class="report-modal" role="dialog" aria-modal="true">
+  <div class="report-dialog">
+    <button class="report-close" type="button" aria-label="close">×</button>
+    <iframe title="report a correction" src="about:blank"></iframe>
+  </div>
+</div>
+
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad:false, securityLevel:'loose', theme:'base',
+    themeVariables:{ fontFamily:'Frank Ruhl Libre, Heebo, serif', fontSize:'15px' },
+    flowchart:{ htmlLabels:true, useMaxWidth:true, curve:'basis', nodeSpacing:45, rankSpacing:55 }
+  });
+
+  const meta = (n) => document.querySelector('meta[name="' + n + '"]')?.content || '';
+  // page language defaults from the URL's trailing /he|/en leaf (ADR 0006), else he.
+  let pageLang = ((location.pathname.match(/\/(he|en)\/?$/i) || [])[1] || 'he').toLowerCase();
+
+  const LABELS = {
+    he:{ showOrig:'הצג ארמית (מקור) ⇄', showMeaning:'הצג עברית ⇄', report:'דווחו על טעות' },
+    en:{ showOrig:'Show Aramaic (source) ⇄', showMeaning:'Show English ⇄', report:'Report a correction' }
+  };
+
+  let _seq = 0;
+  async function renderChart(chart){
+    const view = chart.dataset.view || 'meaning';            // 'meaning' | 'original'
+    const lang = view === 'original' ? 'ar' : pageLang;
+    const holder = chart.querySelector('.src-' + lang) || chart.querySelector('.src-he');
+    const target = chart.querySelector('.mermaid-target');
+    if(!holder || !target) return;
+    try{
+      const { svg, bindFunctions } = await mermaid.render('mm' + (_seq++), holder.textContent.trim());
+      target.innerHTML = svg;
+      if(bindFunctions) bindFunctions(target);              // overview click→section links
+    }catch(e){
+      target.innerHTML = '<pre style="color:#b91c1c;direction:ltr;text-align:left">Mermaid error: ' + (e && e.message || e) + '</pre>';
+    }
+    target.style.direction = (lang === 'en') ? 'ltr' : 'rtl';
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn) btn.textContent = (view === 'original') ? LABELS[pageLang].showMeaning : LABELS[pageLang].showOrig;
+  }
+
+  function applyPageLang(){
+    // page language is path-driven (/he|/en) at load — no on-page switch.
+    document.documentElement.lang = pageLang;
+    document.documentElement.dir = (pageLang === 'he') ? 'rtl' : 'ltr';
+    document.body.dataset.lang = pageLang;
+    const rp = document.querySelector('.report-pill');
+    if(rp) rp.textContent = LABELS[pageLang].report;
+    for(const chart of document.querySelectorAll('.chart')) renderChart(chart);
+  }
+
+  // wire per-chart toggles (only charts that actually carry an Aramaic source)
+  for(const chart of document.querySelectorAll('.chart')){
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn && chart.querySelector('.src-ar')){
+      btn.addEventListener('click', () => {
+        chart.dataset.view = (chart.dataset.view === 'original') ? 'meaning' : 'original';
+        renderChart(chart);
+      });
+    } else if(btn){ btn.remove(); }   // e.g. the overview has no Aramaic original
+  }
+
+  // report-a-correction modal (iframe lazy-loaded; ref from metadata, lang = page lang;
+  // embed=1 signals the site to render /feedback in chrome-free embed mode for the modal)
+  const pill = document.querySelector('.report-pill');
+  const modal = document.querySelector('.report-modal');
+  if(pill && modal){
+    const frame = modal.querySelector('iframe');
+    const base = pill.dataset.feedbackPath || '/feedback';
+    const open = () => {
+      const ref = encodeURIComponent(meta('gemara-map:sefaria-ref'));
+      frame.src = base + '?ref=' + ref + '&lang=' + pageLang + '&embed=1';
+      modal.classList.add('open');
+    };
+    const close = () => { modal.classList.remove('open'); frame.src = 'about:blank'; };
+    pill.addEventListener('click', open);
+    modal.addEventListener('click', (e) => { if(e.target === modal) close(); });
+    modal.querySelector('.report-close')?.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape') close(); });
+  }
+
+  applyPageLang();
+</script>
+
+
+<style id="xref-crosslink-style">
+  /* Cross-link: shapes <-> their reference entries + mobile toggle visibility.
+     Behavior layered on the existing circled-numeral (①) <-> .num correspondence;
+     no authored-content change. */
+  section.sugya .chart .node,
+  section.sugya .chart .node * { cursor: pointer; }
+  section.sugya .quote > div:first-child { cursor: pointer; }
+  section.sugya .quote > div:first-child:hover .ref { text-decoration: underline; }
+  /* On touch devices the meaning<->original toggle should stay faint/translucent
+     (like the "report a correction" pill), not solid. The template bumps it to
+     full opacity on :hover/:focus — which a tap latches on mobile, leaving it
+     stuck opaque — so pin it transparent and neutralize that bump here. */
+  @media (hover: none) {
+    .chart .lang-toggle,
+    .chart .lang-toggle:hover,
+    .chart .lang-toggle:focus,
+    .chart .lang-toggle:focus-visible {
+      opacity: .55;
+      color: var(--ink-2);
+      border-color: var(--border);
+    }
+  }
+  @keyframes xref-cite-flash {
+    0%   { background: #fde68a; }
+    100% { background: transparent; }
+  }
+  .xref-flash-cite { animation: xref-cite-flash 1.3s ease-out; border-radius: 4px; }
+  @keyframes xref-node-flash {
+    0%, 100% { filter: none; }
+    35%      { filter: drop-shadow(0 0 0.5rem #d97706); }
+  }
+  .xref-flash-node { animation: xref-node-flash 1.2s ease-out; }
+  @media (prefers-reduced-motion: reduce) {
+    .xref-flash-cite, .xref-flash-node { animation: none; }
+  }
+</style>
+<script id="xref-crosslink">
+(function () {
+  // Circled numerals ①..⑳ (U+2460..U+2473) -> 1..20
+  var CIRCLED = {};
+  for (var i = 0; i < 20; i++) CIRCLED[String.fromCharCode(0x2460 + i)] = i + 1;
+
+  function numFromText(t) {
+    if (!t) return null;
+    for (var i = 0; i < t.length; i++) {
+      if (CIRCLED[t.charAt(i)] != null) return CIRCLED[t.charAt(i)];
+    }
+    return null;
+  }
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function scrollToEl(el) {
+    if (el) el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }
+  function flash(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.getBoundingClientRect();   // restart the animation
+    el.classList.add(cls);
+    setTimeout(function () { el.classList.remove(cls); }, 1400);
+  }
+  function nodeAncestor(chart, target) {
+    var el = target;
+    while (el && el !== chart) {
+      if (el.classList && el.classList.contains('node')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function findNode(chart, n) {
+    var ns = chart.querySelectorAll('.node');
+    for (var i = 0; i < ns.length; i++) {
+      if (numFromText(ns[i].textContent) === n) return ns[i];
+    }
+    return null;
+  }
+  function findQuote(sec, n) {
+    var qs = sec.querySelectorAll('.quote');
+    for (var i = 0; i < qs.length; i++) {
+      var b = qs[i].querySelector('.num');
+      if (b && parseInt(b.textContent, 10) === n) return qs[i];
+    }
+    return null;
+  }
+  function selectionInside(el) {
+    var s = window.getSelection && window.getSelection();
+    return !!(s && !s.isCollapsed && s.anchorNode && el.contains(s.anchorNode));
+  }
+  function isToggle(t) { return !!(t && t.closest && t.closest('.lang-toggle')); }
+
+  function wire(sec) {
+    var chart = sec.querySelector('.chart');
+    if (!chart || chart.getAttribute('data-xref') === '1') return;
+    chart.setAttribute('data-xref', '1');
+
+    // Shape -> citation. Delegated on the stable .chart container, so it
+    // survives the meaning<->original re-render with no re-binding. Pointer
+    // events + a tap test (ignore drags/scrolls) make it work for touch as
+    // well as mouse — plain `click` does not fire on SVG nodes in iOS Safari.
+    function go(node) {
+      if (!node) return;
+      var n = numFromText(node.textContent);
+      if (n == null) return;
+      var q = findQuote(sec, n);
+      if (q) { scrollToEl(q); flash(q, 'xref-flash-cite'); }
+    }
+    if (window.PointerEvent) {
+      var sx = 0, sy = 0, moved = false, downNode = null;
+      chart.addEventListener('pointerdown', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        downNode = nodeAncestor(chart, e.target);
+        sx = e.clientX; sy = e.clientY; moved = false;
+      }, true);
+      chart.addEventListener('pointermove', function (e) {
+        if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) moved = true;
+      }, true);
+      chart.addEventListener('pointerup', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        var up = nodeAncestor(chart, e.target);
+        if (!moved && up && up === downNode) go(up);
+        downNode = null;
+      }, true);
+      chart.addEventListener('pointercancel', function () { downNode = null; });
+    } else {
+      chart.addEventListener('click', function (e) {
+        if (isToggle(e.target)) return;
+        go(nodeAncestor(chart, e.target));
+      });
+    }
+
+    // Citation head line (number badge + ref) -> its shape. Delegated on the
+    // section; body text (orig/translation) stays selectable. `click` is fine
+    // here — the head line is ordinary HTML, which taps fine on mobile.
+    sec.addEventListener('click', function (e) {
+      var quote = e.target.closest && e.target.closest('.quote');
+      if (!quote) return;
+      var head = quote.firstElementChild;
+      if (!head || !head.contains(e.target)) return;   // clicked the body text
+      if (selectionInside(head)) return;
+      var b = head.querySelector('.num');
+      if (!b) return;
+      var n = parseInt(b.textContent, 10);
+      if (isNaN(n)) return;
+      var node = findNode(chart, n);
+      if (node) { scrollToEl(node); flash(node, 'xref-flash-node'); }
+    });
+  }
+
+  function start() {
+    var secs = document.querySelectorAll('section.sugya');
+    for (var i = 0; i < secs.length; i++) wire(secs[i]);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
+</script>
+
+</body>
+</html>
