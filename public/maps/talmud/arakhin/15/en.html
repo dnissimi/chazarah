@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<!--
+  gemara-map template — bilingual (HE⇄EN), site-aligned, self-describing.
+  Fill the placeholders and write the result as one self-contained .html file
+  that serves both /he and /en (ADR 0006: client JS defaults from the URL leaf).
+
+  TWO orthogonal toggles:
+   - page HE⇄EN (whole page): the authored layer — node "meaning" labels, the
+     citation translation column, and all chrome. Default from the URL's trailing
+     /he|/en (fallback he); also flips <html lang>/dir.
+   - per-chart meaning⇄original: flips that chart's node labels to the VERBATIM
+     Aramaic original (available on both language pages).
+  ⇒ each sugya chart carries THREE graph sources: src-he, src-en, src-ar.
+
+  Placeholders:
+    META          -> the gemara-map: <meta> block + <meta name="description"> (he blurb).
+    TITLE         -> structural <title> (Hebrew).
+    TITLE_HE / TITLE_EN, SUBTITLE_HE / SUBTITLE_EN, TAKEAWAY_HE / TAKEAWAY_EN.
+    OVERVIEW      -> overview <section> (src-he + src-en, no toggle) or "" for a single sugya.
+    SECTIONS      -> one sugya section per sugya (see SKILL.md for the shape).
+    FEEDBACK      -> the report-a-correction pill+modal markup, or "" when no feedback_path.
+  (All written WITHOUT the double-brace tokens in this comment on purpose, so a
+  global string-replace won't match here. The live tokens appear once below.)
+-->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מפת הסוגיא — ערכין ט״ו</title>
+<meta name="description" content="המשנה: המוציא שם רע משלם מאה — כפליים מאונס ומפתה — כי האומר בפיו חמור מהעושה מעשה, וגזר הדין במדבר נחתם רק על לשון הרע של המרגלים. משם פותחת הגמרא בריכוז מימרות על לשון הרע: עשרת הניסיונות; חומרתו (נגעים, כפירה בעיקר, כנגד שלוש העבירות החמורות, הורג שלושה, ממית כחץ); תקנתו (תורה וענווה); גדריו (רק כשנאמר בלשון רעה; בפני בעליו או בפני שלושה — לא); ושגם שבח עלול להביא לגנות.">
+<meta name="gemara-map:corpus" content="talmud">
+<meta name="gemara-map:book" content="arakhin">
+<meta name="gemara-map:location" content="15">
+<meta name="gemara-map:sefaria-ref" content="Arakhin 15">
+<meta name="gemara-map:topic-he" content="חומרת לשון הרע וגדריו">
+<meta name="gemara-map:topic-en" content="The gravity and bounds of slander">
+<meta name="gemara-map:title-he" content="מפת הסוגיא — ערכין ט״ו">
+<meta name="gemara-map:title-en" content="Sugya map — Arakhin 15">
+<meta name="gemara-map:blurb-he" content="המשנה: המוציא שם רע משלם מאה — כפליים מאונס ומפתה — כי האומר בפיו חמור מהעושה מעשה, וגזר הדין במדבר נחתם רק על לשון הרע של המרגלים. משם פותחת הגמרא בריכוז מימרות על לשון הרע: עשרת הניסיונות; חומרתו (נגעים, כפירה בעיקר, כנגד שלוש העבירות החמורות, הורג שלושה, ממית כחץ); תקנתו (תורה וענווה); גדריו (רק כשנאמר בלשון רעה; בפני בעליו או בפני שלושה — לא); ושגם שבח עלול להביא לגנות.">
+<meta name="gemara-map:blurb-en" content="The Mishnah: a defamer pays one hundred — twice a rapist or seducer — because speaking is worse than doing, and the wilderness decree was sealed only for the spies’ slander. From there the Gemara opens its concentration of sayings on lashon hara: the ten trials; its gravity (leprous marks, denying God, equal to the three cardinal sins, kills three, kills like an arrow); its remedy (Torah and humility); its bounds (only when said maliciously; not before its subject or before three); and that even praise can lead to disparagement.">
+<meta name="gemara-map:sugya-count" content="6">
+<meta name="gemara-map:languages" content="he,en">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=David+Libre:wght@400;500;700&family=Frank+Ruhl+Libre:wght@400;500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* bone palette — aligned to the Chazarah site (src/styles/global.css) */
+    --bg:#f1ece2; --ink:#1c1815; --ink-2:#574f48; --muted:#8a8278;
+    --card:#f8f3e8; --border:#e3dccd;
+    --accent:#2a3a6b; --accent-soft:#3d4f7e;   /* structural chrome only */
+    /* functional node colors — carry meaning, match the legend; do NOT site-align */
+    --mishnah:#fde68a;  --mishnah-line:#b45309;
+    --statement:#e0e7ff;--statement-line:#3730a3;
+    --question:#fecaca; --question-line:#b91c1c;
+    --answer:#bbf7d0;   --answer-line:#15803d;
+    --proof:#ddd6fe;    --proof-line:#6d28d9;
+    --conclusion:#fef08a;--conclusion-line:#a16207;
+    --font-display:'David Libre',Georgia,serif;       /* h1 only (dominant header) */
+    --font-serif:'Frank Ruhl Libre',Georgia,serif;    /* reading content + h2/h3 */
+    --font-body:'Heebo','Segoe UI',Arial,sans-serif;  /* UI/body */
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--font-body); line-height:1.7}
+  body[data-lang="he"]{direction:rtl} body[data-lang="en"]{direction:ltr}
+  /* bilingual chrome: show only the active language */
+  [data-when]{display:none}
+  body[data-lang="he"] [data-when="he"]{display:revert}
+  body[data-lang="en"] [data-when="en"]{display:revert}
+
+  .wrap{max-width:1040px; margin:0 auto; padding:28px 20px 110px}
+  header{text-align:center; margin-bottom:18px}
+  h1{font-family:var(--font-display); font-size:2rem; margin:0 0 6px; color:var(--ink)}
+  .subtitle{color:var(--muted); font-size:.95rem}
+  .takeaway{background:#fffdf6; border:1px solid var(--accent-soft); border-radius:12px; padding:14px 18px; margin:18px 0; font-size:1.05rem}
+  .takeaway b{font-family:var(--font-serif)}
+  .legend{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:16px 0 24px; font-size:.85rem}
+  .legend span.chip{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; border:1px solid var(--border); background:var(--card)}
+  .swatch{width:13px; height:13px; border-radius:3px; display:inline-block}
+  .chart{position:relative; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; overflow-x:auto; box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .mermaid-target{display:flex; justify-content:center; min-height:40px}
+  /* Hebrew and Aramaic charts run right to left: the rtl-flip script below mirrors the
+     drawing and flips each label back. */
+  .mermaid-target svg.rtl-flip{transform:scaleX(-1)}
+  .chart .nodeLabel,.chart .edgeLabel{font-family:var(--font-serif) !important}
+  /* per-chart Aramaic toggle — low-contrast until hover, like .report-pill */
+  .lang-toggle{position:absolute; top:10px; inset-inline-start:10px; z-index:2; cursor:pointer; font-family:var(--font-body); font-size:.72rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:3px 10px; opacity:.4; transition:opacity .15s ease, color .15s ease, border-color .15s ease}
+  .lang-toggle:hover, .lang-toggle:focus-visible{opacity:1; color:var(--accent); border-color:var(--accent); outline:none}
+  .overview h2{text-align:center}
+  section.sugya{margin-top:34px; padding-top:6px}
+  section.sugya h2{font-family:var(--font-serif); margin:0 0 4px; border-bottom:2px solid var(--border); padding-bottom:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .badge{background:var(--accent); color:#fff; font-size:.8rem; font-weight:700; border-radius:999px; padding:2px 12px}
+  section.sugya h2 .ref{margin-inline-start:auto; color:var(--muted); font-size:.8rem; font-weight:400}
+  .lead{color:var(--ink-2); margin:8px 0 14px}
+  h2,h3{font-family:var(--font-serif)}
+  h3{color:var(--muted); margin:18px 0 10px; font-size:1rem}
+  .quote{background:var(--card); border:1px solid var(--border); border-inline-start:5px solid var(--accent); border-radius:10px; padding:12px 16px; margin:0 0 12px}
+  .quote .num{display:inline-block; min-width:1.7em; height:1.7em; line-height:1.7em; text-align:center; background:var(--accent); color:#fff; border-radius:50%; font-weight:700; font-size:.85rem; margin-inline-end:8px}
+  .quote .ref{color:var(--muted); font-size:.8rem}
+  .quote .orig{font-family:var(--font-serif); font-size:1.15rem; margin:6px 0 6px; direction:rtl; text-align:right}
+  .quote .trans{color:var(--ink-2)}
+  .quote .trans[data-when="he"]{direction:rtl; text-align:right}
+  .quote .trans[data-when="en"]{direction:ltr; text-align:left}
+  .quote .trans[data-when="he"]:before{content:"תרגום: "; color:var(--muted); font-weight:500}
+  .quote .trans[data-when="en"]:before{content:"Davidson (Sefaria): "; color:var(--muted); font-weight:500}
+  footer{text-align:center; color:var(--muted); font-size:.8rem; margin-top:44px}
+
+  /* report-a-correction affordance */
+  .report-pill{position:fixed; bottom:16px; inset-inline-end:16px; z-index:20; cursor:pointer; font-family:var(--font-body); font-size:.82rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:8px 16px; box-shadow:0 2px 6px rgba(0,0,0,.08); opacity:.55; transition:opacity .15s}
+  .report-pill:hover{opacity:1; border-color:var(--accent)}
+  .report-modal{position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:rgba(28,24,21,.45)}
+  .report-modal.open{display:flex}
+  .report-dialog{position:relative; width:min(680px,94vw); height:min(720px,90vh); background:var(--card); border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.3); overflow:hidden}
+  .report-dialog iframe{width:100%; height:100%; border:0}
+  .report-close{position:absolute; top:8px; inset-inline-end:10px; z-index:2; cursor:pointer; font-size:1.4rem; line-height:1; border:0; background:transparent; color:var(--ink-2)}
+</style>
+<script id="rtl-flip">
+/* Mirror Hebrew/Aramaic charts once drawn: flip the <svg> (CSS class) and flip each
+   label back by wrapping its <foreignObject> in an SVG <g> transform. CSS transforms on
+   SVG content are unreliable on iOS Safari, so the label flip uses SVG attributes. */
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  function mirrored(target) {
+    var chart = target.closest('.chart');
+    return document.body.getAttribute('data-lang') === 'he' || (chart && chart.getAttribute('data-view') === 'original');
+  }
+  function flip(svg) {
+    svg.setAttribute('data-rtl-done', '1');
+    var target = svg.closest('.mermaid-target');
+    if (!target || !mirrored(target)) return;
+    var fos = svg.querySelectorAll('foreignObject');
+    for (var i = 0; i < fos.length; i++) {
+      var fo = fos[i];
+      var x = parseFloat(fo.getAttribute('x')) || 0;
+      var w = parseFloat(fo.getAttribute('width')) || 0;
+      if (!w) continue;
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('transform', 'translate(' + (2 * x + w) + ',0) scale(-1,1)');
+      fo.parentNode.insertBefore(g, fo);
+      g.appendChild(fo);
+    }
+    svg.classList.add('rtl-flip');
+  }
+  function scan() {
+    var svgs = document.querySelectorAll('.mermaid-target > svg:not([data-rtl-done])');
+    for (var i = 0; i < svgs.length; i++) flip(svgs[i]);
+  }
+  new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
+<style id="sources-collapse-css">
+/* Collapsible "Sources & translation" (closed by default; a chart-node tap opens it).
+   Same snippet the site wrapper injects (src/lib/sources-collapse.ts): keep identical. */
+details.sources > summary{list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+details.sources > summary::-webkit-details-marker{display:none}
+details.sources > summary h3{display:flex;align-items:center;gap:8px}
+details.sources > summary h3::before{content:'';flex:none;width:.42em;height:.42em;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+html[dir="rtl"] details.sources > summary h3::before{transform:rotate(135deg)}
+details.sources[open] > summary h3::before,html[dir="rtl"] details.sources[open] > summary h3::before{transform:rotate(45deg)}
+details.sources > summary h3 .sources-count{font-weight:400;opacity:.7}
+details.sources > summary:hover h3{color:var(--ink,inherit)}
+@media (prefers-reduced-motion: reduce){details.sources > summary h3::before{transition:none}}
+</style>
+<script id="sources-collapse">
+(function () {
+  function nodeOf(el, stop) {
+    while (el && el !== stop) {
+      if (el.classList && el.classList.contains('node')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function collapse(sec) {
+    if (sec.getAttribute('data-sources-done')) return;
+    sec.setAttribute('data-sources-done', '1');
+    var h3 = null;
+    for (var c = sec.firstElementChild; c; c = c.nextElementSibling) {
+      if (c.tagName === 'H3' && c.nextElementSibling && c.nextElementSibling.classList.contains('quote')) { h3 = c; break; }
+    }
+    if (!h3) return;
+    var det = document.createElement('details');
+    det.className = 'sources';
+    var sum = document.createElement('summary');
+    det.appendChild(sum);
+    sec.insertBefore(det, h3);
+    sum.appendChild(h3);
+    var n = 0;
+    while (det.nextSibling) {
+      var s = det.nextSibling;
+      if (s.nodeType === 1 && s.classList.contains('quote')) n++;
+      det.appendChild(s);
+    }
+    var cnt = document.createElement('span');
+    cnt.className = 'sources-count';
+    cnt.textContent = '(' + n + ')';
+    h3.appendChild(cnt);
+    var chart = sec.querySelector('.chart');
+    if (!chart) return;
+    var sx = 0, sy = 0;
+    function down(e) { sx = e.clientX; sy = e.clientY; }
+    function up(e) {
+      if (e.target.closest && e.target.closest('.lang-toggle')) return;
+      if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) return;
+      if (chart.contains(e.target) && nodeOf(e.target, chart)) det.open = true;
+    }
+    if (window.PointerEvent) {
+      sec.addEventListener('pointerdown', down, true);
+      sec.addEventListener('pointerup', up, true);
+    } else {
+      sec.addEventListener('mousedown', down, true);
+      sec.addEventListener('click', up, true);
+    }
+  }
+  function start() {
+    var secs = document.querySelectorAll('section.sugya');
+    for (var i = 0; i < secs.length; i++) collapse(secs[i]);
+  }
+  window.addEventListener('beforeprint', function () {
+    var ds = document.querySelectorAll('details.sources');
+    for (var i = 0; i < ds.length; i++) ds[i].open = true;
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+</head>
+<body data-lang="he">
+
+<div class="wrap">
+  <header>
+    <h1><span data-when="he">מפת הסוגיא — ערכין ט״ו</span><span data-when="en">Sugya map — Arakhin 15</span></h1>
+    <div class="subtitle"><span data-when="he">ערכין ט״ו א:ה׳-ט״ז א:ד׳ · Arakhin 15a:5-16a:4 · מקור: ספריא (William Davidson)</span><span data-when="en">Arakhin 15a:5-16a:4 · ערכין ט״ו א:ה׳-ט״ז א:ד׳ · Source: Sefaria (William Davidson)</span></div>
+  </header>
+
+  <div class="takeaway">
+    <span data-when="he"><b>שורה תחתונה:</b> המשנה: המוציא שם רע משלם מאה — כפליים מאונס ומפתה — כי האומר בפיו חמור מהעושה מעשה, וגזר הדין במדבר נחתם רק על לשון הרע של המרגלים. משם פותחת הגמרא בריכוז מימרות על לשון הרע: עשרת הניסיונות; חומרתו (נגעים, כפירה בעיקר, כנגד שלוש העבירות החמורות, הורג שלושה, ממית כחץ); תקנתו (תורה וענווה); גדריו (רק כשנאמר בלשון רעה; בפני בעליו או בפני שלושה — לא); ושגם שבח עלול להביא לגנות.</span>
+    <span data-when="en"><b>Bottom line:</b> The Mishnah: a defamer pays one hundred — twice a rapist or seducer — because speaking is worse than doing, and the wilderness decree was sealed only for the spies’ slander. From there the Gemara opens its concentration of sayings on lashon hara: the ten trials; its gravity (leprous marks, denying God, equal to the three cardinal sins, kills three, kills like an arrow); its remedy (Torah and humility); its bounds (only when said maliciously; not before its subject or before three); and that even praise can lead to disparagement.</span>
+  </div>
+
+  <div class="legend">
+    <span class="chip"><i class="swatch" style="background:var(--mishnah)"></i><span data-when="he">משנה</span><span data-when="en">Mishnah</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--statement)"></i><span data-when="he">מימרא / דעה</span><span data-when="en">Statement</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--question)"></i><span data-when="he">קושיא / מיתיבי</span><span data-when="en">Question / objection</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--answer)"></i><span data-when="he">תירוץ / יישוב</span><span data-when="en">Answer</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--proof)"></i><span data-when="he">ראיה / תא שמע</span><span data-when="en">Proof</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--conclusion)"></i><span data-when="he">מסקנה</span><span data-when="en">Conclusion</span></span>
+  </div>
+
+  <section class="overview">
+  <h2><span data-when="he">מפת־על — סדר הסוגיות</span><span data-when="en">Overview — the sugyot in order</span></h2>
+  <div class="chart">
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef mishnah fill:#fde68a,stroke:#b45309,color:#1f2937;
+  O1(["1 · משנה: מוציא שם רע — הדיבור חמור מהמעשה<br/>15a:5-10"]):::mishnah
+  O2["2 · כוחו של לשון הרע — מהמרגלים<br/>15a:11-13"]:::statement
+  O3["3 · עשרה ניסיונות במדבר<br/>15a:14-15b:4"]:::statement
+  O4["4 · מימרות בחומר לשון הרע<br/>15b:5-21"]:::statement
+  O5["5 · מוות וחיים ביד הלשון<br/>15b:22-25"]:::statement
+  O6["6 · מהו לשון הרע — ושבח שמביא לגנות<br/>15b:26-16a:4"]:::statement
+  O1 --> O2
+  O2 --> O3
+  O3 --> O4
+  O4 --> O5
+  O5 --> O6
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+  click O4 "#sugya-4"
+  click O5 "#sugya-5"
+  click O6 "#sugya-6"
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef mishnah fill:#fde68a,stroke:#b45309,color:#1f2937;
+  O1(["1 · Mishnah: the defamer — speech is worse than deed<br/>15a:5-10"]):::mishnah
+  O2["2 · The power of slander — from the spies<br/>15a:11-13"]:::statement
+  O3["3 · Ten trials in the wilderness<br/>15a:14-15b:4"]:::statement
+  O4["4 · Sayings on the gravity of slander<br/>15b:5-21"]:::statement
+  O5["5 · Death and life in the hand of the tongue<br/>15b:22-25"]:::statement
+  O6["6 · What is slander — and praise that harms<br/>15b:26-16a:4"]:::statement
+  O1 --> O2
+  O2 --> O3
+  O3 --> O4
+  O4 --> O5
+  O5 --> O6
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+  click O4 "#sugya-4"
+  click O5 "#sugya-5"
+  click O6 "#sugya-6"
+    </script>
+  </div>
+</section>
+
+  <section class="sugya" id="sugya-1">
+  <h2><span class="badge"><span data-when="he">סוגיה 1</span><span data-when="en">Sugya 1</span></span>
+      <span data-when="he">משנה: מוציא שם רע — הדיבור חמור מהמעשה</span><span data-when="en">Mishnah: the defamer — speech is worse than deed</span>
+      <span class="ref">Arakhin 15a:5-10</span></h2>
+  <div class="lead"><span data-when="he">התורה קובעת שמי שטוען על אשתו שזינתה כשהייתה ארוסה, ומתברר שהעליל עליה — הוא ״מוציא שם רע״ ומשלם מאה סלעים. המשנה: הסכום שווה בין לבת משפחה חשובה שבכהונה ובין לפשוטה שבישראל — זו הקולא וזו החומרא. ומכך שאונס ומפתה, שעשו מעשה, משלמים רק חמישים — האומר בפיו חמור מהעושה מעשה; וכן גזר הדין על אבותינו במדבר נחתם רק על לשון הרע. על שני החלקים הגמרא שואלת ״ממאי?״ ומוכיחה מפסוק: רבא — ״כי הוציא שם רע״, על הדיבור; ריש לקיש — ״זה״ המיותר: על זה נחתם.</span><span data-when="en">The Torah rules that one who claims his bride was unfaithful while betrothed, and is found to have lied, is a “defamer” and pays one hundred sela. The Mishnah: the sum is the same for a girl of a prominent priestly family and for the lowliest Israelite — that is the leniency and the stringency. And since the rapist and seducer, who did a deed, pay only fifty — one who speaks is worse than one who acts; likewise the decree on our ancestors in the wilderness was sealed only for slander. On both parts the Gemara asks “from where?” and proves it from a verse: Rava — “because he defamed,” for the words; Reish Lakish — the extra “this”: for this it was sealed.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① משנה: מוציא שם רע — מאה סלע, בין לחשובה בין לפשוטה"]):::mishnah
+  M2(["② האומר בפיו חמור מהעושה מעשה (מאה מול חמישים)"]):::mishnah
+  M3(["② וכן: גזר הדין במדבר נחתם רק על לשון הרע"]):::mishnah
+  Q1{"③ ממאי? אולי כי גרם לה סכנת מיתה"}:::question
+  A1["④ רבא: ״כי הוציא שם רע״ — על הדיבור"]:::answer
+  Q2{"⑤ ממאי? אולי עוד לא נתמלאה סאתם"}:::question
+  A2["⑥ ריש לקיש: ״זה עשר פעמים״ — על זה נחתם"]:::answer
+  M1 -->|נמצא| M2
+  M2 -->|וכן מצינו| M3
+  M2 -->|קושיא| Q1
+  Q1 -->|תירוץ| A1
+  M3 -->|קושיא| Q2
+  Q2 -->|תירוץ| A2
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① Mishnah: the defamer pays 100 sela — prominent or lowly bride alike"]):::mishnah
+  M2(["② Speaking is worse than doing (100 vs. 50)"]):::mishnah
+  M3(["② Likewise: the wilderness decree was sealed only for slander"]):::mishnah
+  Q1{"③ From where? Perhaps because he risked her death"}:::question
+  A1["④ Rava: “because he defamed” — for the words"]:::answer
+  Q2{"⑤ From where? Perhaps their measure was not yet full"}:::question
+  A2["⑥ Reish Lakish: “this ten times” — sealed for this"]:::answer
+  M1 -->|hence| M2
+  M2 -->|likewise| M3
+  M2 -->|question| Q1
+  Q1 -->|answer| A1
+  M3 -->|question| Q2
+  Q2 -->|answer| A2
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① מַתְנִי׳ בְּמוֹצִיא שֵׁם רַע לְהָקֵל וּלְהַחֲמִיר … עַל גְּדוֹלָה שֶׁבַּכְּהוּנָּה וְעַל קְטַנָּה שֶׁבְּיִשְׂרָאֵל — נוֹתֵן מֵאָה סֶלַע"]):::mishnah
+  M2(["② נִמְצָא הָאוֹמֵר בְּפִיו חָמוּר מִן הָעוֹשֶׂה מַעֲשֶׂה"]):::mishnah
+  M3(["② שֶׁלֹּא נִתְחַתֵּם גְּזַר דִּין עַל אֲבוֹתֵינוּ בַּמִּדְבָּר אֶלָּא עַל לָשׁוֹן הָרָע"]):::mishnah
+  Q1{"③ גְּמָ׳ מִמַּאי? דִּלְמָא מִשּׁוּם דְּקָא גָרֵים לַהּ קְטָלָא"}:::question
+  A1["④ אָמַר רָבָא, אָמַר קְרָא: ״כִּי הוֹצִיא שֵׁם רָע״, עַל שֵׁם רַע שֶׁהוֹצִיא"]:::answer
+  Q2{"⑤ מִמַּאי דִּלְמָא דְּאַכַּתִּי לָא מְלָא סְאָתָן"}:::question
+  A2["⑥ אָמַר רֵישׁ לָקִישׁ … עַל זֶה נִתְחַתֵּם גְּזַר דִּין"]:::answer
+  M1 -->|נמצא| M2
+  M2 -->|וכן מצינו| M3
+  M2 -->|קושיא| Q1
+  Q1 -->|תירוץ| A1
+  M3 -->|קושיא| Q2
+  Q2 -->|תירוץ| A2
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ט״ו א:ה׳ — Arakhin 15a:5</span></div>
+    <div class="orig">מַתְנִי׳ בְּמוֹצִיא שֵׁם רַע לְהָקֵל וּלְהַחֲמִיר, כֵּיצַד? אֶחָד שֶׁהוֹצִיא שֵׁם רַע עַל גְּדוֹלָה שֶׁבַּכְּהוּנָּה וְעַל קְטַנָּה שֶׁבְּיִשְׂרָאֵל — נוֹתֵן מֵאָה סֶלַע.</div>
+    <div class="trans" data-when="he">משנה: בדיני מוציא שם רע (מי שטוען על אשתו שזינתה כשהייתה ארוסה, ומתברר שהעליל עליה) יש קולא וחומרא. כיצד? בין שהוציא שם רע על נערה ממשפחה חשובה שבכהונה ובין על נערה ממשפחה פשוטה שבישראל — משלם אותו סכום: מאה סלע.</div>
+    <div class="trans" data-when="en">MISHNA: There are halakhot with regard to a defamer, who falsely claims that his bride was not a virgin, that are lenient and others that are stringent. How so? Both one who defamed a young woman who is the most prominent in the priesthood and one who defamed a young woman who is the lowliest among the Israelites gives payment of one hundred sela, the fine stated in the Torah (Deuteronomy 22:19).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ט״ו א:ו׳ — Arakhin 15a:6</span></div>
+    <div class="orig">נִמְצָא הָאוֹמֵר בְּפִיו חָמוּר מִן הָעוֹשֶׂה מַעֲשֶׂה, שֶׁכֵּן מָצִינוּ שֶׁלֹּא נִתְחַתֵּם גְּזַר דִּין עַל אֲבוֹתֵינוּ בַּמִּדְבָּר אֶלָּא עַל לָשׁוֹן הָרָע, שֶׁנֶּאֱמַר ״וַיְנַסּוּ אוֹתִי זֶה עֶשֶׂר פְּעָמִים וְגוֹ׳״.</div>
+    <div class="trans" data-when="he">נמצא שהאומר בפיו חמור מהעושה מעשה — שהרי אונס ומפתה, שעשו מעשה, משלמים רק חמישים, ומוציא שם רע, שרק דיבר, משלם מאה. וכן מצינו שגזר הדין על אבותינו במדבר — שלא ייכנסו לארץ ישראל — לא נחתם אלא על לשון הרע (של המרגלים על הארץ), שנאמר ״וינסו אותי זה עשר פעמים״.</div>
+    <div class="trans" data-when="en">Based on the relative scope of the fines, with the defamer paying twice the sum of the rapist and the seducer, it is apparent that one who utters malicious speech with his mouth is a more severe transgressor than one who performs an action. And this is corroborated, as we found that the sentence imposed on our ancestors in the wilderness was sealed only due to the malicious speech disseminated by the spies, as it is stated at that time: “All those men that have seen My glory, and My signs, which I wrought in Egypt and in the wilderness, yet they have tried Me these ten times and have not listened to My voice” (Numbers 14:22).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ט״ו א:ז׳ — Arakhin 15a:7</span></div>
+    <div class="orig">גְּמָ׳ מִמַּאי? דִּלְמָא מִשּׁוּם דְּקָא גָרֵים לַהּ קְטָלָא, דִּכְתִיב: ״וְאִם אֱמֶת הָיָה הַדָּבָר וְגוֹ׳ וְהוֹצִיאוּ אֶת הַנַּעֲרָה וְגוֹ׳״!</div>
+    <div class="trans" data-when="he">גמרא: מניין שזו הסיבה שמוציא שם רע חמור כל כך ומשלם מאה? אולי משום שהיה עלול לגרום למיתתה — שאילו היו דבריו אמת, ״והוציאו את הנערה... וסקלוה״.</div>
+    <div class="trans" data-when="en">GEMARA: The mishna teaches that one who utters malicious speech with his mouth is a more severe sinner than one who performs an action. The Gemara asks: From where is this proven? Perhaps the punishment for the one who defames is more severe because the defamation has the potential to cause his wife’s death. As it is written: “But if this thing be true, that the signs of virginity were not found in the young woman, then they shall bring out the young woman to the door of her father’s house, and the men of her city shall stone her with stones that she die” (Deuteronomy 22:20–21).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ט״ו א:ח׳ — Arakhin 15a:8</span></div>
+    <div class="orig">אָמַר רָבָא, אָמַר קְרָא: ״כִּי הוֹצִיא שֵׁם רָע״, עַל שֵׁם רַע שֶׁהוֹצִיא.</div>
+    <div class="trans" data-when="he">אמר רבא: הפסוק אומר ״כי הוציא שם רע״ — הקנס הוא על השם הרע שהוציא, על הדיבור עצמו, ולא מסיבה אחרת.</div>
+    <div class="trans" data-when="en">Rava said that the verse states: “And they shall fine him a hundred shekels of silver, and give them unto the father of the young woman, because he has defamed a virgin of Israel; and she shall be his wife; he may not send her away all his days” (Deuteronomy 22:19). This indicates that he is punished severely for his words, for the defamation, not because she might be put to death.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ט״ו א:ט׳ — Arakhin 15a:9</span></div>
+    <div class="orig">וְכֵן מָצִינוּ שֶׁלֹּא נִתְחַתֵּם גְּזַר דִּין וְכוּ׳. מִמַּאי דִּלְמָא דְּאַכַּתִּי לָא מְלָא סְאָתָן, דְּאָמַר רַב הַמְנוּנָא: אֵין הַקָּדוֹשׁ בָּרוּךְ הוּא נִפְרָע מִן הָאָדָם עַד שֶׁתִּתְמַלֵּא סְאָתוֹ, שֶׁנֶּאֱמַר: ״בִּמְלֹאת סִפְקוֹ יֵצֶר לוֹ״.</div>
+    <div class="trans" data-when="he">״וכן מצינו שלא נחתם גזר דין...״ — מניין שזו הסיבה? אולי עדיין לא נתמלאה סאתם (מידת עבירותיהם), כדברי רב המנונא: אין הקב״ה נפרע מאדם עד שתתמלא סאתו, שנאמר ״במלאת שפקו יצר לו״. ואם כן אולי חטא המרגלים היה רק העבירה האחרונה שמילאה את הסאה, ולא הסיבה העיקרית.</div>
+    <div class="trans" data-when="en">§ The mishna teaches: As we found that the sentence imposed on our ancestors in the wilderness was sealed only due to the malicious speech disseminated by the spies. The Gemara asks: From where it is known that their punishment was due to the malicious speech of the spies? Perhaps until that time their se’a, the measure of their sins warranting punishment, was not yet filled, as Rav Hamnuna says: The Holy One, Blessed be He, does not punish a person until his se’a is filled, as it is stated: “In the fullness of his sufficiency he shall be in straits” (Job 20:22). In other words, one is punished only when he has committed a sufficient number of sins, and the malicious speech of the spies was simply the last of a series of transgressions.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין ט״ו א:י׳ — Arakhin 15a:10</span></div>
+    <div class="orig">אָמַר רֵישׁ לָקִישׁ, אָמַר קְרָא: ״וַיְנַסּוּ אוֹתִי זֶה עֶשֶׂר פְּעָמִים״, עַל זֶה נִתְחַתֵּם גְּזַר דִּין.</div>
+    <div class="trans" data-when="he">אמר ריש לקיש: הפסוק אומר ״וינסו אותי זה עשר פעמים״ — המילה ״זה״ מיותרת, ובאה ללמד: על זה — על לשון הרע שדיברו על ארץ ישראל — נחתם גזר הדין.</div>
+    <div class="trans" data-when="en">Reish Lakish said that the verse states: “All those men who have seen My glory, and My signs, which I wrought in Egypt and in the wilderness, yet they have tried Me now [zeh] ten times and have not listened to My voice” (Numbers 14:22). The extra word “now [zeh]” teaches that their sentence was sealed for this specific sin, i.e., the malicious speech of the spies.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-2">
+  <h2><span class="badge"><span data-when="he">סוגיה 2</span><span data-when="en">Sugya 2</span></span>
+      <span data-when="he">כוחו של לשון הרע — מהמרגלים</span><span data-when="en">The power of slander — from the spies</span>
+      <span class="ref">Arakhin 15a:11-13</span></h2>
+  <div class="lead"><span data-when="he">ר׳ אלעזר בן פרטא: כמה גדול כוחו של לשון הרע — מהמרגלים, שדיברו רק על עצים ואבנים (ארץ ישראל), ובכל זאת מתו ונגזר על הדור שלא ייכנס לארץ; קל וחומר המדבר על חברו. הגמרא: אולי נענשו על דבר אחר — שאמרו ״כי חזק הוא ממנו״, כביכול חזקים מהקב״ה? אלא מ״וימותו האנשים מוציאי דבת הארץ רעה״ — מתו על הדיבה שהוציאו.</span><span data-when="en">R. Elazar ben Perata: how great is the power of slander — learn from the spies, who spoke only about wood and stones (the Land of Israel) yet died and the generation was barred from the land; all the more so one who slanders his fellow. The Gemara: perhaps they were punished for something else — saying “they are stronger than Him,” as it were? Rather, from “the men who brought an evil report of the land died” — they died for the report.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① ר׳ אלעזר בן פרטא: כוח לשון הרע — מהמרגלים, קל וחומר על חברו"]:::statement
+  Q1{"② ממאי? אולי נענשו על ״חזק הוא ממנו״ — כביכול מה׳"}:::question
+  A1["③ רבה בשם ריש לקיש: ״מוציאי דבת הארץ״ — מתו על הדיבה"]:::answer
+  S1 -->|קושיא| Q1
+  Q1 -->|אלא| A1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① R. Elazar b. Perata: slander’s power — from the spies, all the more about a fellow"]:::statement
+  Q1{"② From where? Perhaps for “stronger than Him” — as it were"}:::question
+  A1["③ Rabba citing Reish Lakish: “brought an evil report” — died for the report"]:::answer
+  S1 -->|question| Q1
+  Q1 -->|rather| A1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① בּוֹא וּרְאֵה כַּמָּה גָּדוֹל כֹּחַ שֶׁל לָשׁוֹן הָרָע … הַמּוֹצִיא שֵׁם רַע עַל חֲבֵירוֹ עַל אַחַת כַּמָּה וְכַמָּה"]:::statement
+  Q1{"② מִמַּאי? דִּלְמָא מִשּׁוּם דְּרַבִּי חֲנִינָא בַּר פָּפָּא … כִּבְיָכוֹל, בַּעַל הַבַּיִת אֵין יָכוֹל לְהוֹצִיא כֵּלָיו מִשָּׁם"}:::question
+  A1["③ אֶלָּא אָמַר רַבָּה אָמַר רֵישׁ לָקִישׁ … עַל דִּבַּת הָאָרֶץ שֶׁהוֹצִיאוּ"]:::answer
+  S1 -->|קושיא| Q1
+  Q1 -->|אלא| A1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ט״ו א:י״א — Arakhin 15a:11</span></div>
+    <div class="orig">תַּנְיָא, אָמַר רַבִּי אֶלְעָזָר בֶּן פַּרְטָא: בּוֹא וּרְאֵה כַּמָּה גָּדוֹל כֹּחַ שֶׁל לָשׁוֹן הָרָע, מְנָלַן? מִמְּרַגְּלִים; וּמָה הַמּוֹצִיא שֵׁם רַע עַל עֵצִים וַאֲבָנִים כָּךְ, הַמּוֹצִיא שֵׁם רַע עַל חֲבֵירוֹ עַל אַחַת כַּמָּה וְכַמָּה!</div>
+    <div class="trans" data-when="he">תניא, אמר ר׳ אלעזר בן פרטא: בוא וראה כמה גדול כוחו של לשון הרע. מניין? מהמרגלים: הם תרו את הארץ, דיברו עליה לשון הרע, מתו מיתה קשה וגרמו שהדור לא ייכנס לארץ. ומה המוציא שם רע על עצים ואבנים (על אדמת ארץ ישראל) נענש כך — המוציא שם רע על חברו על אחת כמה וכמה.</div>
+    <div class="trans" data-when="en">It is taught in a baraita that Rabbi Elazar ben Perata says: Come and see how great the power of malicious speech is. From where do we derive this? From the punishment received by the spies. And if one who defames the wood and rocks of Eretz Yisrael received such a severe punishment, then with regard to one who defames another person, all the more so will he be punished severely.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ט״ו א:י״ב — Arakhin 15a:12</span></div>
+    <div class="orig">מִמַּאי? דִּלְמָא מִשּׁוּם דְּרַבִּי חֲנִינָא בַּר פָּפָּא, דְּאָמַר רַבִּי חֲנִינָא בַּר פָּפָּא: דָּבָר גָּדוֹל דִּבְּרוּ מְרַגְּלִים בְּאוֹתָהּ שָׁעָה, דִּכְתִיב: ״כִּי חָזָק הוּא מִמֶּנוּ״, אַל תִּיקְרֵי ״כִּי חָזָק הוּא מִמֶּנוּ״ אֶלָּא ״מִמֶּנּוּ״, כִּבְיָכוֹל, בַּעַל הַבַּיִת אֵין יָכוֹל לְהוֹצִיא כֵּלָיו מִשָּׁם.</div>
+    <div class="trans" data-when="he">מניין שהמרגלים הם המקור לכך? אולי נענשו בגלל מה שאמר ר׳ חנינא בר פפא: דבר חמור אמרו המרגלים באותה שעה, שנאמר ״כי חזק הוא ממנו״ — אל תקרא ״ממנו״ (מאיתנו) אלא ״ממנו״ (ממנו — מהקב״ה): כביכול בעל הבית אינו יכול להוציא את כליו משם. כלומר, אמרו שיושבי הארץ חזקים אפילו מה׳ — דבר נורא לומר על ה׳, ואולי על זה נענשו.</div>
+    <div class="trans" data-when="en">The Gemara asks: From where is it known that the punishment of the spies was for malicious speech? Perhaps their punishment was due to the sin explained by Rabbi Ḥanina bar Pappa. As Rabbi Ḥanina bar Pappa says: The spies uttered a great statement of blasphemy at that time. As it is written: “But the men that went up with him said: We are not able to go up against the people; for they are stronger than us [mimmennu]” (Numbers 13:31). Do not read this as “for they are stronger than us [mimmennu]” but rather read it as: For they are stronger than Him [mimmennu]. i.e., stronger than God. They were saying, as it were, that the owner, i.e., God, cannot remove His utensils, the inhabitants of Eretz Yisrael, from there. If so, one can explain that the spies were punished for their blasphemy rather than for their malicious speech.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ט״ו א:י״ג — Arakhin 15a:13</span></div>
+    <div class="orig">אֶלָּא אָמַר רַבָּה אָמַר רֵישׁ לָקִישׁ, אָמַר קְרָא: ״וַיָּמוּתוּ הָאֲנָשִׁים מוֹצִאֵי דִבַּת הָאָרֶץ רָעָה״, עַל דִּבַּת הָאָרֶץ שֶׁהוֹצִיאוּ.</div>
+    <div class="trans" data-when="he">אלא אמר רבה אמר ריש לקיש: הפסוק אומר ״וימותו האנשים מוציאי דבת הארץ רעה״ — האנשים שאמרו דברים רעים על הארץ מתו; מכאן שמתו על דיבת הארץ שהוציאו, ולא מסיבה אחרת.</div>
+    <div class="trans" data-when="en">Rather, Rabba says that Reish Lakish says that the verse states: “Those men that brought up an evil report of the land died by the plague before the Lord” (Numbers 14:37). This teaches that they were punished not for their blasphemy but for the evil report of the land that they brought.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-3">
+  <h2><span class="badge"><span data-when="he">סוגיה 3</span><span data-when="en">Sugya 3</span></span>
+      <span data-when="he">עשרה ניסיונות במדבר</span><span data-when="en">Ten trials in the wilderness</span>
+      <span class="ref">Arakhin 15a:14-15b:4</span></h2>
+  <div class="lead"><span data-when="he">כיוון שהוזכר ״וינסו אותי זה עשר פעמים״, הגמרא מפרטת לפי ר׳ יהודה את עשרת הניסיונות שבהם ניסו אבותינו את הקב״ה: שניים בים — בירידה (״המבלי אין קברים במצרים״) ובעלייה (חששו שהמצרים עולים מהצד האחר, ולכן ציווה ה׳ על שר הים לפלוט את המצרים ליבשה, ונחל קישון ערב); שניים במים (מרה ורפידים); שניים במן (יצאו בשבת, הותירו); שניים בשליו; העגל; ומדבר פארן — המרגלים.</span><span data-when="en">Since “they tried Me this ten times” was mentioned, the Gemara lists, following R. Yehuda, the ten trials with which our ancestors tried God: two at the sea — going in (“no graves in Egypt?”) and coming out (they feared the Egyptians were emerging on the other side, so God had the sea’s prince spit the Egyptians onto land, with the Kishon as guarantor); two with water (Marah and Rephidim); two with the manna (going out on Shabbat, leaving it over); two with the quail; the golden calf; and the wilderness of Paran — the spies.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① ר׳ יהודה: עשרה ניסיונות ניסו אבותינו את ה׳"]:::statement
+  N2["② בים, בירידה: ״המבלי אין קברים במצרים״"]:::statement
+  N3["③ בעלייה: קטני אמנה — ״המצרים עולים מצד אחר״"]:::statement
+  N4["④ ה׳ לשר הים: פלוט אותם — ״אתן לך אחד וחצי״"]:::statement
+  N5["⑤ נחל קישון ערב — ״וירא ישראל את מצרים מת״"]:::statement
+  N6["⑥ במים: מרה — ״וילנו העם״"]:::statement
+  N7["⑦ רפידים — ״וירב העם עם משה״"]:::statement
+  N8["⑧ במן"]:::statement
+  N9["⑨ ״אל תצאו״ — ויצאו · ״אל תותירו״ — והותירו"]:::statement
+  N10["⑩ שליו ראשון: ״בשבתנו על סיר הבשר״"]:::statement
+  N11["⑪ שליו שני: ״והאספסף אשר בקרבו״"]:::statement
+  N12["⑫ העגל, ומדבר פארן (המרגלים) — כמפורש בתורה"]:::statement
+  S1 -->|שניים בים| N2
+  N2 -->|בעלייה| N3
+  N3 -->|לכן| N4
+  N4 -->|מי יערוב?| N5
+  S1 -->|שניים במים| N6
+  N6 --> N7
+  S1 -->|שניים במן| N8
+  N8 --> N9
+  S1 -->|שניים בשליו| N10
+  N10 --> N11
+  S1 -->|עגל ופארן| N12
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① R. Yehuda: our ancestors tried God ten times"]:::statement
+  N2["② At the sea, going in: “no graves in Egypt?”"]:::statement
+  N3["③ Coming out: little faith — “Egyptians emerge on the other side”"]:::statement
+  N4["④ God to the sea’s prince: spit them out — “I’ll give you one and a half”"]:::statement
+  N5["⑤ The Kishon as guarantor — “Israel saw the Egyptians dead”"]:::statement
+  N6["⑥ Water: Marah — “the people murmured”"]:::statement
+  N7["⑦ Rephidim — “the people quarreled with Moses”"]:::statement
+  N8["⑧ With the manna"]:::statement
+  N9["⑨ “Do not go out” — they went · “Do not leave over” — they left"]:::statement
+  N10["⑩ First quail: “when we sat by the meat pots”"]:::statement
+  N11["⑪ Second quail: “the mixed multitude among them”"]:::statement
+  N12["⑫ The golden calf, and Paran (the spies) — as told"]:::statement
+  S1 -->|two at the sea| N2
+  N2 -->|coming out| N3
+  N3 -->|so| N4
+  N4 -->|who guarantees?| N5
+  S1 -->|two with water| N6
+  N6 --> N7
+  S1 -->|two with manna| N8
+  N8 --> N9
+  S1 -->|two with quail| N10
+  N10 --> N11
+  S1 -->|calf and Paran| N12
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① עֶשֶׂר נִסְיוֹנוֹת נִיסּוּ אֲבוֹתֵינוּ לְהַקָּדוֹשׁ בָּרוּךְ הוּא"]:::statement
+  N2["② שְׁנַיִם בַּיָּם: אַחַת בַּיְּרִידָה וְאַחַת בָּעֲלִיָּיה … ״הַמִבְּלִי אֵין קְבָרִים בְּמִצְרַיִם״"]:::statement
+  N3["③ יִשְׂרָאֵל שֶׁבְּאוֹתוֹ הַדּוֹר מִקְּטַנֵּי אֲמָנָה הָיוּ … כָּךְ מִצְרַיִם עוֹלִים מִצַּד אַחֵר"]:::statement
+  N4["④ פְּלוֹט אוֹתָם לַיַּבָּשָׁה … אֲנִי נוֹתֵן לְךָ אֶחָד וּמֶחֱצָה שֶׁבָּהֶם"]:::statement
+  N5["⑤ נַחַל קִישׁוֹן יִהְיֶה עָרֵב, מִיָּד פְּלָטָן לַיַּבָּשָׁה"]:::statement
+  N6["⑥ שְׁנַיִם בַּמַּיִם — בְּמָרָה וּבִרְפִידִים … ״וַיָּלֶן הָעָם עַל מֹשֶׁה״"]:::statement
+  N7["⑦ ״וַיַּחֲנוּ בִּרְפִידִים וְאֵין מַיִם לִשְׁתּוֹת״ … ״וַיָּרֶב הָעָם עִם מֹשֶׁה״"]:::statement
+  N8["⑧ שְׁנַיִם בַּמָּן — דִּכְתִיב"]:::statement
+  N9["⑨ ״אַל תֵּצֵאוּ״ וַיֵּצְאוּ, ״אַל תּוֹתִירוּ״ וַיּוֹתִירוּ"]:::statement
+  N10["⑩ בִּשְׂלָיו רִאשׁוֹן — ״בְּשִׁבְתְּכֶם עַל סִיר הַבָּשָׂר״"]:::statement
+  N11["⑪ בִּשְׂלָיו שֵׁנִי — ״וְהָאסַפְסֻף אֲשֶׁר בְּקִרְבּוֹ״"]:::statement
+  N12["⑫ בָּעֵגֶל — כִּדְאִיתֵיהּ, בְּמִדְבַּר פָּארָן — כִּדְאִיתֵיהּ"]:::statement
+  S1 -->|שניים בים| N2
+  N2 -->|בעלייה| N3
+  N3 -->|לכן| N4
+  N4 -->|מי יערוב?| N5
+  S1 -->|שניים במים| N6
+  N6 --> N7
+  S1 -->|שניים במן| N8
+  N8 --> N9
+  S1 -->|שניים בשליו| N10
+  N10 --> N11
+  S1 -->|עגל ופארן| N12
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ט״ו א:י״ד — Arakhin 15a:14</span></div>
+    <div class="orig">תַּנְיָא: אָמַר רַבִּי יְהוּדָה, עֶשֶׂר נִסְיוֹנוֹת נִיסּוּ אֲבוֹתֵינוּ לְהַקָּדוֹשׁ בָּרוּךְ הוּא: שְׁנַיִם בַּיָּם, וּשְׁנַיִם בַּמַּיִם, שְׁנַיִם בַּמָּן, שְׁנַיִם בַּשְּׂלָיו, אַחַת בָּעֵגֶל, וְאַחַת בְּמִדְבַּר פָּארָן.</div>
+    <div class="trans" data-when="he">תניא, אמר ר׳ יהודה: עשרה ניסיונות ניסו אבותינו את הקב״ה במדבר: שניים בים, שניים במים, שניים במן, שניים בשליו, אחד בעגל הזהב, ואחד במדבר פארן (המרגלים).</div>
+    <div class="trans" data-when="en">It is taught in a baraita that Rabbi Yehuda says: Our ancestors tried the Holy One, Blessed be He with ten trials: Two at the sea, and two with water, two with the manna, two with the quail, one with the golden calf, and one in the wilderness of Paran.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ט״ו א:ט״ו — Arakhin 15a:15</span></div>
+    <div class="orig">שְׁנַיִם בַּיָּם: אַחַת בַּיְּרִידָה וְאַחַת בָּעֲלִיָּיה. בַּיְּרִידָה — דִּכְתִיב ״הַמִבְּלִי אֵין קְבָרִים בְּמִצְרַיִם״.</div>
+    <div class="trans" data-when="he">שניים בים: אחד בירידה לים סוף ואחד בעלייה ממנו. בירידה — שנאמר ״המבלי אין קברים במצרים״: היו לכודים בין המצרים לים, חשבו שימותו, והתלוננו כלפי ה׳.</div>
+    <div class="trans" data-when="en">The Gemara lists the ten trials in detail. Two at the sea: One when the Jews descended into the sea, and one when they ascended from the sea. The Jews tried God when they descended into the sea, as it is written: “And they said to Moses: Because there were no graves in Egypt, have you taken us away to die in the wilderness? What is this you have done to us, to take us out of Egypt” (Exodus 14:11).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ט״ו א:ט״ז — Arakhin 15a:16</span></div>
+    <div class="orig">בָּעֲלִיָּיה — כִּדְרַב הוּנָא, דְּאָמַר רַב הוּנָא: יִשְׂרָאֵל שֶׁבְּאוֹתוֹ הַדּוֹר מִקְּטַנֵּי אֲמָנָה הָיוּ, כִּדְרַבָּה בַּר מָרִי, דְּאָמַר רַבָּה בַּר מָרִי: מַאי דִּכְתִיב ״וַיַּמְרוּ עַל יָם בְּיַם סוּף וַיּוֹשִׁיעֵם לְמַעַן שְׁמוֹ״? מְלַמֵּד שֶׁהָיוּ יִשְׂרָאֵל מַמְרִים בְּאוֹתָהּ שָׁעָה, וְאוֹמְרִים: כְּשֵׁם שֶׁאָנוּ עוֹלִים מִצַּד זֶה כָּךְ מִצְרַיִם עוֹלִים מִצַּד אַחֵר.</div>
+    <div class="trans" data-when="he">בעלייה — כדברי רב הונא: ישראל שבאותו הדור היו מקטני אמנה (חסרו באמונה), כדברי רבה בר מרי: מה פירוש ״וימרו על ים בים סוף ויושיעם למען שמו״ (״וימרו״ — לשון מרד)? מלמד שמרדו ישראל באותה שעה ואמרו: כשם שאנו עולים מצד זה, כך המצרים עולים מצד אחר. (ישראל לא חצו את הים ישר לצד השני אלא עשו בו מעין פרסה, ופחדו שהמצרים מחכים להם על החוף — וזה היה חסרון האמונה.)</div>
+    <div class="trans" data-when="en">And they also tried God when they ascended from the sea, in accordance with the opinion of Rav Huna, as Rav Huna says: The Jewish people of that generation, during the Exodus, were of little faith. This is in accordance with a statement of Rabba bar Mari. As Rabba bar Mari says: What is the meaning of that which is written: “But they were rebellious at the sea, even at the Red Sea. Nevertheless, He saved them for His Name’s sake” (Psalms 106:7–8)? This teaches that the Jews were rebellious at that time, and they said: Just as we are ascending from one side, so too perhaps the Egyptians are ascending from the other side, and we will not be saved.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ט״ו א:י״ז — Arakhin 15a:17</span></div>
+    <div class="orig">אָמַר לוֹ הַקָּדוֹשׁ בָּרוּךְ הוּא לְשַׂר שֶׁל יָם: פְּלוֹט אוֹתָם לַיַּבָּשָׁה! אָמַר לְפָנָיו: רִבּוֹנוֹ שֶׁל עוֹלָם, כְּלוּם יֵשׁ עֶבֶד שֶׁנּוֹתֵן לוֹ רַבּוֹ מַתָּנָה וְחוֹזֵר וְנוֹטְלָהּ הֵימֶנּוּ? אָמַר לוֹ: אֲנִי נוֹתֵן לְךָ אֶחָד וּמֶחֱצָה שֶׁבָּהֶם.</div>
+    <div class="trans" data-when="he">אמר הקב״ה לשר של ים: פלוט אותם — את המצרים — ליבשה (כדי שישראל יראו שמתו). אמר לפניו: ריבונו של עולם, וכי יש עבד שרבו נותן לו מתנה וחוזר ונוטלה ממנו? אמר לו: אתן לך פי אחד וחצי מהם — בימי סיסרא, שבהם נסחפו במים תשע מאות רכב, לעומת שש מאות של פרעה.</div>
+    <div class="trans" data-when="en">The Holy One, Blessed be He, said to the ministering angel of the sea: Spew out the dead Egyptians onto dry land. The ministering angel said before Him: Master of the Universe, is there a servant whose master gives him a gift and then takes it from him? Since the dead Egyptians were given to me for my fish to eat, how can You retract Your gift? God said to the sea: I will give you one and a half times their number. Although I am taking them back now, later I will give you one and a half times as many people. In the case of the Egyptians it is stated: “Six hundred chosen chariots” (Exodus 14:7), whereas with regard to Sisera, who was defeated at the Kishon Brook, it is written: “Nine hundred chariots of iron” (Judges 4:13).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ט״ו א:י״ח — Arakhin 15a:18</span></div>
+    <div class="orig">אָמַר לְפָנָיו: רִבּוֹנוֹ שֶׁל עוֹלָם, כְּלוּם יֵשׁ עֶבֶד שֶׁתּוֹבֵעַ אֶת רַבּוֹ? אָמַר לוֹ: נַחַל קִישׁוֹן יִהְיֶה עָרֵב, מִיָּד פְּלָטָן לַיַּבָּשָׁה, דִּכְתִיב: ״וַיַּרְא יִשְׂרָאֵל אֶת מִצְרַיִם מֵת עַל וְגוֹ׳״</div>
+    <div class="trans" data-when="he">אמר לפניו: ריבונו של עולם, וכי יש עבד שתובע את רבו? (אם לא תיתן לי, איך אוכל לתבוע אותך?) אמר לו: נחל קישון — שבו היה מעשה סיסרא — יהיה ערב. מיד פלט אותם ליבשה, שנאמר ״וירא ישראל את מצרים מת על שפת הים״. וזה הניסיון השני.</div>
+    <div class="trans" data-when="en">The ministering angel said before Him: Master of the Universe, is there a servant who issues a claim against his master for a gift promised to him? Who will be the guarantor? God said to the ministering angel: The Kishon Brook will be a guarantor for Me. Immediately, the sea spewed the Egyptians out onto the land, and the Jewish people came and saw that they were dead. As it is written: “And Israel saw the Egyptians dead upon the seashore” (Exodus 14:30).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין ט״ו א:י״ט — Arakhin 15a:19</span></div>
+    <div class="orig">שְׁנַיִם בַּמַּיִם — בְּמָרָה וּבִרְפִידִים. בְּמָרָה, דִּכְתִיב: ״וַיָּבוֹאוּ מָרָתָה וְלֹא יָכְלוּ לִשְׁתּוֹת״, וּכְתִיב: ״וַיָּלֶן הָעָם עַל מֹשֶׁה״.</div>
+    <div class="trans" data-when="he">שניים במים — במרה וברפידים. במרה — שנאמר ״ויבאו מרתה ולא יכלו לשתות״ (כי המים היו מרים), ונאמר ״וילנו העם על משה״ — התלוננו.</div>
+    <div class="trans" data-when="en">The Gemara continues its list of the Jewish people’s trials of God: Two with water: One in Mara and one in Rephidim. The Jewish people tested God in Mara as it is written: “And when they came to Mara, they could not drink of the waters of Mara, for they were bitter. Therefore the name of it was called Mara” (Exodus 15:23), as Mara means bitter. And it is written: “And the people murmured against Moses, saying: What shall we drink?” (Exodus 15:24).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין ט״ו א:כ׳ — Arakhin 15a:20</span></div>
+    <div class="orig">בִּרְפִידִים — דִּכְתִיב: ״וַיַּחֲנוּ בִּרְפִידִים וְאֵין מַיִם לִשְׁתּוֹת״, וּכְתִיב: ״וַיָּרֶב הָעָם עִם מֹשֶׁה״.</div>
+    <div class="trans" data-when="he">ברפידים — שנאמר ״ויחנו ברפידים ואין מים לשתות״, ונאמר ״וירב העם עם משה״ — רבו עם משה.</div>
+    <div class="trans" data-when="en">The Jewish people also tested God in Rephidim, as it is written: “And all the congregation of the children of Israel journeyed from the wilderness of Sin, by their stages, according to the commandment of the Lord, and encamped in Rephidim; and there was no water for the people to drink” (Exodus 17:1). And it is written: “And the people fought with Moses, and said: Give us water that we may drink. And Moses said to them: Why do you fight with me? Why do you test the Lord?” (Exodus 17:2).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין ט״ו א:כ״א — Arakhin 15a:21</span></div>
+    <div class="orig">שְׁנַיִם בַּמָּן — דִּכְתִיב:</div>
+    <div class="trans" data-when="he">שניים במן — שנאמר:</div>
+    <div class="trans" data-when="en">The Gemara continues: Two with manna, as it is written:</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">9</span> <span class="ref">ערכין ט״ו ב:א׳ — Arakhin 15b:1</span></div>
+    <div class="orig">״אַל תֵּצֵאוּ״ וַיֵּצְאוּ, ״אַל תּוֹתִירוּ״ וַיּוֹתִירוּ.</div>
+    <div class="trans" data-when="he">״אל תצאו״ (ללקוט מן בשבת בבוקר) — ויצאו; ״אל תותירו״ (מן עד הבוקר) — והותירו.</div>
+    <div class="trans" data-when="en">Do not go out, as indicated in the verse: “And Moses said: Eat that today; for today is a Sabbath for the Lord; today you will not find it in the field” (Exodus 16:25). But nevertheless there were people who went out to look for manna, as it is written: “And it came to pass on the seventh day that some of the people went out to gather, and they found none” (Exodus 16:27). The verse also states: “And Moses said to them: Let no man leave any of it until the morning” (Exodus 16:19), and there were people who left it until morning, as it states: “But they did not listen to Moses; and some of them left of it until the morning, and it bred worms, and rotted; and Moses was angry with them” (Exodus 16:20).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">10</span> <span class="ref">ערכין ט״ו ב:ב׳ — Arakhin 15b:2</span></div>
+    <div class="orig">שְׁנַיִם בַּשְּׂלָיו [בִּשְׂלָיו] — רִאשׁוֹן וּבִשְׂלָיו שֵׁנִי. בִּשְׂלָיו רִאשׁוֹן — ״בְּשִׁבְתְּכֶם עַל סִיר הַבָּשָׂר״.</div>
+    <div class="trans" data-when="he">שניים בשליו — בשליו הראשון ובשליו השני (פעמיים ניתן להם שליו בתורה). בשליו הראשון — ״בשבתנו על סיר הבשר״: התלוננו על הטוב שהיה להם כביכול במצרים, וזה גרם לשליו הראשון לרדת.</div>
+    <div class="trans" data-when="en">The Gemara continues its elucidation of the baraita: There were two trials relating to the quail, one was on the first occasion when the quail appeared, and the other on the second occasion the quail appeared. The Gemara clarifies: The trial of the first quail is described in the verse: “And the children of Israel said to them: Would that we had died by the hand of the Lord in the land of Egypt, when we sat by the meat pots, when we ate bread to the full; for you have brought us into this wilderness, to kill this whole assembly with hunger” (Exodus 16:3). Immediately afterward the quail arrived, as the verse states: “And it came to pass in the evening, that the quail came up, and covered the camp; and in the morning there was a layer of dew round about the camp” (Exodus 16:13).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">11</span> <span class="ref">ערכין ט״ו ב:ג׳ — Arakhin 15b:3</span></div>
+    <div class="orig">בִּשְׂלָיו שֵׁנִי — ״וְהָאסַפְסֻף אֲשֶׁר בְּקִרְבּוֹ״.</div>
+    <div class="trans" data-when="he">בשליו השני — ״והאספסף אשר בקרבו״: האספסוף שבתוכם התאוו לבשר, וזה גרם לשליו השני לבוא.</div>
+    <div class="trans" data-when="en">The second trial of the quail is described in the verse: “And the mixed multitude that was among them desired; and the children of Israel also wept on their part, and said: Would that we were given meat to eat” (Numbers 11:4). Later the verse states: “And there went forth a wind from the Lord, and brought across quails from the sea and let them fall by the camp, about a day’s journey on this side and a day’s journey on the other side, round about the camp, and about two cubits above the face of the earth” (Numbers 11:31).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">12</span> <span class="ref">ערכין ט״ו ב:ד׳ — Arakhin 15b:4</span></div>
+    <div class="orig">בָּעֵגֶל — כִּדְאִיתֵיהּ, בְּמִדְבַּר פָּארָן — כִּדְאִיתֵיהּ.</div>
+    <div class="trans" data-when="he">בעגל — כמו שמסופר באריכות בתורה; במדבר פארן — הוא חטא המרגלים — כמו שמסופר בתורה.</div>
+    <div class="trans" data-when="en">The Gemara concludes its detailing of the Jewish people’s ten trials of God: The trial of the golden calf is as it is described in the Torah (Exodus, chapter 32), and the trial in the wilderness of Paran is as it is described in the Torah (Numbers, chapter 13).</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-4">
+  <h2><span class="badge"><span data-when="he">סוגיה 4</span><span data-when="en">Sugya 4</span></span>
+      <span data-when="he">מימרות בחומר לשון הרע</span><span data-when="en">Sayings on the gravity of slander</span>
+      <span class="ref">Arakhin 15b:5-21</span></h2>
+  <div class="lead"><span data-when="he">מכאן ולמשך כדף מתרכזות מימרות בעניין לשון הרע. ר׳ יוסי בן זמרא: ה׳ שמר את הלשון בשתי חומות; המספר לשון הרע כאילו כפר בעיקר, ונגעים באים עליו (״אצמית״ — לחלוטין — מצורע מוחלט). ריש לקיש: תורת המצורע היא תורת מוציא שם רע; הנחש — מה יתרון לבעל הלשון; מגדיל עוונות עד השמים. מר עוקבא: ראוי לסקילה, ה׳ אינו יכול לדור עמו בעולם, וה׳ ושר הגיהנום דנים אותו יחד. תקנתו — תלמיד חכם יעסוק בתורה ועם הארץ ישפיל דעתו (ולר׳ אחא — מי שכבר סיפר אין לו תקנה, וזו תקנה שלא יבוא לכך). והוא כנגד שלוש העבירות החמורות, ורכילות הורגת שלושה.</span><span data-when="en">From here, for about a daf, the Gemara concentrates sayings on lashon hara. R. Yosei ben Zimra: God guarded the tongue with two walls; one who speaks slander is as if he denied God, and leprous marks come upon him (“atzmit” — in perpetuity — the confirmed leper). Reish Lakish: the law of the leper is the law of the defamer; the serpent — what gain has the master of the tongue; his sins reach the heavens. Mar Ukva: he deserves stoning, God cannot share the world with him, and God and the prince of Gehenna judge him together. His remedy — a scholar should study Torah and an ignoramus humble himself (for R. Aḥa, one who already spoke has no remedy; this is a remedy not to come to it). It equals the three cardinal sins, and talebearing kills three.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  A["① ר׳ יוסי בן זמרא: הלשון מוקפת שתי חומות — מה עוד יתן לך?"]:::statement
+  B["② כאילו כפר בעיקר — ״מי אדון לנו״"]:::statement
+  C["③ נגעים באים עליו — ״אצמית״ = לחלוטין"]:::statement
+  D["④ מצורע ״מוחלט״ — מכאן לצרעת"]:::proof
+  E["⑤ ריש לקיש: תורת המצורע = מוציא שם רע"]:::statement
+  F["⑥ הנחש: מה יתרון לבעל הלשון?"]:::statement
+  G["⑦ מגדיל עוונות עד השמים"]:::statement
+  H["⑧ מר עוקבא: ראוי לסוקלו באבן"]:::statement
+  I["⑨ ה׳: אין אני והוא יכולים לדור בעולם"]:::statement
+  J["⑩ ה׳ ושר הגיהנום דנים אותו — ״חצי גבור״"]:::statement
+  K["⑪ גבור = ה׳ · גחלי רתמים = גיהנום"]:::proof
+  L["⑫ ר׳ חמא: תקנתו — ת״ח יעסוק בתורה, ע״ה ישפיל דעתו"]:::statement
+  M{"⑬ ר׳ אחא: מי שסיפר — אין לו תקנה"}:::question
+  N["⑬ אלא — תקנה שלא יבוא לידי לשון הרע"]:::answer
+  O["⑭ דבי ר׳ ישמעאל: כנגד שלוש עבירות — ״גדלות״"]:::statement
+  P["⑮ ״גדול״ גם בעריות ובשפיכות דמים"]:::proof
+  Q{"⑯ ״גדולות״ — אולי רק שתיים?"}:::question
+  R["⑯ איזו תוציא? — כנגד שלושתן"]:::answer
+  T["⑰ במערבא: לשון שלישית הורגת שלושה"]:::statement
+  A -->|עוד מימרא| B
+  B --> C
+  C -->|ותנן| D
+  D -->|ריש לקיש| E
+  E --> F
+  F --> G
+  G -->|מר עוקבא| H
+  H --> I
+  I --> J
+  J -->|פירוש| K
+  K -->|תקנתו| L
+  L -->|קושיא| M
+  M -->|אלא| N
+  N -->|דבי ר׳ ישמעאל| O
+  O --> P
+  P -->|קושיא| Q
+  Q -->|תירוץ| R
+  R -->|במערבא| T
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  A["① R. Yosei b. Zimra: the tongue walled twice — what more can be done for you?"]:::statement
+  B["② As if he denied God — “who is lord over us?”"]:::statement
+  C["③ Leprous marks come on him — “atzmit” = in perpetuity"]:::statement
+  D["④ The “confirmed” leper — hence tzara’at"]:::proof
+  E["⑤ Reish Lakish: law of the leper = of the defamer"]:::statement
+  F["⑥ The serpent: what gain has the master of the tongue?"]:::statement
+  G["⑦ His sins reach the heavens"]:::statement
+  H["⑧ Mar Ukva: he deserves stoning"]:::statement
+  I["⑨ God: he and I cannot dwell in the world"]:::statement
+  J["⑩ God and Gehenna judge him — “arrows of the mighty”"]:::statement
+  K["⑪ Mighty = God · coals of broom = Gehenna"]:::proof
+  L["⑫ R. Ḥama: his remedy — a scholar studies Torah, an ignoramus humbles himself"]:::statement
+  M{"⑬ R. Aḥa: one who has spoken has no remedy"}:::question
+  N["⑬ Rather — a remedy so he will not come to slander"]:::answer
+  O["⑭ School of R. Yishmael: equal to the three cardinal sins — “great things”"]:::statement
+  P["⑮ “Great” also with incest and bloodshed"]:::proof
+  Q{"⑯ “Great things” — perhaps only two?"}:::question
+  R["⑯ Which would you drop? — all three"]:::answer
+  T["⑰ In the West: the third tongue kills three"]:::statement
+  A -->|another saying| B
+  B --> C
+  C -->|and we learned| D
+  D -->|Reish Lakish| E
+  E --> F
+  F --> G
+  G -->|Mar Ukva| H
+  H --> I
+  I --> J
+  J -->|explained| K
+  K -->|his remedy| L
+  L -->|objection| M
+  M -->|rather| N
+  N -->|R. Yishmael’s school| O
+  O --> P
+  P -->|question| Q
+  Q -->|answer| R
+  R -->|in the West| T
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  A["① אָמַר לוֹ הַקָּדוֹשׁ בָּרוּךְ הוּא לַלָּשׁוֹן … שֶׁהִקַּפְתִּי לְךָ שְׁתֵּי חוֹמוֹת, אַחַת שֶׁל עֶצֶם וְאַחַת שֶׁל בָּשָׂר"]:::statement
+  B["② כׇּל הַמְסַפֵּר לָשׁוֹן הָרָע כְּאִילּוּ כָּפַר בָּעִיקָּר"]:::statement
+  C["③ כׇּל הַמְסַפֵּר לָשׁוֹן הָרָע, נְגָעִים בָּאִים עָלָיו … וּמְתַרְגְּמִינַן: לַחֲלוּטִין"]:::statement
+  D["④ אֵין בֵּין מְצוֹרָע מוּסְגָּר לִמְצוֹרָע מוּחְלָט אֶלָּא פְּרִיעָה וּפְרִימָה"]:::proof
+  E["⑤ זֹאת תִּהְיֶה תּוֹרָתוֹ שֶׁל מוֹצִיא שֵׁם רַע"]:::statement
+  F["⑥ אַתָּה מָה הֲנָאָה יֵשׁ לְךָ? אוֹמֵר לָהֶם: וְכִי מָה יִתְרוֹן לְבַעַל הַלָּשׁוֹן?"]:::statement
+  G["⑦ מַגְדִּיל עֲוֹנוֹת עַד לַשָּׁמַיִם"]:::statement
+  H["⑧ רָאוּי לְסוֹקְלוֹ בְּאֶבֶן"]:::statement
+  I["⑨ אֵין אֲנִי וְהוּא יְכוֹלִין לָדוּר בָּעוֹלָם"]:::statement
+  J["⑩ אֲנִי עָלָיו מִלְּמַעְלָה וְאַתָּה עָלָיו מִלְּמַטָּה נְדוּנֶנּוּ"]:::statement
+  K["⑪ וְאֵין גִּבּוֹר אֶלָּא הַקָּדוֹשׁ בָּרוּךְ הוּא … גַּחֲלֵי רְתָמִים הַיְינוּ גֵּיהִנָּם"]:::proof
+  L["⑫ מָה תַּקָּנָתוֹ שֶׁל מְסַפֵּרי לָשׁוֹן הָרָע? אִם תַּלְמִיד חָכָם הוּא — יַעֲסוֹק בַּתּוֹרָה … וְאִם עַם הָאָרֶץ הוּא יַשְׁפִּיל דַּעְתּוֹ"]:::statement
+  M{"⑬ סִיפֵּר אֵין לוֹ תַּקָּנָה, שֶׁכְּבָר כְּרָתוֹ דָּוִד בְּרוּחַ הַקֹּדֶשׁ"}:::question
+  N["⑬ אֶלָּא מָה תַּקָּנָתוֹ שֶׁלֹּא יָבֹא לִידֵי לָשׁוֹן הָרָע"]:::answer
+  O["⑭ מַגְדִּיל עֲוֹנוֹת כְּנֶגֶד שָׁלֹשׁ עֲבֵירוֹת, עֲבוֹדָה זָרָה וְגִילּוּי עֲרָיוֹת וּשְׁפִיכוּת דָּמִים"]:::statement
+  P["⑮ ״וְאֵיךְ אֶעֱשֶׂה הָרָעָה הַגְּדֹלָה הַזֹּאת״ … ״גָּדוֹל עֲוֹנִי מִנְּשֹׂא״"]:::proof
+  Q{"⑯ ״גְּדוֹלוֹת״ אֵימָא תַּרְתֵּי!"}:::question
+  R["⑯ הֵי מִינַּיְיהוּ מַפְּקָא?"]:::answer
+  T["⑰ לָשׁוֹן תְּלִיתַאי קָטֵיל תְּלִיתַאי, הוֹרֵג לַמְסַפְּרוֹ, וְלַמְקַבְּלוֹ, וְלָאוֹמְרִין עָלָיו"]:::statement
+  A -->|עוד מימרא| B
+  B --> C
+  C -->|ותנן| D
+  D -->|ריש לקיש| E
+  E --> F
+  F --> G
+  G -->|מר עוקבא| H
+  H --> I
+  I --> J
+  J -->|פירוש| K
+  K -->|תקנתו| L
+  L -->|קושיא| M
+  M -->|אלא| N
+  N -->|דבי ר׳ ישמעאל| O
+  O --> P
+  P -->|קושיא| Q
+  Q -->|תירוץ| R
+  R -->|במערבא| T
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ט״ו ב:ה׳ — Arakhin 15b:5</span></div>
+    <div class="orig">אָמַר רַבִּי יוֹחָנָן מִשּׁוּם רַבִּי יוֹסֵי בֶּן זִימְרָא: מַאי דִּכְתִיב ״מַה יִּתֵּן לְךָ וּמַה יֹּסִיף לָךְ לָשׁוֹן רְמִיָּה״? אָמַר לוֹ הַקָּדוֹשׁ בָּרוּךְ הוּא לַלָּשׁוֹן: כׇּל אֵבָרָיו שֶׁל אָדָם זְקוּפִים וְאַתָּה מוּטָל, כׇּל אֵבָרָיו שֶׁל אָדָם מִבַּחוּץ וְאַתָּה מִבִּפְנִים, וְלֹא עוֹד אֶלָּא שֶׁהִקַּפְתִּי לְךָ שְׁתֵּי חוֹמוֹת, אַחַת שֶׁל עֶצֶם וְאַחַת שֶׁל בָּשָׂר, ״מַה יִּתֵּן לְךָ וּמַה יֹּסִיף לָךְ לָשׁוֹן רְמִיָּה״?</div>
+    <div class="trans" data-when="he">אמר ר׳ יוחנן משום ר׳ יוסי בן זמרא: מה פירוש ״מה יתן לך ומה יסיף לך לשון רמיה״? אמר הקב״ה ללשון: כל איברי האדם זקופים ואתה שוכב, כל איבריו בחוץ ואתה בפנים, ולא עוד אלא שהקפתי אותך בשתי חומות — אחת של עצם (השיניים) ואחת של בשר (השפתיים). מה עוד אתן לך ומה אוסיף לך, לשון רמיה? — מכאן כמה צריך להיזהר בלשון, שה׳ עשה לה שמירות רבות כל כך.</div>
+    <div class="trans" data-when="en">§ The Gemara returns to the topic of malicious speech. Rabbi Yoḥanan says in the name of Rabbi Yosei ben Zimra: What is the meaning of that which is written: “What shall be given to you, and what more shall be done for you, you deceitful tongue” (Psalms 120:3)? The Holy One, Blessed be He said to the tongue: All the other limbs of a person are upright, but you are lying horizontally. All the other limbs of a person are external, but you are internal. And moreover, I have surrounded you with two walls, one of bone, i.e., the teeth, and one of flesh, the lips. What shall be given to you and what more shall be done for you, to prevent you from speaking in a deceitful manner, tongue?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ט״ו ב:ו׳ — Arakhin 15b:6</span></div>
+    <div class="orig">אָמַר רַבִּי יוֹחָנָן מִשּׁוּם רַבִּי יוֹסֵי בֶּן זִימְרָא: כׇּל הַמְסַפֵּר לָשׁוֹן הָרָע כְּאִילּוּ כָּפַר בָּעִיקָּר, שֶׁנֶּאֱמַר: ״אֲשֶׁר אָמְרוּ לִלְשֹׁנֵנוּ נַגְבִּיר שְׂפָתֵינוּ אִתָּנוּ מִי אָדוֹן לָנוּ״.</div>
+    <div class="trans" data-when="he">אמר ר׳ יוחנן משום ר׳ יוסי בן זמרא: כל המספר לשון הרע — כאילו כפר בעיקר, בקב״ה עצמו, שנאמר ״אשר אמרו ללשננו נגביר שפתינו אתנו מי אדון לנו״ — המדבר לשון הרע נוהג כאילו אין אדון עליו, וזו כפירה בעיקר.</div>
+    <div class="trans" data-when="en">Furthermore, Rabbi Yoḥanan says in the name of Rabbi Yosei ben Zimra: Anyone who speaks malicious speech is considered as though he denied the fundamental belief in God. As it is stated: “Who have said: We will make our tongue mighty; our lips are with us: Who is lord over us” (Psalms 12:5).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ט״ו ב:ז׳ — Arakhin 15b:7</span></div>
+    <div class="orig">וְאָמַר רַבִּי יוֹסֵי בֶּן זִימְרָא: כׇּל הַמְסַפֵּר לָשׁוֹן הָרָע, נְגָעִים בָּאִים עָלָיו, שֶׁנֶּאֱמַר: ״מְלׇשְׁנִי בַסֵּתֶר רֵעֵהוּ אוֹתוֹ אַצְמִית״, וּכְתִיב הָתָם: ״לַצְּמִיתֻת״, וּמְתַרְגְּמִינַן: לַחֲלוּטִין.</div>
+    <div class="trans" data-when="he">ואמר ר׳ יוסי בן זמרא: כל המספר לשון הרע — נגעים (צרעת) באים עליו, שנאמר ״מלשני בסתר רעהו אותו אצמית״ — המלשין על חברו בסתר, אותו אכרית. ומה הקשר לצרעת? נאמר שם (ביובל) ״לצמיתת״, הדומה ל״אצמית״, ומתרגמים אותו ״לחלוטין״.</div>
+    <div class="trans" data-when="en">And Rabbi Yosei ben Zimra says: Anyone who speaks malicious speech will be afflicted by leprous marks coming upon him, as it is stated: “Whoever defames his neighbor in secret, I will destroy him [atzmit]; whoever is haughty of eye and proud of heart, I will not suffer him” (Psalms 101:5). And it is written there: “And the land shall not be sold in perpetuity [letzmitut]; for the land is Mine; for you are strangers and settlers with Me” (Leviticus 25:23). And we translate this term letzmitut as laḥalutin, in perpetuity or confirmed.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ט״ו ב:ח׳ — Arakhin 15b:8</span></div>
+    <div class="orig">וּתְנַן: אֵין בֵּין מְצוֹרָע מוּסְגָּר לִמְצוֹרָע מוּחְלָט אֶלָּא פְּרִיעָה וּפְרִימָה.</div>
+    <div class="trans" data-when="he">ושנינו במשנה: אין בין מצורע מוסגר למצורע מוחלט אלא פריעה ופרימה (גידול שיער הראש וקריעת הבגדים). המילה ״מוחלט״ נאמרה במצורע; נמצא: אצמית — צמיתות — לחלוטין — מוחלט, כלומר המדבר לשון הרע ילקה בצרעת.</div>
+    <div class="trans" data-when="en">Rabbi Yosei ben Zimra continues: And we learned in a mishna (Megilla 8b): The difference between a quarantined leper, i.e., one examined by a priest who found his symptoms inconclusive, and who must therefore remain in isolation for a period of up to two weeks to see if conclusive symptoms develop, and a confirmed [muḥlat] leper, one whose symptoms were conclusive and the priest declared him a definite leper, is only with regard to letting the hair on one’s head grow wild and rending one’s garments. A confirmed leper is obligated to let the hair on his head grow wild and rend his garments; a quarantined leper is not. The similarity in the terms teaches that one who speaks malicious speech will be afflicted with leprous marks.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ט״ו ב:ט׳ — Arakhin 15b:9</span></div>
+    <div class="orig">אָמַר רֵישׁ לָקִישׁ: מַאי דִּכְתִיב ״זֹאת תִּהְיֶה תּוֹרַת הַמְּצוֹרָע״? זֹאת תִּהְיֶה תּוֹרָתוֹ שֶׁל מוֹצִיא שֵׁם רַע.</div>
+    <div class="trans" data-when="he">אמר ריש לקיש: מה פירוש ״זאת תהיה תורת המצרע״? זאת תהיה תורתו של מוציא שם רע — המצורע הוא כמוציא שם רע.</div>
+    <div class="trans" data-when="en">Reish Lakish says: What is the meaning of that which is written: “This shall be the law of the leper [metzora] in the day of his cleansing: He shall be brought to the priest” (Leviticus 14:2)? This means that this shall be the law of a defamer [motzi shem ra].</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין ט״ו ב:י׳ — Arakhin 15b:10</span></div>
+    <div class="orig">וְאָמַר רֵישׁ לָקִישׁ: מַאי דִּכְתִיב ״אִם יִשֹּׁךְ הַנָּחָשׁ בְּלֹא לָחַשׁ וְאֵין יִתְרוֹן לְבַעַל הַלָּשׁוֹן״? לֶעָתִיד לָבֹא מִתְקַבְּצוֹת כׇּל הַחַיּוֹת וּבָאוֹת אֵצֶל נָחָשׁ, וְאוֹמְרוֹת: אֲרִי דּוֹרֵס וְאוֹכֵל, זְאֵב טוֹרֵף וְאוֹכֵל, אַתָּה מָה הֲנָאָה יֵשׁ לְךָ? אוֹמֵר לָהֶם: וְכִי מָה יִתְרוֹן לְבַעַל הַלָּשׁוֹן?</div>
+    <div class="trans" data-when="he">ואמר ריש לקיש: מה פירוש ״אם ישך הנחש בלוא לחש ואין יתרון לבעל הלשון״? לעתיד לבוא יתקבצו כל החיות ויבואו אל הנחש ויאמרו לו: האריה דורס ואוכל, הזאב טורף ואוכל — ואתה, איזו הנאה יש לך? (אתה נושך וממית, ואינך אוכל.) יאמר להם: וכי מה יתרון יש לבעל הלשון, המדבר לשון הרע?</div>
+    <div class="trans" data-when="en">And Reish Lakish says: What is the meaning of that which is written: “If the serpent bites before it is charmed, then what advantage is there to the master of the tongue” (Ecclesiastes 10:11). What is the connection between the serpent and the master of the tongue? In the future, all the animals will gather and come to the serpent and will say to it: A lion tramples with its paws to kill its prey and eats; a wolf tears with its teeth to kill its prey and eats. But you, what benefit do you have when you bite, as you cannot eat every animal that you kill? The serpent will say to them: And what is the benefit to the master of the tongue that speaks malicious speech?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין ט״ו ב:י״א — Arakhin 15b:11</span></div>
+    <div class="orig">וְאָמַר רֵישׁ לָקִישׁ: כׇּל הַמְסַפֵּר לָשׁוֹן הָרָע מַגְדִּיל עֲוֹנוֹת עַד לַשָּׁמַיִם, שֶׁנֶּאֱמַר: ״שַׁתּוּ בַשָּׁמַיִם פִּיהֶם וּלְשׁוֹנָם תִּהֲלַךְ בָּאָרֶץ״.</div>
+    <div class="trans" data-when="he">ואמר ריש לקיש: כל המספר לשון הרע מגדיל עוונות עד השמים, שנאמר ״שתו בשמים פיהם ולשונם תהלך בארץ״.</div>
+    <div class="trans" data-when="en">And Reish Lakish says: Anyone who speaks malicious speech increases his sins until the heavens, as it is stated: “They have set their mouth against the heavens, and their tongue walks through the earth” (Psalms 73:9). In other words, while his tongue walks on the earth, his sin reaches the heavens.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין ט״ו ב:י״ב — Arakhin 15b:12</span></div>
+    <div class="orig">אָמַר רַב חִסְדָּא אָמַר מָר עוּקְבָא: כׇּל הַמְסַפֵּר לָשׁוֹן הָרָע רָאוּי לְסוֹקְלוֹ בְּאֶבֶן, כְּתִיב הָכָא ״אוֹתוֹ אַצְמִית״, וּכְתִיב הָתָם ״צָמְתוּ בַבּוֹר חַיָּי וַיַּדּוּ אֶבֶן בִּי״.</div>
+    <div class="trans" data-when="he">אמר רב חסדא אמר מר עוקבא: כל המספר לשון הרע ראוי לסוקלו באבן. נאמר כאן ״אותו אצמית״ ונאמר שם ״צמתו בבור חיי וידו אבן בי״ — ״אצמית״ ו״צמתו״ קשורים, ובפסוק השני מדובר ביידוי אבנים; מכאן שראוי לזרוק עליו אבנים.</div>
+    <div class="trans" data-when="en">Rav Ḥisda says that Mar Ukva says: Anyone who speaks malicious speech, it is appropriate to stone him with stones. It is written here: “Whoever defames his neighbor in secret, I will destroy him [atzmit]” (Psalms 101:5), and it is written there: “They have destroyed [tzamtu] my life in the dungeon, and have cast stones upon me” (Lamentations 3:53).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">9</span> <span class="ref">ערכין ט״ו ב:י״ג — Arakhin 15b:13</span></div>
+    <div class="orig">וְאָמַר רַב חִסְדָּא אָמַר מָר עוּקְבָא: כׇּל הַמְסַפֵּר לָשׁוֹן הָרָע, אֹמֵר הַקָּדוֹשׁ בָּרוּךְ הוּא: אֵין אֲנִי וְהוּא יְכוֹלִין לָדוּר בָּעוֹלָם, שֶׁנֶּאֱמַר: ״מְלׇשְׁנִי בַסֵּתֶר רֵעֵהוּ אוֹתוֹ אַצְמִית גְּבַהּ עֵינַיִם וּרְחַב לֵבָב אֹתוֹ לֹא אוּכָל״, אַל תִּיקְרֵי ״אוֹתוֹ לֹא אוּכָל״ אֶלָּא ״אִתּוֹ לֹא אוּכָל״, וְאִיכָּא דְּמַתְנֵי לַהּ עַל גַּסֵּי הָרוּחַ.</div>
+    <div class="trans" data-when="he">ואמר רב חסדא אמר מר עוקבא: על כל המספר לשון הרע אומר הקב״ה: אין אני והוא יכולים לדור בעולם, שנאמר ״מלשני בסתר רעהו אותו אצמית גבה עינים ורחב לבב אתו לא אוכל״ — אל תקרא ״אותו לא אוכל״ אלא ״אתו (עמו) לא אוכל״. ויש ששונים את הדרשה הזו על גסי הרוח — ״גבה עינים״ שבהמשך הפסוק.</div>
+    <div class="trans" data-when="en">And Rav Ḥisda says that Mar Ukva says: With regard to anyone who speaks malicious speech, the Holy One, Blessed be He says about him: He and I cannot dwell together in the world. As it is stated in the verse: “Whoever slanders his neighbor in secret, I will destroy him; whoever is haughty of eye and proud of heart, I will not suffer him” (Psalms 101:5). Do not read the phrase as: “I will not suffer him [oto],” but as: With him [ito] I cannot bear to dwell. God is saying that He cannot bear having this person in the world with Him. And there are those who teach this notion of God’s not being able to tolerate a certain type of person in reference to the arrogant, i.e., they apply it to the last part of the verse: Proud of heart.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">10</span> <span class="ref">ערכין ט״ו ב:י״ד — Arakhin 15b:14</span></div>
+    <div class="orig">אָמַר רַב חִסְדָּא אָמַר מָר עוּקְבָא: כׇּל הַמְסַפֵּר לָשׁוֹן הָרָע, אוֹמֵר הַקָּדוֹשׁ בָּרוּךְ הוּא לְגֵיהִנָּם: אֲנִי עָלָיו מִלְּמַעְלָה וְאַתָּה עָלָיו מִלְּמַטָּה נְדוּנֶנּוּ, שֶׁנֶּאֱמַר: ״חִצֵּי גִבּוֹר שְׁנוּנִים עִם גַּחֲלֵי רְתָמִים״, אֵין חֵץ אֶלָּא לָשׁוֹן, שֶׁנֶּאֱמַר: ״חֵץ שָׁחוּט לְשׁוֹנָם מִרְמָה דִבֵּר״.</div>
+    <div class="trans" data-when="he">אמר רב חסדא אמר מר עוקבא: על כל המספר לשון הרע אומר הקב״ה לשר של גיהנום: אני עליו מלמעלה ואתה עליו מלמטה — נדון אותו יחד. שנאמר ״חצי גבור שנונים עם גחלי רתמים״; ואין ״חץ״ אלא לשון, שנאמר ״חץ שחוט לשונם מרמה דבר״.</div>
+    <div class="trans" data-when="en">Rav Ḥisda further says that Mar Ukva says: With regard to anyone who speaks malicious speech, the Holy One Blessed be He says about him to Gehenna: I will be on him from above, and you will be on him from below, and together we will judge him and punish him. As it is stated: “Sharp arrows of the mighty, with coals of broom” (Psalms 120:4), and the word “arrow” means nothing other than the tongue, as it is stated: “Their tongue is a sharpened arrow; it speaks deceit. One speaks peaceably to his neighbor with his mouth, but in his heart he lies in wait for him” (Jeremiah 9:7).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">11</span> <span class="ref">ערכין ט״ו ב:ט״ו — Arakhin 15b:15</span></div>
+    <div class="orig">וְאֵין גִּבּוֹר אֶלָּא הַקָּדוֹשׁ בָּרוּךְ הוּא, שֶׁנֶּאֱמַר: ״ה׳ כְּגִבּוֹר יֵצֵא״, גַּחֲלֵי רְתָמִים הַיְינוּ גֵּיהִנָּם.</div>
+    <div class="trans" data-when="he">ואין ״גבור״ אלא הקב״ה, שנאמר ״ה׳ כגבור יצא״; ו״גחלי רתמים״ — זה גיהנום. כלומר, ה׳ ושר הגיהנום מתמקדים יחד במי שמדבר לשון הרע.</div>
+    <div class="trans" data-when="en">Mar Ukva continued: And the word “mighty” in Psalms 120:4 means nothing other than the Holy One, Blessed be He, as it is stated: “The Lord will go forth as a mighty man, He will stir up jealousy like a man of war; He will cry; He will shout aloud, He will prove Himself mighty against His enemies” (Isaiah 42:13). And as for the coals of the broom tree [gaḥalei retamim] that burn for a long time, this is an allusion to Gehenna.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">12</span> <span class="ref">ערכין ט״ו ב:ט״ז — Arakhin 15b:16</span></div>
+    <div class="orig">אָמַר רַבִּי חָמָא בְּרַבִּי חֲנִינָא: מָה תַּקָּנָתוֹ שֶׁל מְסַפֵּרי לָשׁוֹן הָרָע? אִם תַּלְמִיד חָכָם הוּא — יַעֲסוֹק בַּתּוֹרָה, שֶׁנֶּאֱמַר: ״מַרְפֵּא לָשׁוֹן עֵץ חַיִּים״, וְאֵין לָשׁוֹן אֶלָּא לָשׁוֹן הָרָע, שֶׁנֶּאֱמַר: ״חֵץ שָׁחוּט לְשׁוֹנָם״, וְאֵין עֵץ אֶלָּא תּוֹרָה, שֶׁנֶּאֱמַר: ״עֵץ חַיִּים הִיא לַמַּחֲזִיקִים בָּהּ״, וְאִם עַם הָאָרֶץ הוּא יַשְׁפִּיל דַּעְתּוֹ, שֶׁנֶּאֱמַר: ״וְסֶלֶף בָּהּ שֶׁבֶר (רוח) [בְּרוּחַ]״.</div>
+    <div class="trans" data-when="he">אמר ר׳ חמא ברבי חנינא: מה תקנתו של מספר לשון הרע? אם תלמיד חכם הוא — יעסוק בתורה, שנאמר ״מרפא לשון עץ חיים״; ואין ״לשון״ אלא לשון הרע (״חץ שחוט לשונם״), ואין ״עץ״ אלא תורה (״עץ חיים היא למחזיקים בה״). ואם עם הארץ הוא — ישפיל דעתו (יהיה עניו), שנאמר ״וסלף בה שבר ברוח״ — ההתרחקות מלשון הרע היא ברוח נשברה, בענווה.</div>
+    <div class="trans" data-when="en">Rabbi Ḥama, son of Rabbi Ḥanina says: What is the remedy for those who speak malicious speech? If he is a Torah scholar, let him study Torah, as it is stated: “A soothing tongue is a tree of life, but its perverseness is a broken spirit” (Proverbs 15:4). And the word “tongue” means nothing other than malicious speech, as it is stated: “Their tongue is a sharpened arrow; it speaks deceit” (Jeremiah 9:7). And the word “tree” means nothing other than Torah, as it is stated: “It is a tree of life to them that lay hold of it” (Proverbs 3:18). And if he is an ignoramus, let him humble his mind, as it is stated: “Its perverseness is a broken spirit” (Proverbs 15:4). In other words, one who perverts his tongue with malicious speech should remedy his behavior by cultivating a broken and humble spirit.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">13</span> <span class="ref">ערכין ט״ו ב:י״ז — Arakhin 15b:17</span></div>
+    <div class="orig">רַבִּי אַחָא בְּרַבִּי חֲנִינָא אוֹמֵר: סִיפֵּר אֵין לוֹ תַּקָּנָה, שֶׁכְּבָר כְּרָתוֹ דָּוִד בְּרוּחַ הַקֹּדֶשׁ, שֶׁנֶּאֱמַר: ״יַכְרֵת ה׳ כׇּל שִׂפְתֵי חֲלָקוֹת לָשׁוֹן מְדַבֶּרֶת גְּדֹלוֹת״. אֶלָּא מָה תַּקָּנָתוֹ שֶׁלֹּא יָבֹא לִידֵי לָשׁוֹן הָרָע? אִם תַּלְמִיד חָכָם הוּא יַעֲסוֹק בַּתּוֹרָה, וְאִם עַם הָאָרֶץ הוּא יַשְׁפִּיל דַּעְתּוֹ, שֶׁנֶּאֱמַר: ״וְסֶלֶף בָּהּ שֶׁבֶר (רוח) [בְּרוּחַ]״.</div>
+    <div class="trans" data-when="he">ר׳ אחא ברבי חנינא מקשה: מי שכבר סיפר — אין לו תקנה, שכבר כרתו דוד ברוח הקודש, שנאמר ״יכרת ה׳ כל שפתי חלקות לשון מדברת גדלות״. אלא מהי התקנה כדי שלא יבוא לידי לשון הרע? אם תלמיד חכם הוא — יעסוק בתורה; ואם עם הארץ הוא — ישפיל דעתו, שנאמר ״וסלף בה שבר ברוח״.</div>
+    <div class="trans" data-when="en">Rabbi Aḥa, son of Rabbi Ḥanina says: If one has already spoken malicious speech, he has no remedy, as King David, inspired by Divine Spirit, has already cut him off with the punishment of karet, as it is stated: “May the Lord cut off [yakhret] all flattering lips, the tongue that speaks great things” (Psalms 12:4). Rather, what is his remedy beforehand, so that he does not come to speak malicious speech? If he is a Torah scholar, let him study Torah; and if he is an ignoramus let him humble his mind, as it is stated: “A soothing tongue is a tree of life, but its perverseness is a broken spirit” (Proverbs 15:4). One who is humble will not come to speak badly about another.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">14</span> <span class="ref">ערכין ט״ו ב:י״ח — Arakhin 15b:18</span></div>
+    <div class="orig">תָּנָא דְּבֵי רַבִּי יִשְׁמָעֵאל: כׇּל הַמְסַפֵּר לָשׁוֹן הָרָע מַגְדִּיל עֲוֹנוֹת כְּנֶגֶד שָׁלֹשׁ עֲבֵירוֹת, עֲבוֹדָה זָרָה וְגִילּוּי עֲרָיוֹת וּשְׁפִיכוּת דָּמִים. כְּתִיב הָכָא ״לָשׁוֹן מְדַבֶּרֶת גְּדוֹלוֹת״, וּכְתִיב בַּעֲבוֹדָה זָרָה ״אָנָּא חָטָא הָעָם הַזֶּה חֲטָאָה גְדֹלָה״.</div>
+    <div class="trans" data-when="he">תנא דבי ר׳ ישמעאל: כל המספר לשון הרע מגדיל עוונות כנגד שלוש העבירות החמורות — עבודה זרה, גילוי עריות ושפיכות דמים. נאמר כאן ״לשון מדברת גדלות״, ונאמר בעבודה זרה (בחטא העגל) ״אנא חטא העם הזה חטאה גדלה״.</div>
+    <div class="trans" data-when="en">The school of Rabbi Yishmael taught: Anyone who speaks malicious speech increases his sins to the degree that they correspond to the three cardinal transgressions: Idol worship, and forbidden sexual relations, and bloodshed. This can be derived from a verbal analogy based on the word “great.” It is written here: “May the Lord cut off all flattering lips, the tongue that speaks great things” (Psalms 12:4). And it is written with regard to idol worship: “And Moses returned to the Lord, and said: Oh, this people have sinned a great sin, and have made for themselves a god of gold” (Exodus 32:31).</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">15</span> <span class="ref">ערכין ט״ו ב:י״ט — Arakhin 15b:19</span></div>
+    <div class="orig">בְּגִילּוּי עֲרָיוֹת כְּתִיב: ״וְאֵיךְ אֶעֱשֶׂה הָרָעָה הַגְּדֹלָה הַזֹּאת״, בִּשְׁפִיכוּת דָּמִים כְּתִיב: ״גָּדוֹל עֲוֹנִי מִנְּשֹׂא״.</div>
+    <div class="trans" data-when="he">בגילוי עריות נאמר ״ואיך אעשה הרעה הגדלה הזאת״, ובשפיכות דמים נאמר ״גדול עוני מנשא״ — לשון ״גדול״ בשלושתן.</div>
+    <div class="trans" data-when="en">With regard to forbidden sexual relations it is written that when Potiphar’s wife attempted to seduce Joseph he responded: “How can I do this great wickedness, and sin against God” (Genesis 39:9). With regard to bloodshed it is written, after Cain murdered his brother: “And Cain said to the Lord: My punishment is greater than I can bear” (Genesis 4:13). The Torah describes each of these three cardinal sins with the word “great” in the singular, whereas malicious speech is described with the plural term “great things,” indicating that it is equivalent to all three of the other transgressions together.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">16</span> <span class="ref">ערכין ט״ו ב:כ׳ — Arakhin 15b:20</span></div>
+    <div class="orig">״גְּדוֹלוֹת״ אֵימָא תַּרְתֵּי! הֵי מִינַּיְיהוּ מַפְּקָא?</div>
+    <div class="trans" data-when="he">״גדולות״ — לשון רבים, ומיעוט רבים שניים: אם כן אולי לשון הרע כנגד שתיים בלבד? — איזו מהן תוציא מהמניין? בכולן נאמר ״גדול״, ולכן הוא כנגד שלושתן.</div>
+    <div class="trans" data-when="en">The Gemara asks: Granted that with regard to malicious speech the verse uses the plural: “Great things,” but the plural indicates a minimum of two. If so, one can only say that malicious speech is equivalent to two of the cardinal transgressions. The Gemara responds: Which of them could be taken out as less than the other two? All three are equal. Therefore malicious speech must be equivalent to all three.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">17</span> <span class="ref">ערכין ט״ו ב:כ״א — Arakhin 15b:21</span></div>
+    <div class="orig">בְּמַעְרְבָא אָמְרִי: לָשׁוֹן תְּלִיתַאי קָטֵיל תְּלִיתַאי, הוֹרֵג לַמְסַפְּרוֹ, וְלַמְקַבְּלוֹ, וְלָאוֹמְרִין עָלָיו.</div>
+    <div class="trans" data-when="he">במערב (בארץ ישראל) אומרים: הלשון השלישית — רכילות, המספר לאחד מה שאמר עליו אחר — הורגת שלושה: את המספר, את המקבל, ואת זה שמספרים עליו. (רש״י: השניים הורגים זה את זה, וקרוביהם הורגים את המספר.)</div>
+    <div class="trans" data-when="en">In the West, Eretz Yisrael, they say: Third speech, i.e., malicious speech about a third party, kills three people. It kills the one who speaks malicious speech, and the one who accepts the malicious speech when he hears it, and the one about whom the malicious speech is said.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-5">
+  <h2><span class="badge"><span data-when="he">סוגיה 5</span><span data-when="en">Sugya 5</span></span>
+      <span data-when="he">מוות וחיים ביד הלשון</span><span data-when="en">Death and life in the hand of the tongue</span>
+      <span class="ref">Arakhin 15b:22-25</span></h2>
+  <div class="lead"><span data-when="he">ר׳ חמא ברבי חנינא דורש ״מות וחיים ביד לשון״: הלשון ממיתה כמו יד; ולא רק מקרוב — ״חץ שחוט לשונם״; ולא רק עד ארבעים–חמישים אמה כחץ — ״שתו בשמים פיהם״, בלי גבול. הגמרא שואלת למה צריך כל פסוק: ״חץ״ — מלמד שהלשון הורגת ממש כחץ; ״מות וחיים ביד לשון״ — לדברי רבא: בלשון משיגים חיים (בתורה) או מיתה.</span><span data-when="en">R. Ḥama son of R. Ḥanina expounds “death and life are in the hand of the tongue”: the tongue kills like a hand; not only up close — “their tongue is a sharpened arrow”; and not only forty or fifty cubits like an arrow — “they set their mouth against the heavens,” without limit. The Gemara asks why each verse is needed: “arrow” — it truly kills like an arrow; “death and life…” — for Rava: by the tongue one gains life (through Torah) or death.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① ר׳ חמא: ״מות וחיים ביד לשון״ — ממיתה כיד"]:::statement
+  Q1{"① רק מקרוב, כיד?"}:::question
+  A1["① ״חץ שחוט לשונם״ — גם מרחוק"]:::answer
+  Q2{"② רק עד ארבעים–חמישים אמה, כחץ?"}:::question
+  A2["② ״שתו בשמים פיהם״ — בלי גבול"]:::answer
+  Q3{"③ אם כן ״חץ״ למה לי?"}:::question
+  A3["③ שהורגת כחץ"]:::answer
+  Q4{"④ ״מות וחיים ביד לשון״ למה לי?"}:::question
+  A4["④ רבא: הרוצה חיים — בלשונו, הרוצה מיתה — בלשונו"]:::conclusion
+  S1 -->|קושיא| Q1
+  Q1 -->|תלמוד לומר| A1
+  A1 -->|קושיא| Q2
+  Q2 -->|תלמוד לומר| A2
+  A2 -->|למה לי?| Q3
+  Q3 -->|תירוץ| A3
+  A3 -->|למה לי?| Q4
+  Q4 -->|לכדרבא| A4
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① R. Ḥama: “death and life in the hand of the tongue” — it kills like a hand"]:::statement
+  Q1{"① Only up close, like a hand?"}:::question
+  A1["① “Their tongue is a sharpened arrow” — from afar too"]:::answer
+  Q2{"② Only forty or fifty cubits, like an arrow?"}:::question
+  A2["② “They set their mouth against the heavens” — no limit"]:::answer
+  Q3{"③ Then why the “arrow” verse?"}:::question
+  A3["③ It kills like an arrow"]:::answer
+  Q4{"④ Then why “death and life…”?"}:::question
+  A4["④ Rava: who wants life — by his tongue · who wants death — by his tongue"]:::conclusion
+  S1 -->|question| Q1
+  Q1 -->|the verse says| A1
+  A1 -->|question| Q2
+  Q2 -->|the verse says| A2
+  A2 -->|why needed?| Q3
+  Q3 -->|answer| A3
+  A3 -->|why needed?| Q4
+  Q4 -->|for Rava| A4
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① ״מָוֶת וְחַיִּים בְּיַד לָשׁוֹן״, וְכִי יֵשׁ יָד לַלָּשׁוֹן? … מָה יָד מְמִיתָה — אַף לָשׁוֹן מְמִיתָה"]:::statement
+  Q1{"① אִי מָה יָד אֵינָהּ מְמִיתָה אֶלָּא בְּסָמוּךְ לָהּ"}:::question
+  A1["① תַּלְמוּד לוֹמַר: ״חֵץ שָׁחוּט לְשׁוֹנָם״"]:::answer
+  Q2{"② אִי מָה חֵץ עַד אַרְבָּעִים וַחֲמִשִּׁים אַמָּה"}:::question
+  A2["② תַּלְמוּד לוֹמַר: ״שַׁתּוּ בַשָּׁמַיִם פִּיהֶם וּלְשׁוֹנָם תִּהֲלַךְ בָּאָרֶץ״"]:::answer
+  Q3{"③ ״חֵץ שָׁחוּט לְשׁוֹנָם״ לְמָה לִי?"}:::question
+  A3["③ הָא קָמַשְׁמַע לַן, דְּקָטֵיל כְּחֵץ"]:::answer
+  Q4{"④ ״מָוֶת וְחַיִּים בְּיַד לָשׁוֹן״ לְמָה לִי?"}:::question
+  A4["④ דְּבָעֵי חַיִּים — בְּלִישָּׁנֵיהּ, דְּבָעֵי מִיתָה — בְּלִישָּׁנֵיהּ"]:::conclusion
+  S1 -->|קושיא| Q1
+  Q1 -->|תלמוד לומר| A1
+  A1 -->|קושיא| Q2
+  Q2 -->|תלמוד לומר| A2
+  A2 -->|למה לי?| Q3
+  Q3 -->|תירוץ| A3
+  A3 -->|למה לי?| Q4
+  Q4 -->|לכדרבא| A4
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ט״ו ב:כ״ב — Arakhin 15b:22</span></div>
+    <div class="orig">אָמַר רַבִּי חָמָא בְּרַבִּי חֲנִינָא: מַאי דִּכְתִיב ״מָוֶת וְחַיִּים בְּיַד לָשׁוֹן״, וְכִי יֵשׁ יָד לַלָּשׁוֹן? לוֹמַר לָךְ: מָה יָד מְמִיתָה — אַף לָשׁוֹן מְמִיתָה. אִי מָה יָד אֵינָהּ מְמִיתָה אֶלָּא בְּסָמוּךְ לָהּ — אַף לָשׁוֹן אֵינָהּ מְמִיתָה אֶלָּא בְּסָמוּךְ לָהּ? תַּלְמוּד לוֹמַר: ״חֵץ שָׁחוּט לְשׁוֹנָם״.</div>
+    <div class="trans" data-when="he">אמר ר׳ חמא ברבי חנינא: מה פירוש ״מות וחיים ביד לשון״ — וכי יש יד ללשון? אלא לומר לך: מה יד ממיתה — אף לשון ממיתה. אם כן, מה יד אינה ממיתה אלא את הקרוב לה — אף לשון אינה ממיתה אלא את הקרוב? תלמוד לומר ״חץ שחוט לשונם״ — והחץ הורג גם מרחוק.</div>
+    <div class="trans" data-when="en">Rabbi Ḥama, son of Rabbi Ḥanina, says: What is the meaning of that which is written: “Death and life are in the hand of the tongue” (Proverbs 18:21). Does the tongue have a hand? Rather the verse comes to tell you that just as a hand can kill, so too a tongue can kill. If you were to claim that just as the hand kills only from close by, so too the tongue kills only from close by, therefore the verse states: “Their tongue is a sharpened arrow” (Jeremiah 9:7). The tongue kills like an arrow that is fired from a bow, at a great distance.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ט״ו ב:כ״ג — Arakhin 15b:23</span></div>
+    <div class="orig">אִי מָה חֵץ עַד אַרְבָּעִים וַחֲמִשִּׁים אַמָּה, אַף לָשׁוֹן עַד אַרְבָּעִים וַחֲמִשִּׁים אַמָּה? תַּלְמוּד לוֹמַר: ״שַׁתּוּ בַשָּׁמַיִם פִּיהֶם וּלְשׁוֹנָם תִּהֲלַךְ בָּאָרֶץ״.</div>
+    <div class="trans" data-when="he">אם כן, מה חץ — עד ארבעים או חמישים אמה, אף לשון רק עד ארבעים או חמישים אמה? תלמוד לומר ״שתו בשמים פיהם ולשונם תהלך בארץ״ — לשונם מהלכת בכל הארץ; לשון הרע משפיעה בכל מקום, בלי גבול.</div>
+    <div class="trans" data-when="en">If you say that just as an arrow can kill only within the distance it can be shot, which is up to about forty or fifty cubits, so too a tongue can kill only from up to forty or fifty cubits, therefore the verse teaches: “They have set their mouth against the heavens, and their tongue walks through the earth” (Psalms 73:9). This teaches that malicious speech can reach great distances, even the distance between heaven and earth.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ט״ו ב:כ״ד — Arakhin 15b:24</span></div>
+    <div class="orig">וְכִי מֵאַחַר דִּכְתִיב ״שַׁתּוּ בַּשָּׁמַיִם פִּיהֶם״, ״חֵץ שָׁחוּט לְשׁוֹנָם״ לְמָה לִי? הָא קָמַשְׁמַע לַן, דְּקָטֵיל כְּחֵץ.</div>
+    <div class="trans" data-when="he">ומאחר שכתוב ״שתו בשמים פיהם״, למה לי ״חץ שחוט לשונם״? הוא משמיע לנו שהלשון הורגת כמו חץ — מהפסוק הראשון לבדו הייתי אומר שהיא מזיקה בכל העולם, אבל לא בהכרח הורגת.</div>
+    <div class="trans" data-when="en">The Gemara asks: But since it is written: “They have set their mouth against the heavens, and their tongue walks through the earth” (Psalms 73:9), which teaches that malicious speech reaches between heaven and earth, why do I need that which we derived from the verse: “Their tongue is a sharpened arrow” (Jeremiah 9:7), i.e. that a tongue can kill from the distance an arrow flies? The Gemara answers: This teaches us that a tongue kills in the same manner that an arrow kills.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ט״ו ב:כ״ה — Arakhin 15b:25</span></div>
+    <div class="orig">וְכִי מֵאַחַר דִּכְתִיב ״חֵץ שָׁחוּט לְשׁוֹנָם״, ״מָוֶת וְחַיִּים בְּיַד לָשׁוֹן״ לְמָה לִי? לְכִדְרָבָא, דְּאָמַר רָבָא: דְּבָעֵי חַיִּים — בְּלִישָּׁנֵיהּ, דְּבָעֵי מִיתָה — בְּלִישָּׁנֵיהּ.</div>
+    <div class="trans" data-when="he">ומאחר שכתוב ״חץ שחוט לשונם״, למה לי ״מות וחיים ביד לשון״? הוא בא לדברי רבא, שאמר: הרוצה חיים — ישיגם בלשונו (בלימוד תורה), והרוצה מיתה — ישיגה בלשונו (רש״י: בעיסוק בדברי שטות ונבלה).</div>
+    <div class="trans" data-when="en">The Gemara further asks: But since it is written: “Their tongue is a sharpened arrow” (Jeremiah 9:7), why do I need the verse: “Death and life are in the hand of the tongue” (Proverbs 18:21), which merely teaches that a tongue can kill? The Gemara answers: This verse is necessary for a statement of Rava, as Rava says: One who wants life can attain it by means of his tongue, which he can use for speaking appropriately and studying Torah. One who wants death can also attain it by means of his tongue, by using it for inappropriate and malicious speech.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-6">
+  <h2><span class="badge"><span data-when="he">סוגיה 6</span><span data-when="en">Sugya 6</span></span>
+      <span data-when="he">מהו לשון הרע — ושבח שמביא לגנות</span><span data-when="en">What is slander — and praise that harms</span>
+      <span class="ref">Arakhin 15b:26-16a:4</span></h2>
+  <div class="lead"><span data-when="he">מה נחשב לשון הרע גם כשאינו נראה כך? רבא: ״יש אש בבית פלוני״; אביי: זה רק גילוי מילתא — אלא כשאומר בלשון רעה, ״היכן מצויה אש אלא בבית פלוני?״. רבה: דבר שנאמר בפני בעליו אינו לשון הרע; אביי: כל שכן — חוצפה ולשון הרע; ורבה: אני כר׳ יוסי. רבה בר רב הונא: דבר שנאמר בפני שלושה — אינו לשון הרע, כי יתפרסם ממילא. ואף שבח עלול להזיק: המשבח בשוק את מארחו גורם שינצלוהו, ו״לעולם אל יספר אדם בטובתו של חברו״ — שמתוך טובתו בא לגנותו.</span><span data-when="en">What counts as slander even when it does not look like it? Rava: “there is fire at so-and-so’s”; Abaye: that just states a fact — only when said maliciously, “where else is fire found but at so-and-so’s?”. Rabba: what is said in front of its subject is not slander; Abaye: all the more — insolence and slander; Rabba: I hold like R. Yosei. Rabba bar Rav Huna: what was said before three is not slander, since it will spread anyway. And even praise can harm: praising one’s host in the market brings people to exploit him, and “one should never recount his fellow’s good” — it leads to his disparagement.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① מהו לשון הרע?"}:::question
+  S1["① רבא: ״יש אש בבית פלוני״"]:::statement
+  Q2{"① אביי: זה רק גילוי מילתא!"}:::question
+  A1["① אלא בלשון רעה: ״היכן אש אלא בבית פלוני?״"]:::answer
+  S2["② רבה: בפני בעליו — אינו לשון הרע"]:::statement
+  Q3{"② אביי: כל שכן — חוצפה ולשון הרע!"}:::question
+  A2["② רבה: כר׳ יוסי — לא חזרתי לאחוריי"]:::answer
+  S3["③ רבה בר רב הונא: בפני שלושה — אינו לשון הרע"]:::statement
+  S4["④ רב דימי: ברכה בקול — קללה למארח"]:::statement
+  S5["⑤ לעולם אל יספר אדם בטובת חברו"]:::conclusion
+  S6["⑥ איכא דאמרי: רב דימי החולה — ״לא שמיעא לי״"]:::statement
+  Q1 -->|רבא| S1
+  S1 -->|קושיא| Q2
+  Q2 -->|אלא| A1
+  A1 -->|רבה| S2
+  S2 -->|קושיא| Q3
+  Q3 -->|תירוץ| A2
+  A2 -->|רבה בר רב הונא| S3
+  S3 -->|כיוצא בו| S4
+  S4 --> S5
+  S5 -.->|איכא דאמרי| S6
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① What counts as slander?"}:::question
+  S1["① Rava: “there is fire at so-and-so’s”"]:::statement
+  Q2{"① Abaye: that just states a fact!"}:::question
+  A1["① Rather, said maliciously: “where else is there fire?”"]:::answer
+  S2["② Rabba: said before its subject — not slander"]:::statement
+  Q3{"② Abaye: all the more — insolence and slander!"}:::question
+  A2["② Rabba: like R. Yosei — I never looked behind me"]:::answer
+  S3["③ Rabba bar Rav Huna: said before three — not slander"]:::statement
+  S4["④ Rav Dimi: loud praise — a curse for the host"]:::statement
+  S5["⑤ Never recount your fellow’s good"]:::conclusion
+  S6["⑥ Some say: the ailing Rav Dimi — “I had not heard it”"]:::statement
+  Q1 -->|Rava| S1
+  S1 -->|objection| Q2
+  Q2 -->|rather| A1
+  A1 -->|Rabba| S2
+  S2 -->|objection| Q3
+  Q3 -->|answer| A2
+  A2 -->|Rabba b. R. Huna| S3
+  S3 -->|similarly| S4
+  S4 --> S5
+  S5 -.->|some say| S6
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① הֵיכִי דָּמֵי לִישָּׁנָא בִּישָׁא?"}:::question
+  S1["① רָבָא אָמַר: כְּגוֹן דְּאָמַר ״אִיכָּא נוּרָא בֵּי פְלָנְיָא״"]:::statement
+  Q2{"① מַאי קָא עָבֵיד? גַּלּוֹיֵי מִילְּתָא בְּעָלְמָא הוּא!"}:::question
+  A1["① אֶלָּא דְּמַפֵּיק בְּלִישָּׁנָא בִּישָׁא … ״הֵיכָא מִשְׁתְּכַח נוּרָא אֶלָּא בֵּי פְלָנְיָא״"]:::answer
+  S2["② כֹּל מִילְּתָא דְּמִיתְאַמְרָא בְּאַפֵּי מָרַהּ, לֵית בַּהּ מִשּׁוּם לִישָּׁנָא בִּישָׁא"]:::statement
+  Q3{"② כׇּל שֶׁכֵּן חוּצְפָּא וְלִישָּׁנָא בִּישָׁא!"}:::question
+  A2["② אֲנָא כְּרַבִּי יוֹסֵי סְבִירָא לִי … מִיָּמַי לֹא אָמַרְתִּי דָּבָר וְחָזַרְתִּי לַאֲחוֹרַי"]:::answer
+  S3["③ כֹּל מִילְּתָא דְּמִיתְאַמְרָא בְּאַפֵּי תְּלָתָא, לֵית בָּהּ מִשּׁוּם לִישָּׁנָא בִּישָׁא … חַבְרָךְ חַבְרָא אִית לֵיהּ"]:::statement
+  S4["④ ״מְבָרֵךְ רֵעֵהוּ בְּקוֹל גָּדוֹל … קְלָלָה תֵּחָשֵׁב לוֹ״ … וְשָׁמְעִין אִינָשֵׁי וְאָזְלִין וְאָנְסִין לֵיהּ"]:::statement
+  S5["⑤ לְעוֹלָם אַל יְסַפֵּר אָדָם בְּטוֹבָתוֹ שֶׁל חֲבֵירוֹ, שֶׁמִּתּוֹךְ טוֹבָתוֹ בָּא לִידֵי רָעָתוֹ"]:::conclusion
+  S6["⑥ אִיכָּא דְּאָמְרִי … לָא שְׁמִיעָא לִי, וְאִי הֲוָה שְׁמִיעָא לִי — קַיֵּימְתַּהּ"]:::statement
+  Q1 -->|רבא| S1
+  S1 -->|קושיא| Q2
+  Q2 -->|אלא| A1
+  A1 -->|רבה| S2
+  S2 -->|קושיא| Q3
+  Q3 -->|תירוץ| A2
+  A2 -->|רבה בר רב הונא| S3
+  S3 -->|כיוצא בו| S4
+  S4 --> S5
+  S5 -.->|איכא דאמרי| S6
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ט״ו ב:כ״ו — Arakhin 15b:26</span></div>
+    <div class="orig">הֵיכִי דָּמֵי לִישָּׁנָא בִּישָׁא? רָבָא אָמַר: כְּגוֹן דְּאָמַר ״אִיכָּא נוּרָא בֵּי פְלָנְיָא״. אֲמַר לֵיהּ אַבָּיֵי: מַאי קָא עָבֵיד? גַּלּוֹיֵי מִילְּתָא בְּעָלְמָא הוּא! אֶלָּא דְּמַפֵּיק בְּלִישָּׁנָא בִּישָׁא, דְּאָמַר: ״הֵיכָא מִשְׁתְּכַח נוּרָא אֶלָּא בֵּי פְלָנְיָא״.</div>
+    <div class="trans" data-when="he">כיצד נראה לשון הרע — דבר שלא היינו חושבים שהוא לשון הרע? רבא אמר: כגון שאומר ״יש אש בבית פלוני״ — רמז שתמיד מבשלים שם. אמר לו אביי: מה עשה? רק גילה דבר בעלמא (אולי מישהו צריך אש)! אלא — כשאומר זאת בלשון רעה: ״היכן מצויה אש אלא בבית פלוני?״ — רמז שתמיד מבשלים ואוכלים שם.</div>
+    <div class="trans" data-when="en">The Gemara asks: What is considered malicious speech? In other words, how is malicious speech defined and what are the limits of the prohibition? Rava said: For example, if one says: There is always fire at so-and-so’s home, indicating that they are always cooking food there. Abaye said to Rava: What did this person do wrong by saying that there is always fire in that home? His statement is merely revealing the true facts, and is not malicious speech. Rather, it is considered malicious speech if he expressed this in a slanderous manner. For example, if he says: Where else can one find fire except at so-and-so’s home, because they are always cooking food there.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ט״ו ב:כ״ז — Arakhin 15b:27</span></div>
+    <div class="orig">אָמַר רַבָּה: כֹּל מִילְּתָא דְּמִיתְאַמְרָא בְּאַפֵּי מָרַהּ, לֵית בַּהּ מִשּׁוּם לִישָּׁנָא בִּישָׁא. אֲמַר לֵיהּ: כׇּל שֶׁכֵּן חוּצְפָּא וְלִישָּׁנָא בִּישָׁא! אֲמַר לֵיהּ: אֲנָא כְּרַבִּי יוֹסֵי סְבִירָא לִי, דְּאָמַר רַבִּי יוֹסֵי: מִיָּמַי לֹא אָמַרְתִּי דָּבָר וְחָזַרְתִּי לַאֲחוֹרַי. אָמַר</div>
+    <div class="trans" data-when="he">אמר רבה: כל דבר שנאמר בפני בעליו (בפני מי שמדברים עליו) — אין בו משום לשון הרע. אמר לו אביי: כל שכן — זו חוצפה וגם לשון הרע! אמר לו: אני סובר כר׳ יוסי, שאמר: מימיי לא אמרתי דבר וחזרתי לאחוריי (רש״י: לא הסתובבתי לבדוק אם מי שדיברתי עליו עומד מאחוריי, כי הייתי אומר זאת גם בפניו; או: לא חזרתי בי והכחשתי). אמר</div>
+    <div class="trans" data-when="en">Rabba says: Any statement that is said in the presence of its master, i.e., if the subject of the statement was there, does not have any prohibition due to malicious speech. Abaye said to him: All the more so it is proscribed speech, as it is both impudence and malicious speech. Rabba said to Abaye: I hold in accordance with the opinion of Rabbi Yosei, as Rabbi Yosei says: In all my days I never said something and then turned around to see if the person I was speaking about was standing behind me listening, as I would say it even to the person involved. He says,</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ט״ז א:א׳ — Arakhin 16a:1</span></div>
+    <div class="orig">רַבָּה בַּר רַב הוּנָא: כֹּל מִילְּתָא דְּמִיתְאַמְרָא בְּאַפֵּי תְּלָתָא, לֵית בָּהּ מִשּׁוּם לִישָּׁנָא בִּישָׁא. מַאי טַעְמָא? חַבְרָךְ חַבְרָא אִית לֵיהּ, וְחַבְרָא דְּחַבְרָךְ חַבְרָא אִית לֵיהּ.</div>
+    <div class="trans" data-when="he">רבה בר רב הונא: כל דבר שנאמר בפני שלושה — אין בו משום לשון הרע (מותר לשומעים לחזור עליו). מה הטעם? לחברך יש חבר, ולחבר של חברך יש חבר — האומר בפני שלושה יודע שהדבר יתפרסם.</div>
+    <div class="trans" data-when="en">i.e., Rabba bar Rav Huna says: Any matter that was said in the presence of three people does not have the status of malicious speech if one subsequently repeats it. What is the reason? The reason is that your friend has a friend, and your friend’s friend has a friend. Once the information has been stated in the presence of three people, it can be assumed that it will spread and become public knowledge, as each person will tell someone else.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ט״ז א:ב׳ — Arakhin 16a:2</span></div>
+    <div class="orig">כִּי אֲתָא רַב דִּימִי אָמַר: מַאי דִּכְתִיב ״מְבָרֵךְ רֵעֵהוּ בְּקוֹל גָּדוֹל בַּבּוֹקֶר הַשְׁכֵּם קְלָלָה תֵּחָשֵׁב לוֹ״? כְּגוֹן דְּמִיקְּלַע לְאוּשְׁפִּיזָא וְטָרְחוּ קַמֵּיהּ שַׁפִּיר, לִמְחַר נָפֵיק יָתֵיב בְּשׁוּקָא וְאָמַר: רַחֲמָנָא נִיבָרְכֵיהּ לִפְלָנְיָא דְּהָכִי טְרַח קַמַּאי, וְשָׁמְעִין אִינָשֵׁי וְאָזְלִין וְאָנְסִין לֵיהּ.</div>
+    <div class="trans" data-when="he">כשבא רב דימי (מארץ ישראל) אמר: מה פירוש ״מברך רעהו בקול גדול בבקר השכים קללה תחשב לו״ — איך ברכה נעשית קללה? כגון שהתארח אצל מארח שטרח בשבילו היטב, ולמחרת יצא וישב בשוק ואמר: ה׳ יברך את פלוני שכך וכך טרח בשבילי — ושומעים אנשים והולכים ומנצלים אותו. (יש המכנים זאת אבק לשון הרע.)</div>
+    <div class="trans" data-when="en">The Gemara continues its discussion of good and bad speech. When Rav Dimi came from Eretz Yisrael to Babylonia he said: What is the meaning of that which is written: “He that blesses his friend with a loud voice, rising early in the morning, it shall be counted a curse to him” (Proverbs 27:14)? For example, when one is invited to a host, and they look after him very well. The following day the guest goes out and sits in the marketplace and says: May the Merciful One bless so-and-so, as this is how well he looked after me. And all the people in the marketplace hear and go to this host and afflict him by expecting him to look after all of them in the same way, and he is compelled to spend his money on them. It turns out that the praise and blessing the guest lavished upon his host brought a curse upon him.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ט״ז א:ג׳ — Arakhin 16a:3</span></div>
+    <div class="orig">תָּנֵי רַב דִּימִי אֲחוּהּ דְּרַב סָפְרָא: לְעוֹלָם אַל יְסַפֵּר אָדָם בְּטוֹבָתוֹ שֶׁל חֲבֵירוֹ, שֶׁמִּתּוֹךְ טוֹבָתוֹ בָּא לִידֵי רָעָתוֹ.</div>
+    <div class="trans" data-when="he">שנה רב דימי אחיו של רב ספרא: לעולם אל יספר אדם בטובתו של חברו, שמתוך טובתו בא לידי רעתו — אחרי השבחים יוסיף ״אבל הדבר הזה מפריע לי בו״.</div>
+    <div class="trans" data-when="en">Similarly, Rav Dimi, the brother of Rav Safra, teaches: A person should never speak about the goodness of another in the presence of others, as through speaking about his goodness he will come to speak about him in a derogatory manner, as he will eventually note the exceptions to his goodness, or his listeners will temper his praise by mentioning that individual’s bad qualities.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין ט״ז א:ד׳ — Arakhin 16a:4</span></div>
+    <div class="orig">אִיכָּא דְּאָמְרִי: רַב דִּימִי אֲחוּהּ דְּרַב סָפְרָא חֲלַשׁ, עָל רַב סָפְרָא לְשַׁיּוֹלֵי בֵּיהּ. אֲמַר לְהוּ: תֵּיתֵי לִי דְּקַיֵּימִי כֹּל דַּאֲמוּר רַבָּנַן. אֲמַר לֵיהּ: הָא מִי מְקַיְּימַתְּ — לְעוֹלָם אַל יְסַפֵּר אָדָם בְּטוֹבָתוֹ שֶׁל חֲבֵירוֹ שֶׁמִּתּוֹךְ טוֹבָתוֹ בָּא לִידֵי גְּנוּתוֹ? אֲמַר לְהוּ: לָא שְׁמִיעָא לִי, וְאִי הֲוָה שְׁמִיעָא לִי — קַיֵּימְתַּהּ.</div>
+    <div class="trans" data-when="he">ויש אומרים שכך היה המעשה: רב דימי אחיו של רב ספרא חלה, ונכנס רב ספרא לבקרו. אמר רב דימי לנוכחים: יבוא עליי (שכר), שקיימתי כל מה שאמרו חכמים. אמר לו רב ספרא: וכי קיימת ״לעולם אל יספר אדם בטובתו של חברו, שמתוך טובתו בא לידי גנותו״? אמר להם: לא שמעתי זאת, ואילו הייתי שומע — הייתי מקיים.</div>
+    <div class="trans" data-when="en">There are those who say that Rav Dimi did not actually make this statement himself. Rather, the following incident occurred: Rav Dimi, the brother of Rav Safra, was ill. Rav Safra went in to inquire about his condition. Rav Dimi said to those present: I have blessing and merit coming to me, as I have fulfilled all of the statements that the Sages say. Rav Safra said to him: But have you fulfilled the instruction of the Sages that a person should never speak about the goodness of another in the presence of others, as through speaking about his goodness he will come to speak about him in a derogatory manner? Rav Dimi said to them: I never heard this statement of the Sages, but had I heard it, I would have fulfilled it.</div>
+  </div>
+</section>
+
+  <footer>
+    <span data-when="he">נבנה ממקור ספריא (Sefaria) · מהדורת William Davidson · המפה היא סיכום לימודי ואינה תחליף ללימוד המקור</span>
+    <span data-when="en">Built from Sefaria · William Davidson Edition · this map is a study aid, not a substitute for the source</span>
+  </footer>
+</div>
+
+<button class="report-pill" type="button" data-feedback-path="/feedback"></button>
+<div class="report-modal" role="dialog" aria-modal="true">
+  <div class="report-dialog">
+    <button class="report-close" type="button" aria-label="close">×</button>
+    <iframe title="report a correction" src="about:blank"></iframe>
+  </div>
+</div>
+
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad:false, securityLevel:'loose', theme:'base',
+    themeVariables:{ fontFamily:'Frank Ruhl Libre, Heebo, serif', fontSize:'15px' },
+    flowchart:{ htmlLabels:true, useMaxWidth:true, curve:'basis', nodeSpacing:45, rankSpacing:55 }
+  });
+
+  const meta = (n) => document.querySelector('meta[name="' + n + '"]')?.content || '';
+  // page language defaults from the URL's trailing /he|/en leaf (ADR 0006), else he.
+  let pageLang = ((location.pathname.match(/\/(he|en)\/?$/i) || [])[1] || 'he').toLowerCase();
+
+  const LABELS = {
+    he:{ showOrig:'הצג ארמית (מקור) ⇄', showMeaning:'הצג עברית ⇄', report:'דווחו על טעות' },
+    en:{ showOrig:'Show Aramaic (source) ⇄', showMeaning:'Show English ⇄', report:'Report a correction' }
+  };
+
+  let _seq = 0;
+  async function renderChart(chart){
+    const view = chart.dataset.view || 'meaning';            // 'meaning' | 'original'
+    const lang = view === 'original' ? 'ar' : pageLang;
+    const holder = chart.querySelector('.src-' + lang) || chart.querySelector('.src-he');
+    const target = chart.querySelector('.mermaid-target');
+    if(!holder || !target) return;
+    try{
+      const { svg, bindFunctions } = await mermaid.render('mm' + (_seq++), holder.textContent.trim());
+      target.innerHTML = svg;
+      if(bindFunctions) bindFunctions(target);              // overview click→section links
+    }catch(e){
+      target.innerHTML = '<pre style="color:#b91c1c;direction:ltr;text-align:left">Mermaid error: ' + (e && e.message || e) + '</pre>';
+    }
+    target.style.direction = (lang === 'en') ? 'ltr' : 'rtl';
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn) btn.textContent = (view === 'original') ? LABELS[pageLang].showMeaning : LABELS[pageLang].showOrig;
+  }
+
+  function applyPageLang(){
+    // page language is path-driven (/he|/en) at load — no on-page switch.
+    document.documentElement.lang = pageLang;
+    document.documentElement.dir = (pageLang === 'he') ? 'rtl' : 'ltr';
+    document.body.dataset.lang = pageLang;
+    const rp = document.querySelector('.report-pill');
+    if(rp) rp.textContent = LABELS[pageLang].report;
+    for(const chart of document.querySelectorAll('.chart')) renderChart(chart);
+  }
+
+  // wire per-chart toggles (only charts that actually carry an Aramaic source)
+  for(const chart of document.querySelectorAll('.chart')){
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn && chart.querySelector('.src-ar')){
+      btn.addEventListener('click', () => {
+        chart.dataset.view = (chart.dataset.view === 'original') ? 'meaning' : 'original';
+        renderChart(chart);
+      });
+    } else if(btn){ btn.remove(); }   // e.g. the overview has no Aramaic original
+  }
+
+  // report-a-correction modal (iframe lazy-loaded; ref from metadata, lang = page lang;
+  // embed=1 signals the site to render /feedback in chrome-free embed mode for the modal)
+  const pill = document.querySelector('.report-pill');
+  const modal = document.querySelector('.report-modal');
+  if(pill && modal){
+    const frame = modal.querySelector('iframe');
+    const base = pill.dataset.feedbackPath || '/feedback';
+    const open = () => {
+      const ref = encodeURIComponent(meta('gemara-map:sefaria-ref'));
+      frame.src = base + '?ref=' + ref + '&lang=' + pageLang + '&embed=1';
+      modal.classList.add('open');
+    };
+    const close = () => { modal.classList.remove('open'); frame.src = 'about:blank'; };
+    pill.addEventListener('click', open);
+    modal.addEventListener('click', (e) => { if(e.target === modal) close(); });
+    modal.querySelector('.report-close')?.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape') close(); });
+  }
+
+  applyPageLang();
+</script>
+
+
+<style id="xref-crosslink-style">
+  /* Cross-link: shapes <-> their reference entries + mobile toggle visibility.
+     Behavior layered on the existing circled-numeral (①) <-> .num correspondence;
+     no authored-content change. */
+  section.sugya .chart .node,
+  section.sugya .chart .node * { cursor: pointer; }
+  section.sugya .quote > div:first-child { cursor: pointer; }
+  section.sugya .quote > div:first-child:hover .ref { text-decoration: underline; }
+  /* On touch devices the meaning<->original toggle should stay faint/translucent
+     (like the "report a correction" pill), not solid. The template bumps it to
+     full opacity on :hover/:focus — which a tap latches on mobile, leaving it
+     stuck opaque — so pin it transparent and neutralize that bump here. */
+  @media (hover: none) {
+    .chart .lang-toggle,
+    .chart .lang-toggle:hover,
+    .chart .lang-toggle:focus,
+    .chart .lang-toggle:focus-visible {
+      opacity: .55;
+      color: var(--ink-2);
+      border-color: var(--border);
+    }
+  }
+  @keyframes xref-cite-flash {
+    0%   { background: #fde68a; }
+    100% { background: transparent; }
+  }
+  .xref-flash-cite { animation: xref-cite-flash 1.3s ease-out; border-radius: 4px; }
+  @keyframes xref-node-flash {
+    0%, 100% { filter: none; }
+    35%      { filter: drop-shadow(0 0 0.5rem #d97706); }
+  }
+  .xref-flash-node { animation: xref-node-flash 1.2s ease-out; }
+  @media (prefers-reduced-motion: reduce) {
+    .xref-flash-cite, .xref-flash-node { animation: none; }
+  }
+</style>
+<script id="xref-crosslink">
+(function () {
+  // Circled numerals ①..⑳ (U+2460..U+2473) -> 1..20
+  var CIRCLED = {};
+  for (var i = 0; i < 20; i++) CIRCLED[String.fromCharCode(0x2460 + i)] = i + 1;
+
+  function numFromText(t) {
+    if (!t) return null;
+    for (var i = 0; i < t.length; i++) {
+      if (CIRCLED[t.charAt(i)] != null) return CIRCLED[t.charAt(i)];
+    }
+    return null;
+  }
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function scrollToEl(el) {
+    if (el) el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }
+  function flash(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.getBoundingClientRect();   // restart the animation
+    el.classList.add(cls);
+    setTimeout(function () { el.classList.remove(cls); }, 1400);
+  }
+  function nodeAncestor(chart, target) {
+    var el = target;
+    while (el && el !== chart) {
+      if (el.classList && el.classList.contains('node')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function findNode(chart, n) {
+    var ns = chart.querySelectorAll('.node');
+    for (var i = 0; i < ns.length; i++) {
+      if (numFromText(ns[i].textContent) === n) return ns[i];
+    }
+    return null;
+  }
+  function findQuote(sec, n) {
+    var qs = sec.querySelectorAll('.quote');
+    for (var i = 0; i < qs.length; i++) {
+      var b = qs[i].querySelector('.num');
+      if (b && parseInt(b.textContent, 10) === n) return qs[i];
+    }
+    return null;
+  }
+  function selectionInside(el) {
+    var s = window.getSelection && window.getSelection();
+    return !!(s && !s.isCollapsed && s.anchorNode && el.contains(s.anchorNode));
+  }
+  function isToggle(t) { return !!(t && t.closest && t.closest('.lang-toggle')); }
+
+  function wire(sec) {
+    var chart = sec.querySelector('.chart');
+    if (!chart || chart.getAttribute('data-xref') === '1') return;
+    chart.setAttribute('data-xref', '1');
+
+    // Shape -> citation. Delegated on the stable .chart container, so it
+    // survives the meaning<->original re-render with no re-binding. Pointer
+    // events + a tap test (ignore drags/scrolls) make it work for touch as
+    // well as mouse — plain `click` does not fire on SVG nodes in iOS Safari.
+    function go(node) {
+      if (!node) return;
+      var n = numFromText(node.textContent);
+      if (n == null) return;
+      var q = findQuote(sec, n);
+      if (q) { scrollToEl(q); flash(q, 'xref-flash-cite'); }
+    }
+    if (window.PointerEvent) {
+      var sx = 0, sy = 0, moved = false, downNode = null;
+      chart.addEventListener('pointerdown', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        downNode = nodeAncestor(chart, e.target);
+        sx = e.clientX; sy = e.clientY; moved = false;
+      }, true);
+      chart.addEventListener('pointermove', function (e) {
+        if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) moved = true;
+      }, true);
+      chart.addEventListener('pointerup', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        var up = nodeAncestor(chart, e.target);
+        if (!moved && up && up === downNode) go(up);
+        downNode = null;
+      }, true);
+      chart.addEventListener('pointercancel', function () { downNode = null; });
+    } else {
+      chart.addEventListener('click', function (e) {
+        if (isToggle(e.target)) return;
+        go(nodeAncestor(chart, e.target));
+      });
+    }
+
+    // Citation head line (number badge + ref) -> its shape. Delegated on the
+    // section; body text (orig/translation) stays selectable. `click` is fine
+    // here — the head line is ordinary HTML, which taps fine on mobile.
+    sec.addEventListener('click', function (e) {
+      var quote = e.target.closest && e.target.closest('.quote');
+      if (!quote) return;
+      var head = quote.firstElementChild;
+      if (!head || !head.contains(e.target)) return;   // clicked the body text
+      if (selectionInside(head)) return;
+      var b = head.querySelector('.num');
+      if (!b) return;
+      var n = parseInt(b.textContent, 10);
+      if (isNaN(n)) return;
+      var node = findNode(chart, n);
+      if (node) { scrollToEl(node); flash(node, 'xref-flash-node'); }
+    });
+  }
+
+  function start() {
+    var secs = document.querySelectorAll('section.sugya');
+    for (var i = 0; i < secs.length; i++) wire(secs[i]);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
+</script>
+
+</body>
+</html>
