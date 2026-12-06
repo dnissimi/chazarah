@@ -14,7 +14,7 @@ const he = {
   brandSub: 'מפות לימוד',
   seoHomeTitle: 'חזרה — מפות לימוד לגמרא: תרשימי זרימה לסוגיות הדף',
   seoHomeDescription:
-    'חזרה היא אתר ללומדי תורה: כל דף גמרא כתרשים זרימה צבעוני של הסוגיא, לצד לשון התלמוד ותרגום בעברית בהירה. מפות, תרשימים וסיכומים לדף היומי ולחזרה על התלמוד הבבלי. Chazarah · Chazara · Hazarah · Hazara',
+    'חזרה היא אתר ללומדי תורה: מפות גמרא ומפות תלמוד — כל דף גמרא כתרשים זרימה צבעוני של הסוגיא, לצד לשון התלמוד ותרגום בעברית בהירה. מפות, תרשימים וסיכומים לדף היומי ולחזרה על התלמוד הבבלי. Chazarah · Chazara · Hazarah · Hazara',
   seoMapKindTalmud: 'תרשים גמרא',
   seoBookSuffix: 'מפות סוגיא ותרשימי גמרא לפי דף',
   seoLibrarySuffix: 'מפות סוגיא לתלמוד הבבלי',
@@ -159,12 +159,12 @@ export type StringKey = keyof typeof he;
 const en: Partial<Record<StringKey, string>> = {
   brand: 'Chazarah',
   brandSub: 'Study maps',
-  seoHomeTitle: 'Chazarah — Talmud study maps: Gemara sugya flowcharts by daf',
+  seoHomeTitle: 'Chazarah — Talmud maps & Gemara maps: sugya flowcharts for every daf',
   seoHomeDescription:
-    'Chazarah (also Chazara, Hazara, Hazarah) maps every daf of Gemara as a color-coded flowchart of the sugya, alongside the original Talmud text and a clear English translation. Free charts and summaries for Daf Yomi and for review (chazara).',
-  seoMapKindTalmud: 'Gemara flowchart',
-  seoBookSuffix: 'Gemara flowcharts and sugya maps by daf',
-  seoLibrarySuffix: 'Talmud sugya maps and charts',
+    'Chazarah (also Chazara, Hazara, Hazarah): free Gemara maps and Talmud maps. Each daf map is a color-coded flowchart of the sugya, alongside the original Talmud text and a clear English translation. Charts and summaries for Daf Yomi and for review (chazara).',
+  seoMapKindTalmud: 'Gemara map',
+  seoBookSuffix: 'Gemara maps and sugya flowcharts by daf',
+  seoLibrarySuffix: 'Talmud maps and Gemara charts by daf',
   navHome: 'Home',
   navBrowse: 'Library',
   navRequest: 'Request a map',

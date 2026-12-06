@@ -21,6 +21,9 @@ export function mapKeywords(book: string, location: string): string {
   return [
     formatRef(book, location, 'en'),
     formatRef(book, location, 'he'),
+    'Gemara map',
+    'Talmud map',
+    'daf map',
     'Gemara flowchart',
     'Talmud chart',
     'sugya map',
@@ -28,6 +31,7 @@ export function mapKeywords(book: string, location: string): string {
     'Daf Yomi',
     'תרשים זרימה',
     'מפת סוגיא',
+    'מפת גמרא',
     'סיכום הדף',
     'דף היומי',
     ...BRAND_SPELLINGS,
