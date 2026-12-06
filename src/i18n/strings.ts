@@ -25,6 +25,7 @@ const he = {
   langLabelEn: 'English',
   langGroupLabel: 'שפת האתר',
   sefariaFooter: 'הטקסט והאיזכורים באדיבות ספריא · Sefaria',
+  creditsLink: 'קרדיטים ורישיונות',
   copyright: '© 2026 חזרה · Chazarah',
   homeTagline: 'לחזור אל הסוגיא, לראות את המבנה',
   homeIntro:
@@ -171,6 +172,7 @@ const en: Partial<Record<StringKey, string>> = {
   langLabelEn: 'English',
   langGroupLabel: 'Site language',
   sefariaFooter: 'Text and references via Sefaria',
+  creditsLink: 'Credits & licenses',
   copyright: '© 2026 Chazarah · חזרה',
   homeTagline: 'Come back to the sugya, see the structure',
   homeIntro:

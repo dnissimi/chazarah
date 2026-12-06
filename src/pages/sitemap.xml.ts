@@ -40,7 +40,7 @@ export const GET: APIRoute = async () => {
   const urls: string[] = [];
 
   // 1. Chrome pages (he + en). /404 intentionally omitted.
-  for (const p of ['/', '/library', '/request', '/feedback']) {
+  for (const p of ['/', '/library', '/request', '/feedback', '/credits']) {
     urls.push(...bilingualUrls(p));
   }
 
