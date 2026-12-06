@@ -24,6 +24,8 @@ export function mapKeywords(book: string, location: string): string {
     'Gemara map',
     'Talmud map',
     'daf map',
+    'Gemara chart',
+    'daf chart',
     'Gemara flowchart',
     'Talmud chart',
     'sugya map',

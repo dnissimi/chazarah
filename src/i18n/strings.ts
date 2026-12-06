@@ -161,9 +161,9 @@ const en: Partial<Record<StringKey, string>> = {
   brandSub: 'Study maps',
   seoHomeTitle: 'Chazarah — Talmud maps & Gemara maps: sugya flowcharts for every daf',
   seoHomeDescription:
-    'Chazarah (also Chazara, Hazara, Hazarah): free Gemara maps and Talmud maps. Each daf map is a color-coded flowchart of the sugya, alongside the original Talmud text and a clear English translation. Charts and summaries for Daf Yomi and for review (chazara).',
+    'Chazarah (also Chazara, Hazara, Hazarah): free Gemara maps, Talmud maps and daf charts. Each daf map is a color-coded flowchart of the sugya, alongside the original Talmud text and a clear English translation. Charts and summaries for Daf Yomi and for review (chazara).',
   seoMapKindTalmud: 'Gemara map',
-  seoBookSuffix: 'Gemara maps and sugya flowcharts by daf',
+  seoBookSuffix: 'Gemara maps and charts by daf',
   seoLibrarySuffix: 'Talmud maps and Gemara charts by daf',
   navHome: 'Home',
   navBrowse: 'Library',
