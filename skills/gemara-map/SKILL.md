@@ -405,8 +405,8 @@ the `META` placeholder with this block (neutral `gemara-map:` namespace — site
 
 Then fill the bilingual chrome placeholders, each with both languages:
 `TITLE` (structural `<title>`, Hebrew), `TITLE_HE`/`TITLE_EN` (the `<h1>`),
-`SUBTITLE_HE`/`SUBTITLE_EN` (source line: heRef · final_ref · "מקור: ספריא (William
-Davidson)"; note if `expanded`), `TAKEAWAY_HE`/`TAKEAWAY_EN` (1–2 sentences: what this
+`SUBTITLE_HE`/`SUBTITLE_EN` (the range only: heRef · final_ref; note if `expanded`.
+No Sefaria/Davidson credit here — the page footer already carries it), `TAKEAWAY_HE`/`TAKEAWAY_EN` (1–2 sentences: what this
 stretch is about / how it lands — per the rabbi's own "bottom line"). `topic` and
 `blurb` likewise follow the shiur.
 

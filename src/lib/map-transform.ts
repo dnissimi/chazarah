@@ -11,6 +11,9 @@
 //    empty .mermaid-target. Pre-filling it with a plain list of the chart's node
 //    labels lets crawlers that do not run JS read them; Mermaid's render replaces
 //    it (target.innerHTML = svg), and `.js .chart-outline` hides it for people.
+// 3. stripSubtitleSource: older map files end the header subtitle with a
+//    "Source: Sefaria (William Davidson)" credit. The site credits Sefaria in
+//    the page footer and on the Credits page, so the header repeat is dropped.
 
 export type PageLang = 'he' | 'en';
 
@@ -107,3 +110,16 @@ export function addChartOutlines(html: string, lang: PageLang): string {
 /** Head snippet: mark JS-capable pages and hide the outline there. */
 export const chartOutlineHead = `<script>document.documentElement.classList.add('js')</script>
 <style>.chart-outline{margin:0;padding-inline-start:1.5em;line-height:1.6}.js .chart-outline{display:none}</style>`;
+
+const SOURCE_SEG = /ספריא|Sefaria|Davidson/;
+
+/** Drop the " · "-separated subtitle segments that credit Sefaria/Davidson. */
+export function stripSubtitleSource(html: string): string {
+  return html.replace(/(<div class="subtitle">)([\s\S]*?)(<\/div>)/, (_m, open, body, close) =>
+    open +
+    body.replace(/(<span data-when="(?:he|en)">)([\s\S]*?)(<\/span>)/g, (_s: string, a: string, text: string, b: string) =>
+      a + text.split(' · ').filter((seg) => !SOURCE_SEG.test(seg)).join(' · ') + b,
+    ) +
+    close,
+  );
+}

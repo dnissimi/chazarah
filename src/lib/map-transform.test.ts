@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addChartOutlines, nodeLabels, stripOtherLang } from './map-transform';
+import { addChartOutlines, nodeLabels, stripOtherLang, stripSubtitleSource } from './map-transform';
 
 const CHART = `<div class="chart">
   <button class="lang-toggle" type="button"></button>
@@ -59,5 +59,15 @@ describe('nodeLabels / addChartOutlines', () => {
   it('falls back to src-he when the page language source is gone', () => {
     const out = addChartOutlines(stripOtherLang(CHART, 'he'), 'he');
     expect(out).toContain('<li>① משנה: &quot;שירה&quot;</li>');
+  });
+});
+
+describe('stripSubtitleSource', () => {
+  it('drops the Sefaria credit segments and keeps the refs', () => {
+    const html = `<div class="subtitle"><span data-when="he">ערכין כ״ו · Arakhin 26 · מקור: ספריא (William Davidson)</span><span data-when="en">Megillah 25b · six sugyot · Source: Sefaria · William Davidson Edition · expanded to sugya boundaries</span></div><p>Sefaria · x</p>`;
+    const out = stripSubtitleSource(html);
+    expect(out).toContain('<span data-when="he">ערכין כ״ו · Arakhin 26</span>');
+    expect(out).toContain('<span data-when="en">Megillah 25b · six sugyot · expanded to sugya boundaries</span>');
+    expect(out).toContain('<p>Sefaria · x</p>');
   });
 });
