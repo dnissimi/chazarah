@@ -159,12 +159,12 @@ export type StringKey = keyof typeof he;
 const en: Partial<Record<StringKey, string>> = {
   brand: 'Chazarah',
   brandSub: 'Study maps',
-  seoHomeTitle: 'Chazarah — Talmud maps & Gemara maps: sugya flowcharts for every daf',
+  seoHomeTitle: 'Chazarah — Gemara maps: sugya flowcharts for every daf of the Talmud',
   seoHomeDescription:
-    'Chazarah (also Chazara, Hazara, Hazarah): free Gemara maps, Talmud maps and daf charts. Each daf map is a color-coded flowchart of the sugya, alongside the original Talmud text and a clear English translation. Charts and summaries for Daf Yomi and for review (chazara).',
+    'Chazarah (also Chazara, Hazara, Hazarah): free Gemara maps and daf charts. Each daf map is a color-coded flowchart of the sugya, alongside the original Talmud text and a clear English translation. Charts and summaries for Daf Yomi and for review (chazara).',
   seoMapKindTalmud: 'Gemara map',
   seoBookSuffix: 'Gemara maps and charts by daf',
-  seoLibrarySuffix: 'Talmud maps and Gemara charts by daf',
+  seoLibrarySuffix: 'Talmud sugya maps and charts by daf',
   navHome: 'Home',
   navBrowse: 'Library',
   navRequest: 'Request a map',
