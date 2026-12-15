@@ -176,7 +176,7 @@ const en: Partial<Record<StringKey, string>> = {
   copyright: '© 2026 Chazarah · חזרה',
   homeTagline: 'Come back to the sugya, see the structure',
   homeIntro:
-    'Chazarah (also spelled Chazara) is for Torah learners. Each map renders a sugya as a flowchart alongside the original text and a clear translation — so that review reveals structure.',
+    'Chazarah is for Torah learners. Each map renders a sugya as a flowchart alongside the original text and a clear translation — so that review reveals structure.',
   homeHeroKicker: 'review · see · remember',
   homeDafYomiKicker: 'Daf Yomi',
   homeDafYomiToday: 'May 27, 2026',
