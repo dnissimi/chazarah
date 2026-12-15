@@ -12,12 +12,12 @@ export const LANG_STORAGE_KEY = 'chazarah.lang';
 const he = {
   brand: 'חזרה',
   brandSub: 'מפות לימוד',
-  seoHomeTitle: 'חזרה — מפות לימוד לגמרא: תרשימי זרימה לסוגיות הדף',
+  seoHomeTitle: 'דפי חזרה לש״ס — מפות גמרא ותרשימי סוגיא לכל דף · חזרה',
   seoHomeDescription:
-    'חזרה היא אתר ללומדי תורה: מפות גמרא ומפות תלמוד — כל דף גמרא כתרשים זרימה צבעוני של הסוגיא, לצד לשון התלמוד ותרגום בעברית בהירה. מפות, תרשימים וסיכומים לדף היומי ולחזרה על התלמוד הבבלי. Chazarah · Chazara · Hazarah · Hazara',
-  seoMapKindTalmud: 'תרשים גמרא',
-  seoBookSuffix: 'מפות סוגיא ותרשימי גמרא לפי דף',
-  seoLibrarySuffix: 'מפות סוגיא לתלמוד הבבלי',
+    'חזרה: דפי חזרה ומפות גמרא לכל דף בש״ס — כל סוגיא כתרשים זרימה צבעוני, לצד לשון הגמרא ותרגום בעברית בהירה. לדף היומי ולחזרה על התלמוד הבבלי. Chazarah · Chazara · Hazarah · Hazara',
+  seoMapKindTalmud: 'מפת גמרא',
+  seoBookSuffix: 'דפי חזרה ומפות גמרא לפי דף',
+  seoLibrarySuffix: 'דפי חזרה ומפות גמרא לכל הש״ס',
   navHome: 'דף הבית',
   navBrowse: 'הספרייה',
   navRequest: 'בקשת מפה',

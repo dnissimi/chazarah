@@ -18,9 +18,15 @@ export const BRAND_ALIASES = [
 
 /** schema.org `keywords` for one map. */
 export function mapKeywords(book: string, location: string): string {
+  const he = formatRef(book, location, 'he');
+  const plain = he.replace(/[״׳"']/g, '');
+  const tractate = formatRef(book, '', 'he');
   return [
     formatRef(book, location, 'en'),
-    formatRef(book, location, 'he'),
+    he,
+    plain,
+    plain.replace(tractate, `${tractate} דף`),
+    `מסכת ${tractate}`,
     'Gemara map',
     'Talmud map',
     'daf map',
@@ -36,6 +42,10 @@ export function mapKeywords(book: string, location: string): string {
     'מפת גמרא',
     'סיכום הדף',
     'דף היומי',
+    'דף חזרה',
+    'דפי חזרה',
+    'ש״ס',
+    'שס',
     ...BRAND_SPELLINGS,
   ].join(', ');
 }
@@ -50,5 +60,11 @@ export function mapSeoTitle(
 ): string {
   const t = resolved(lang);
   const kind = corpus === 'talmud' ? t.seoMapKindTalmud : t.brandSub;
-  return `${formatRef(book, location, lang)} — ${topic[lang]} | ${kind} · ${t.brand}`;
+  // Hebrew searchers type "מסכת ערכין דף כו": lead with the full form.
+  let ref = formatRef(book, location, lang);
+  if (lang === 'he' && corpus === 'talmud') {
+    const tractate = formatRef(book, '', 'he');
+    ref = `מסכת ${tractate} דף ${ref.slice(tractate.length + 1)}`;
+  }
+  return `${ref} — ${topic[lang]} | ${kind} · ${t.brand}`;
 }
