@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<!--
+  gemara-map template — bilingual (HE⇄EN), site-aligned, self-describing.
+  Fill the placeholders and write the result as one self-contained .html file
+  that serves both /he and /en (ADR 0006: client JS defaults from the URL leaf).
+
+  TWO orthogonal toggles:
+   - page HE⇄EN (whole page): the authored layer — node "meaning" labels, the
+     citation translation column, and all chrome. Default from the URL's trailing
+     /he|/en (fallback he); also flips <html lang>/dir.
+   - per-chart meaning⇄original: flips that chart's node labels to the VERBATIM
+     Aramaic original (available on both language pages).
+  ⇒ each sugya chart carries THREE graph sources: src-he, src-en, src-ar.
+
+  Placeholders:
+    META          -> the gemara-map: <meta> block + <meta name="description"> (he blurb).
+    TITLE         -> structural <title> (Hebrew).
+    TITLE_HE / TITLE_EN, SUBTITLE_HE / SUBTITLE_EN, TAKEAWAY_HE / TAKEAWAY_EN.
+    OVERVIEW      -> overview <section> (src-he + src-en, no toggle) or "" for a single sugya.
+    SECTIONS      -> one sugya section per sugya (see SKILL.md for the shape).
+    FEEDBACK      -> the report-a-correction pill+modal markup, or "" when no feedback_path.
+  (All written WITHOUT the double-brace tokens in this comment on purpose, so a
+  global string-replace won't match here. The live tokens appear once below.)
+-->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מפת הסוגיא — ערכין ל״ד</title>
+<meta name="description" content="בערי הלויים אין משנים שדה, מגרש ועיר — ״לא ימכר״ פירושו לא ישנה. הכהנים והלויים גואלים לעולם: שדה — מיד, ואף אחרי היובל; ואף בית בעיר חומה, כגון עיר מוקפת שנפלה להם בגורל — אף לפני שנהרסה חומתה, המכירה אינה נחלטת. וכהן שהקדיש את שדה חרמו — אינה חוזרת אליו, אלא מתחלקת לאחיו הכהנים: ״אחוזתו״ — ולא חרמו. ובזה נשלמת מסכת ערכין.">
+<meta name="gemara-map:corpus" content="talmud">
+<meta name="gemara-map:book" content="arakhin">
+<meta name="gemara-map:location" content="34">
+<meta name="gemara-map:sefaria-ref" content="Arakhin 34">
+<meta name="gemara-map:topic-he" content="ערי הלויים ושדה חרמו של כהן">
+<meta name="gemara-map:topic-en" content="Levite cities; a kohen’s dedicated field">
+<meta name="gemara-map:title-he" content="מפת הסוגיא — ערכין ל״ד">
+<meta name="gemara-map:title-en" content="Sugya map — Arakhin 34">
+<meta name="gemara-map:blurb-he" content="בערי הלויים אין משנים שדה, מגרש ועיר — ״לא ימכר״ פירושו לא ישנה. הכהנים והלויים גואלים לעולם: שדה — מיד, ואף אחרי היובל; ואף בית בעיר חומה, כגון עיר מוקפת שנפלה להם בגורל — אף לפני שנהרסה חומתה, המכירה אינה נחלטת. וכהן שהקדיש את שדה חרמו — אינה חוזרת אליו, אלא מתחלקת לאחיו הכהנים: ״אחוזתו״ — ולא חרמו. ובזה נשלמת מסכת ערכין.">
+<meta name="gemara-map:blurb-en" content="In Levite cities no field, open land or city may be changed — “may not be sold” means may not be changed. Kohanim and Levites redeem forever: a field at once, and even after Yovel; and even a house in a walled city — as when walled cities fell to them by lot — whose sale is not final even before the wall comes down. A kohen who consecrates his dedicated field does not get it back; it is divided among his brother kohanim: “his ancestral field” — not his dedicated one. And with this, tractate Arakhin is complete.">
+<meta name="gemara-map:sugya-count" content="2">
+<meta name="gemara-map:languages" content="he,en">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=David+Libre:wght@400;500;700&family=Frank+Ruhl+Libre:wght@400;500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* bone palette — aligned to the Chazarah site (src/styles/global.css) */
+    --bg:#f1ece2; --ink:#1c1815; --ink-2:#574f48; --muted:#8a8278;
+    --card:#f8f3e8; --border:#e3dccd;
+    --accent:#2a3a6b; --accent-soft:#3d4f7e;   /* structural chrome only */
+    /* functional node colors — carry meaning, match the legend; do NOT site-align */
+    --mishnah:#fde68a;  --mishnah-line:#b45309;
+    --statement:#e0e7ff;--statement-line:#3730a3;
+    --question:#fecaca; --question-line:#b91c1c;
+    --answer:#bbf7d0;   --answer-line:#15803d;
+    --proof:#ddd6fe;    --proof-line:#6d28d9;
+    --conclusion:#fef08a;--conclusion-line:#a16207;
+    --font-display:'David Libre',Georgia,serif;       /* h1 only (dominant header) */
+    --font-serif:'Frank Ruhl Libre',Georgia,serif;    /* reading content + h2/h3 */
+    --font-body:'Heebo','Segoe UI',Arial,sans-serif;  /* UI/body */
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--font-body); line-height:1.7}
+  body[data-lang="he"]{direction:rtl} body[data-lang="en"]{direction:ltr}
+  /* bilingual chrome: show only the active language */
+  [data-when]{display:none}
+  body[data-lang="he"] [data-when="he"]{display:revert}
+  body[data-lang="en"] [data-when="en"]{display:revert}
+
+  .wrap{max-width:1040px; margin:0 auto; padding:28px 20px 110px}
+  header{text-align:center; margin-bottom:18px}
+  h1{font-family:var(--font-display); font-size:2rem; margin:0 0 6px; color:var(--ink)}
+  .subtitle{color:var(--muted); font-size:.95rem}
+  .takeaway{background:#fffdf6; border:1px solid var(--accent-soft); border-radius:12px; padding:14px 18px; margin:18px 0; font-size:1.05rem}
+  .takeaway b{font-family:var(--font-serif)}
+  .legend{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:16px 0 24px; font-size:.85rem}
+  .legend span.chip{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; border:1px solid var(--border); background:var(--card)}
+  .swatch{width:13px; height:13px; border-radius:3px; display:inline-block}
+  .chart{position:relative; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; overflow-x:auto; box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .mermaid-target{display:flex; justify-content:center; min-height:40px}
+  /* Hebrew and Aramaic charts run right to left: the rtl-flip script below mirrors the
+     drawing and flips each label back. */
+  .mermaid-target svg.rtl-flip{transform:scaleX(-1)}
+  .chart .nodeLabel,.chart .edgeLabel{font-family:var(--font-serif) !important}
+  /* per-chart Aramaic toggle — low-contrast until hover, like .report-pill */
+  .lang-toggle{position:absolute; top:10px; inset-inline-start:10px; z-index:2; cursor:pointer; font-family:var(--font-body); font-size:.72rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:3px 10px; opacity:.4; transition:opacity .15s ease, color .15s ease, border-color .15s ease}
+  .lang-toggle:hover, .lang-toggle:focus-visible{opacity:1; color:var(--accent); border-color:var(--accent); outline:none}
+  .overview h2{text-align:center}
+  section.sugya{margin-top:34px; padding-top:6px}
+  section.sugya h2{font-family:var(--font-serif); margin:0 0 4px; border-bottom:2px solid var(--border); padding-bottom:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .badge{background:var(--accent); color:#fff; font-size:.8rem; font-weight:700; border-radius:999px; padding:2px 12px}
+  section.sugya h2 .ref{margin-inline-start:auto; color:var(--muted); font-size:.8rem; font-weight:400}
+  .lead{color:var(--ink-2); margin:8px 0 14px}
+  h2,h3{font-family:var(--font-serif)}
+  h3{color:var(--muted); margin:18px 0 10px; font-size:1rem}
+  .quote{background:var(--card); border:1px solid var(--border); border-inline-start:5px solid var(--accent); border-radius:10px; padding:12px 16px; margin:0 0 12px}
+  .quote .num{display:inline-block; min-width:1.7em; height:1.7em; line-height:1.7em; text-align:center; background:var(--accent); color:#fff; border-radius:50%; font-weight:700; font-size:.85rem; margin-inline-end:8px}
+  .quote .ref{color:var(--muted); font-size:.8rem}
+  .quote .orig{font-family:var(--font-serif); font-size:1.15rem; margin:6px 0 6px; direction:rtl; text-align:right}
+  .quote .trans{color:var(--ink-2)}
+  .quote .trans[data-when="he"]{direction:rtl; text-align:right}
+  .quote .trans[data-when="en"]{direction:ltr; text-align:left}
+  .quote .trans[data-when="he"]:before{content:"תרגום: "; color:var(--muted); font-weight:500}
+  .quote .trans[data-when="en"]:before{content:"Davidson (Sefaria): "; color:var(--muted); font-weight:500}
+  footer{text-align:center; color:var(--muted); font-size:.8rem; margin-top:44px}
+
+  /* report-a-correction affordance */
+  .report-pill{position:fixed; bottom:16px; inset-inline-end:16px; z-index:20; cursor:pointer; font-family:var(--font-body); font-size:.82rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:8px 16px; box-shadow:0 2px 6px rgba(0,0,0,.08); opacity:.55; transition:opacity .15s}
+  .report-pill:hover{opacity:1; border-color:var(--accent)}
+  .report-modal{position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:rgba(28,24,21,.45)}
+  .report-modal.open{display:flex}
+  .report-dialog{position:relative; width:min(680px,94vw); height:min(720px,90vh); background:var(--card); border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.3); overflow:hidden}
+  .report-dialog iframe{width:100%; height:100%; border:0}
+  .report-close{position:absolute; top:8px; inset-inline-end:10px; z-index:2; cursor:pointer; font-size:1.4rem; line-height:1; border:0; background:transparent; color:var(--ink-2)}
+</style>
+<script id="rtl-flip">
+/* Mirror Hebrew/Aramaic charts once drawn: flip the <svg> (CSS class) and flip each
+   label back by wrapping its <foreignObject> in an SVG <g> transform. CSS transforms on
+   SVG content are unreliable on iOS Safari, so the label flip uses SVG attributes. */
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  function mirrored(target) {
+    var chart = target.closest('.chart');
+    return document.body.getAttribute('data-lang') === 'he' || (chart && chart.getAttribute('data-view') === 'original');
+  }
+  function flip(svg) {
+    svg.setAttribute('data-rtl-done', '1');
+    var target = svg.closest('.mermaid-target');
+    if (!target || !mirrored(target)) return;
+    var fos = svg.querySelectorAll('foreignObject');
+    for (var i = 0; i < fos.length; i++) {
+      var fo = fos[i];
+      var x = parseFloat(fo.getAttribute('x')) || 0;
+      var w = parseFloat(fo.getAttribute('width')) || 0;
+      if (!w) continue;
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('transform', 'translate(' + (2 * x + w) + ',0) scale(-1,1)');
+      fo.parentNode.insertBefore(g, fo);
+      g.appendChild(fo);
+    }
+    svg.classList.add('rtl-flip');
+  }
+  function scan() {
+    var svgs = document.querySelectorAll('.mermaid-target > svg:not([data-rtl-done])');
+    for (var i = 0; i < svgs.length; i++) flip(svgs[i]);
+  }
+  new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
+<style id="sources-collapse-css">
+/* Collapsible "Sources & translation" (closed by default; a chart-node tap opens it).
+   Same snippet the site wrapper injects (src/lib/sources-collapse.ts): keep identical. */
+details.sources > summary{list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+details.sources > summary::-webkit-details-marker{display:none}
+details.sources > summary h3{display:flex;align-items:center;gap:8px}
+details.sources > summary h3::before{content:'';flex:none;width:.42em;height:.42em;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+html[dir="rtl"] details.sources > summary h3::before{transform:rotate(135deg)}
+details.sources[open] > summary h3::before,html[dir="rtl"] details.sources[open] > summary h3::before{transform:rotate(45deg)}
+details.sources > summary h3 .sources-count{font-weight:400;opacity:.7}
+details.sources > summary:hover h3{color:var(--ink,inherit)}
+@media (prefers-reduced-motion: reduce){details.sources > summary h3::before{transition:none}}
+</style>
+<script id="sources-collapse">
+(function () {
+  function nodeOf(el, stop) {
+    while (el && el !== stop) {
+      if (el.classList && el.classList.contains('node')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function collapse(sec) {
+    if (sec.getAttribute('data-sources-done')) return;
+    sec.setAttribute('data-sources-done', '1');
+    var h3 = null;
+    for (var c = sec.firstElementChild; c; c = c.nextElementSibling) {
+      if (c.tagName === 'H3' && c.nextElementSibling && c.nextElementSibling.classList.contains('quote')) { h3 = c; break; }
+    }
+    if (!h3) return;
+    var det = document.createElement('details');
+    det.className = 'sources';
+    var sum = document.createElement('summary');
+    det.appendChild(sum);
+    sec.insertBefore(det, h3);
+    sum.appendChild(h3);
+    var n = 0;
+    while (det.nextSibling) {
+      var s = det.nextSibling;
+      if (s.nodeType === 1 && s.classList.contains('quote')) n++;
+      det.appendChild(s);
+    }
+    var cnt = document.createElement('span');
+    cnt.className = 'sources-count';
+    cnt.textContent = '(' + n + ')';
+    h3.appendChild(cnt);
+    var chart = sec.querySelector('.chart');
+    if (!chart) return;
+    var sx = 0, sy = 0;
+    function down(e) { sx = e.clientX; sy = e.clientY; }
+    function up(e) {
+      if (e.target.closest && e.target.closest('.lang-toggle')) return;
+      if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) return;
+      if (chart.contains(e.target) && nodeOf(e.target, chart)) det.open = true;
+    }
+    if (window.PointerEvent) {
+      sec.addEventListener('pointerdown', down, true);
+      sec.addEventListener('pointerup', up, true);
+    } else {
+      sec.addEventListener('mousedown', down, true);
+      sec.addEventListener('click', up, true);
+    }
+  }
+  function start() {
+    var secs = document.querySelectorAll('section.sugya');
+    for (var i = 0; i < secs.length; i++) collapse(secs[i]);
+  }
+  window.addEventListener('beforeprint', function () {
+    var ds = document.querySelectorAll('details.sources');
+    for (var i = 0; i < ds.length; i++) ds[i].open = true;
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+</head>
+<body data-lang="he">
+
+<div class="wrap">
+  <header>
+    <h1><span data-when="he">מפת הסוגיא — ערכין ל״ד</span><span data-when="en">Sugya map — Arakhin 34</span></h1>
+    <div class="subtitle"><span data-when="he">ערכין ל״ג ב:י״ב-ל״ד א:ט׳ · Arakhin 33b:12-34a:9</span><span data-when="en">Arakhin 33b:12-34a:9 · ערכין ל״ג ב:י״ב-ל״ד א:ט׳</span></div>
+  </header>
+
+  <div class="takeaway">
+    <span data-when="he"><b>שורה תחתונה:</b> בערי הלויים אין משנים שדה, מגרש ועיר — ״לא ימכר״ פירושו לא ישנה. הכהנים והלויים גואלים לעולם: שדה — מיד, ואף אחרי היובל; ואף בית בעיר חומה, כגון עיר מוקפת שנפלה להם בגורל — אף לפני שנהרסה חומתה, המכירה אינה נחלטת. וכהן שהקדיש את שדה חרמו — אינה חוזרת אליו, אלא מתחלקת לאחיו הכהנים: ״אחוזתו״ — ולא חרמו. ובזה נשלמת מסכת ערכין.</span>
+    <span data-when="en"><b>Bottom line:</b> In Levite cities no field, open land or city may be changed — “may not be sold” means may not be changed. Kohanim and Levites redeem forever: a field at once, and even after Yovel; and even a house in a walled city — as when walled cities fell to them by lot — whose sale is not final even before the wall comes down. A kohen who consecrates his dedicated field does not get it back; it is divided among his brother kohanim: “his ancestral field” — not his dedicated one. And with this, tractate Arakhin is complete.</span>
+  </div>
+
+  <div class="legend">
+    <span class="chip"><i class="swatch" style="background:var(--mishnah)"></i><span data-when="he">משנה</span><span data-when="en">Mishnah</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--statement)"></i><span data-when="he">מימרא / דעה</span><span data-when="en">Statement</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--question)"></i><span data-when="he">קושיא / מיתיבי</span><span data-when="en">Question / objection</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--answer)"></i><span data-when="he">תירוץ / יישוב</span><span data-when="en">Answer</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--proof)"></i><span data-when="he">ראיה / תא שמע</span><span data-when="en">Proof</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--conclusion)"></i><span data-when="he">מסקנה</span><span data-when="en">Conclusion</span></span>
+  </div>
+
+  <section class="overview">
+  <h2><span data-when="he">מפת־על — סדר הסוגיות</span><span data-when="en">Overview — the sugyot in order</span></h2>
+  <div class="chart">
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  O1(["1 · משנה: אין משנים בערי הלויים; גואלים לעולם — ובתי ערי חומה<br/>33b:12-34a:1"]):::mishnah
+  O2["2 · כהן שהקדיש שדה חרמו; סיום המסכת<br/>34a:2-9"]:::statement
+  O1 --> O2
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  O1(["1 · Mishnah: no changes in Levite cities; redemption forever — and walled-city houses<br/>33b:12-34a:1"]):::mishnah
+  O2["2 · A kohen consecrates his dedicated field; end of the tractate<br/>34a:2-9"]:::statement
+  O1 --> O2
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+    </script>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-1">
+  <h2><span class="badge"><span data-when="he">סוגיה 1</span><span data-when="en">Sugya 1</span></span>
+      <span data-when="he">משנה: אין משנים בערי הלויים; ״גאולת עולם״ ובתי ערי חומה ללויים</span><span data-when="en">Mishnah: no changes in Levite cities; “perpetual redemption” and Levite houses in walled cities</span>
+      <span class="ref">Arakhin 33b:12-34a:1</span></h2>
+  <div class="lead"><span data-when="he">שבט לוי לא קיבל חלק בארץ ישראל, אך ניתנו לו ארבעים ושמונה ערים — העיר, הבתים והשטח שמחוצה לה. סביב כל עיר — אלף אמה של מגרש, שטח פתוח שאין זורעים ואין בונים בו, והוא נוי לעיר; ועוד אלף אמה לשדות וכרמים. המשנה: אין משנים — לא שדה למגרש (שלא יחסר מזון), לא מגרש לשדה ולא מגרש לעיר (שמקלקלים את נוי העיר), ולא עיר למגרש (שמחריבים מקום יישוב). רבי אלעזר: זה בערי הלויים; בערי ישראל מקילים, אבל עיר אין עושים מגרש — שלא יחריבו את ערי ישראל. והכהנים והלויים מוכרים וגואלים לעולם — ״גאולת עולם תהיה ללויים״. לדברי הכל — גם תנא קמא וגם רבי אלעזר — בערי הלויים אין משנים דבר. מניין? רבי אלעזר: ״ושדה מגרש עריהם לא ימכר״. אי אפשר לפרש שאסור למכור כלל, שהרי ״גאולת עולם תהיה ללויים״ — ואם אינם מוכרים, מה יגאלו? אלא ״לא ימכר״ — לא ישנה את העיר ואת השטח שמחוצה לה. ברייתא: ״גאולת עולם״ מלמדת שלוש: לוי שמכר שדה — גואל מיד, ואינו ממתין שתי שנים; שהקדיש שדה — גואל אף אחרי היובל; שמכר בית בעיר חומה — גואל לעולם, ולא אחרי שנה ״לצמיתות״. בשדות — ניחא; אבל האם יש ללויים בתי ערי חומה? ערי הלויים הן ערי מקלט: לא כפרים קטנים — שהרוצח בשגגה גר שם וצריך עיר של ממש; ולא כרכים גדולים, מוקפים — שבהמון ובמסחר גואל הדם יכול לארוב לו; אלא עיירות בינוניות, בלי חומה. רב כהנא: מדובר בעיר שיושבה ולבסוף הוקפה. — אבל זו אינה חומה: עיר חומה היא רק שהוקפה ולבסוף יושבה, ורק בידי גויים, קודם שבאו ישראל לארץ. רב יוסף בנו של רב סלא חסידא: כגון שנפלו ללויים בגורל ערים מוקפות עם מגרשיהן. — והרי חומתן עומדת להיהרס! רב אשי: עדיין נצרך — שלא תאמר שאם נמכר בית לפני שנהרסה החומה, יהיה חלוט לקונה; גם אז — ״גאולת עולם״.</span><span data-when="en">The tribe of Levi received no portion of Eretz Yisrael, but was given forty-eight cities — the city, its houses and the area outside it. Around each city lay a thousand cubits of migrash, open land, not planted or built on, which beautifies the city; and a thousand more for fields and vineyards. The Mishnah: nothing may be changed — no field into open land (food would be lacking), no open land into field or into city (it spoils the city’s beauty), and no city into open land (it ruins dwelling places). R. Elazar: that is in Levite cities; in Israelite cities there is more leeway, but a city may not be made into open land — so as not to destroy the cities of Israel. And kohanim and Levites may sell and redeem forever — “the Levites shall have a perpetual right of redemption.” Everyone — the first tanna and R. Elazar alike — agrees that in Levite cities nothing may be changed. The source? R. Elazar: “the fields of the open land about their cities may not be sold.” It cannot mean they may not be sold at all, since “the Levites shall have a perpetual right of redemption” — if they could not sell, what would they redeem? Rather “may not be sold” means: do not change the city or the land outside it. A baraita: “perpetual redemption” teaches three things: a Levite who sold a field redeems it at once, without waiting two years; one who consecrated a field redeems it even after Yovel; one who sold a house in a walled city redeems it forever, not lost “in perpetuity” after a year. Fields are fine; but do Levites have walled-city houses at all? Levite cities are cities of refuge: not small villages — the accidental killer lives there and needs a real city; not large walled cities — amid crowds and commerce the blood-avenger can lie in ambush; but mid-sized towns, without walls. Rav Kahana: this is a town settled first and walled later. — But that is no wall: a walled city is only one walled first and settled later, and only by gentiles, before Israel entered the land. Rav Yosef son of Rav Sala Ḥasida: as when walled cities with their open land fell to the Levites by lot. — But their walls stand to be torn down! Rav Ashi: still needed — lest you say that a house sold before the wall came down becomes the buyer’s for good; even then — “perpetual redemption.”</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  aM1(["① משנה: אין משנים שדה, מגרש ועיר"]):::mishnah
+  aS1["② ר׳ אלעזר: רק בערי הלויים"]:::statement
+  aS2["② בערי ישראל מקילים — אך לא עיר למגרש, שלא יחריבו"]:::statement
+  aS3["② כהנים ולויים מוכרים וגואלים לעולם"]:::statement
+  bS1["③ לכו״ע: בערי הלויים אין משנים"]:::statement
+  bQ1{"③ מנא הני מילי?"}:::question
+  bA1["④ ר׳ אלעזר: ״ושדה מגרש עריהם לא ימכר״"]:::answer
+  bQ2{"④ לא ימכר כלל? והרי ״גאולת עולם״ — מכלל שמוכרים"}:::question
+  bC1["④ אלא: ״לא ימכר״ — לא ישנה"]:::conclusion
+  cQ1{"⑤ ת״ר: ״גאולת עולם״ — מה בא ללמד?"}:::question
+  cA1["⑤ שדה שמכר — גואל מיד, לא אחרי שתי שנים"]:::answer
+  cA2["⑥ שדה שהקדיש — גואל אף אחרי היובל"]:::answer
+  cA3["⑦ בית בעיר חומה — גואל לעולם, לא ״לצמיתות״"]:::answer
+  cQ2{"⑧ קושיא: ללויים יש בתי ערי חומה? עריהם — עיירות בינוניות"}:::question
+  cA4["⑨ רב כהנא: שישב ולבסוף הוקף"]:::answer
+  cQ3{"⑩ מיתיבי: עיר חומה — רק שהוקף ולבסוף ישב"}:::question
+  cS2["⑪ ולא שהקיפוה ישראל — רק גויים"]:::statement
+  cQ4{"⑫ ורק גויים קודם לכן — אין עיר לויים כזו!"}:::question
+  cA5["⑬ רב יוסף ב״ר סלא חסידא: ערים מוקפות נפלו להם בגורל"]:::answer
+  cQ5{"⑭ והרי הן עומדות להיסתר!"}:::question
+  cC1["⑭ רב אשי: עד שנהרסה — מכירה אינה נחלטת; גואל לעולם"]:::conclusion
+  aM1 -->|במה דברים אמורים| aS1
+  aS1 -->|אבל| aS2
+  aS2 -->|ועוד| aS3
+  bS1 -->|מקור| bQ1
+  bQ1 -->|דאמר קרא| bA1
+  bA1 -->|מאי לא ימכר| bQ2
+  bQ2 -->|אלא| bC1
+  cQ1 -->|במספר שני תבואות| cA1
+  cQ1 -->|יוצא ביובל| cA2
+  cQ1 -->|לצמיתות| cA3
+  cA3 -->|בשלמא תרתי — אלא| cQ2
+  cQ2 -->|לא קשיא| cA4
+  cA4 -.->|והתניא| cQ3
+  cQ3 -->|יכול הקיפוה ישראל| cS2
+  cS2 -->|יכול לאחר מכן| cQ4
+  cQ4 -->|תרגמה| cA5
+  cA5 -.->|למיסתרינהו קיימי| cQ5
+  cQ5 -->|איצטריך| cC1
+  aS1 -->|גמ׳: לכו״ע| bS1
+  bC1 -->|מוכרין וגואלין לעולם| cQ1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  aM1(["① Mishnah: no changing field, open land or city"]):::mishnah
+  aS1["② R. Elazar: only in Levite cities"]:::statement
+  aS2["② Israelite cities: more leeway — but no city into open land"]:::statement
+  aS3["② Kohanim and Levites sell and redeem forever"]:::statement
+  bS1["③ All agree: no changes in Levite cities"]:::statement
+  bQ1{"③ What is the source?"}:::question
+  bA1["④ R. Elazar: “the fields of their open land may not be sold”"]:::answer
+  bQ2{"④ Not sold at all? “Perpetual redemption” implies they sell"}:::question
+  bC1["④ Rather: “not be sold” — not be changed"]:::conclusion
+  cQ1{"⑤ Baraita: what does “perpetual redemption” teach?"}:::question
+  cA1["⑤ A sold field — redeem at once, not after two years"]:::answer
+  cA2["⑥ A consecrated field — redeemable even after Yovel"]:::answer
+  cA3["⑦ A walled-city house — redeem forever, not “in perpetuity”"]:::answer
+  cQ2{"⑧ Do Levites have walled-city houses? Their towns are mid-sized"}:::question
+  cA4["⑨ Rav Kahana: settled first, walled later"]:::answer
+  cQ3{"⑩ Objection: a walled city is only walled first, settled later"}:::question
+  cS2["⑪ Not walled by Jews — only by gentiles"]:::statement
+  cQ4{"⑫ Only gentiles, beforehand — no such Levite city!"}:::question
+  cA5["⑬ Rav Yosef son of Rav Sala Ḥasida: walled cities fell to them by lot"]:::answer
+  cQ5{"⑭ But their walls stand to be torn down!"}:::question
+  cC1["⑭ Rav Ashi: until torn down, a sale is not final — he always redeems"]:::conclusion
+  aM1 -->|when is this said| aS1
+  aS1 -->|but| aS2
+  aS2 -->|and also| aS3
+  bS1 -->|source| bQ1
+  bQ1 -->|the verse| bA1
+  bA1 -->|what does it mean| bQ2
+  bQ2 -->|rather| bC1
+  cQ1 -->|years of crops| cA1
+  cQ1 -->|out in Yovel| cA2
+  cQ1 -->|in perpetuity| cA3
+  cA3 -->|the first two are fine — but| cQ2
+  cQ2 -->|not difficult| cA4
+  cA4 -.->|but it was taught| cQ3
+  cQ3 -->|walled by Jews?| cS2
+  cS2 -->|walled later?| cQ4
+  cQ4 -->|interpreted| cA5
+  cA5 -.->|to be torn down| cQ5
+  cQ5 -->|still necessary| cC1
+  aS1 -->|Gemara: all agree| bS1
+  bC1 -->|sell and redeem forever| cQ1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  aM1(["① מַתְנִי׳ אֵין עוֹשִׂין שָׂדֶה מִגְרָשׁ, וְלֹא מִגְרָשׁ שָׂדֶה, וְלֹא מִגְרָשׁ עִיר, וְלֹא עִיר מִגְרָשׁ"]):::mishnah
+  aS1["② אָמַר רַבִּי אֶלְעָזָר: בַּמֶּה דְּבָרִים אֲמוּרִים? בְּעָרֵי הַלְוִיִּם"]:::statement
+  aS2["② אֲבָל בְּעָרֵי יִשְׂרָאֵל עוֹשִׂין שָׂדֶה מִגְרָשׁ … וְלֹא עִיר מִגְרָשׁ, שֶׁלֹּא יַחְרִיבוּ אֶת עָרֵי יִשְׂרָאֵל"]:::statement
+  aS3["② הַכֹּהֲנִים וְהַלְוִיִּם מוֹכְרִין לְעוֹלָם, וְגוֹאֲלִין לְעוֹלָם … ״גְּאוּלַּת עוֹלָם תִּהְיֶה לַלְוִיִּם״"]:::statement
+  bS1["③ דְּכוּלֵּי עָלְמָא מִיהָא בְּדִלְוִיִּם לָא מְשַׁנֵּינַן"]:::statement
+  bQ1{"③ מְנָא הָנֵי מִילֵּי?"}:::question
+  bA1["④ אָמַר רַבִּי אֶלְעָזָר, דְּאָמַר קְרָא: ״וּשְׂדֵה מִגְרַשׁ עָרֵיהֶם לֹא יִמָּכֵר״"]:::answer
+  bQ2{"④ אִילֵּימָא לֹא יִמָּכֵר כְּלָל … מִכְּלָל דִּמְזַבְּנִי"}:::question
+  bC1["④ אֶלָּא מַאי ״לֹא יִמָּכֵר״? לֹא יְשַׁנֶּה"]:::conclusion
+  cQ1{"⑤ תָּנוּ רַבָּנַן: ״גְּאֻלַּת עוֹלָם תִּהְיֶה לַלְוִיִּם״, מָה תַּלְמוּד לוֹמַר?"}:::question
+  cA1["⑤ לְפִי שֶׁנֶּאֱמַר: ״בְּמִסְפַּר שְׁנֵי תְבוּאֹת יִמְכׇּר לָךְ״, יָכוֹל אַף זֶה כֵּן? תַּלְמוּד לוֹמַר: ״גְּאוּלַּת עוֹלָם"]:::answer
+  cA2["⑥ ״וְהָיָה הַשָּׂדֶה בְּצֵאתוֹ בַיֹּבֵל קֹדֶשׁ לַה׳״, יָכוֹל אַף זֶה כֵּן?"]:::answer
+  cA3["⑦ ״וְקָם הַבַּיִת אֲשֶׁר בָּעִיר אֲשֶׁר לוֹ חוֹמָה לַצְּמִיתוּת״, יָכוֹל אַף זֶה כֵּן?"]:::answer
+  cQ2{"⑧ אֶלָּא בָּתֵּי עָרֵי חוֹמָה לִלְוִיִּם מִי אִית לְהוּ? … אֶלָּא עֲיָירוֹת בֵּינוֹנִיּוֹת"}:::question
+  cA4["⑨ אָמַר רַב כָּהֲנָא: לָא קַשְׁיָא … כָּאן — שֶׁיָּשַׁב וּלְבַסּוֹף הוּקַּף"]:::answer
+  cQ3{"⑩ וְכִי הַאי גַּוְונָא מִי הָוְיָא חוֹמָה? … שֶׁהוּקַּף וּלְבַסּוֹף יָשַׁב, וְלֹא שֶׁיָּשַׁב וּלְבַסּוֹף הוּקַּף"}:::question
+  cS2["⑪ יָכוֹל אֲפִילּוּ הִקִּיפוּהָ יִשְׂרָאֵל? … מָה לְהַלָּן גּוֹיִם, אַף כָּאן גּוֹיִם"]:::statement
+  cQ4{"⑫ יָכוֹל אֲפִילּוּ הִקִּיפוּהָ גּוֹיִם לְאַחַר מִכֵּן? … אַף כָּאן גּוֹיִם קוֹדֶם לָכֵן!"}:::question
+  cA5["⑬ תַּרְגְּמַהּ רַב יוֹסֵף בְּרֵיהּ דְּרַב סַלָּא חֲסִידָא קַמֵּיהּ דְּרַב פָּפָּא, כְּגוֹן שֶׁנָּפְלוּ לָהֶן"]:::answer
+  cQ5{"⑭ הֵן וּמִגְרְשֵׁיהֶן לְמִיסְתְּרִינְהוּ קָיְימִי"}:::question
+  cC1["⑭ אָמַר רַב אָשֵׁי: אִיצְטְרִיךְ … אִי מִיזְדַּבְּנִי לִיחַלְטוּ, קָא מַשְׁמַע לַן"]:::conclusion
+  aM1 -->|במה דברים אמורים| aS1
+  aS1 -->|אבל| aS2
+  aS2 -->|ועוד| aS3
+  bS1 -->|מקור| bQ1
+  bQ1 -->|דאמר קרא| bA1
+  bA1 -->|מאי לא ימכר| bQ2
+  bQ2 -->|אלא| bC1
+  cQ1 -->|במספר שני תבואות| cA1
+  cQ1 -->|יוצא ביובל| cA2
+  cQ1 -->|לצמיתות| cA3
+  cA3 -->|בשלמא תרתי — אלא| cQ2
+  cQ2 -->|לא קשיא| cA4
+  cA4 -.->|והתניא| cQ3
+  cQ3 -->|יכול הקיפוה ישראל| cS2
+  cS2 -->|יכול לאחר מכן| cQ4
+  cQ4 -->|תרגמה| cA5
+  cA5 -.->|למיסתרינהו קיימי| cQ5
+  cQ5 -->|איצטריך| cC1
+  aS1 -->|גמ׳: לכו״ע| bS1
+  bC1 -->|מוכרין וגואלין לעולם| cQ1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ל״ג ב:י״ב — Arakhin 33b:12</span></div>
+    <div class="orig">מַתְנִי׳ אֵין עוֹשִׂין שָׂדֶה מִגְרָשׁ, וְלֹא מִגְרָשׁ שָׂדֶה, וְלֹא מִגְרָשׁ עִיר, וְלֹא עִיר מִגְרָשׁ.</div>
+    <div class="trans" data-when="he">משנה: לערי הלויים היו מחוץ לעיר אלף אמה של מגרש — שטח פתוח, שאין זורעים ואין בונים בו, והוא נוי לעיר — ועוד אלף אמה לשדות וכרמים. אין עושים שדה מגרש — שהרי צריך לגדל תבואה ופירות, ואם יהפכו את השדה לשטח פתוח יחסר מזון; ולא מגרש שדה — שזה מקלקל את נוי העיר; ולא מגרש עיר — אין מרחיבים את העיר ובונים בתים לתוך המגרש, שגם זה מקלקל את נוי העיר; ולא עיר מגרש — שלא יחריבו מקומות יישוב.</div>
+    <div class="trans" data-when="en">MISHNA: The Levites received two thousand cubits surrounding their cities, one thousand cubits of empty lots and one thousand cubits for fields and vineyards. One may neither render a field an empty lot nor an empty lot a field. Similarly, one may neither incorporate an empty lot into a city nor render part of a city an empty lot.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ל״ג ב:י״ג — Arakhin 33b:13</span></div>
+    <div class="orig">אָמַר רַבִּי אֶלְעָזָר: בַּמֶּה דְּבָרִים אֲמוּרִים? בְּעָרֵי הַלְוִיִּם, אֲבָל בְּעָרֵי יִשְׂרָאֵל עוֹשִׂין שָׂדֶה מִגְרָשׁ, וְלֹא מִגְרָשׁ שָׂדֶה, מִגְרָשׁ עִיר, וְלֹא עִיר מִגְרָשׁ, שֶׁלֹּא יַחְרִיבוּ אֶת עָרֵי יִשְׂרָאֵל. הַכֹּהֲנִים וְהַלְוִיִּם מוֹכְרִין לְעוֹלָם, וְגוֹאֲלִין לְעוֹלָם, שֶׁנֶּאֱמַר: ״גְּאוּלַּת עוֹלָם תִּהְיֶה לַלְוִיִּם״.</div>
+    <div class="trans" data-when="he">אמר רבי אלעזר: במה דברים אמורים? בערי הלויים בלבד. אבל בערי ישראל עושים שדה מגרש, ולא מגרש שדה; מגרש עיר, ולא עיר מגרש — שלא יחריבו את ערי ישראל: תמיד צריך שיהיה די מקום ליישוב. הכהנים והלויים מוכרים לעולם וגואלים לעולם — תמיד יש להם יכולת לגאול — שנאמר: ״גאולת עולם תהיה ללויים״.</div>
+    <div class="trans" data-when="en">Rabbi Elazar said: In what case is this statement said? It applies in the cities of the Levites. But in the cities of the Israelites one may render a field an empty lot but not an empty lot a field, and one may incorporate an empty lot into a city but not render part of a city an empty lot, in order to ensure that they will not thereby destroy the cities of Israel. The priests and the Levites may sell their fields and houses always and may redeem them always, as it is stated: “The Levites shall have a perpetual right of redemption” (Leviticus 25:32). Priests are also members of the tribe of Levi.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ל״ג ב:י״ד — Arakhin 33b:14</span></div>
+    <div class="orig">גְּמָ׳ אָמַר רַבִּי אֶלְעָזָר: ״בַּמֶּה דְּבָרִים אֲמוּרִים? בְּעָרֵי הַלְוִיִּם, אֲבָל בְּעָרֵי יִשְׂרָאֵל עוֹשִׂין״ וְכוּ׳. דְּכוּלֵּי עָלְמָא מִיהָא בְּדִלְוִיִּם לָא מְשַׁנֵּינַן, מְנָא הָנֵי מִילֵּי?</div>
+    <div class="trans" data-when="he">גמרא: המשנה שנתה: ״אמר רבי אלעזר: במה דברים אמורים? בערי הלויים, אבל בערי ישראל עושים״ וכו׳. מכל מקום, לדברי הכל — גם תנא קמא וגם רבי אלעזר — בערי הלויים אין משנים דבר, והכל צריך להישאר בדיוק כמות שהוא. מניין לנו?</div>
+    <div class="trans" data-when="en">GEMARA: The mishna teaches that Rabbi Elazar said: In what case is this statement said? It is in the cities of the Levites. But in the cities of the Israelites one may render a field an empty lot but not an empty lot a field, and one may incorporate an empty lot into a city but not render part of a city an empty lot, in order to ensure that they will not thereby destroy the cities of Israel. The Gemara asks: In any event, everyone agrees that in the cities of the Levites one may not change a field into an empty lot or an empty lot into a city. From where are these matters derived?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ל״ג ב:ט״ו — Arakhin 33b:15</span></div>
+    <div class="orig">אָמַר רַבִּי אֶלְעָזָר, דְּאָמַר קְרָא: ״וּשְׂדֵה מִגְרַשׁ עָרֵיהֶם לֹא יִמָּכֵר״. מַאי ״לֹא יִמָּכֵר״? אִילֵּימָא לֹא יִמָּכֵר כְּלָל, וְהָא מִדִּכְתִיב: ״גְּאֻלַּת עוֹלָם תִּהְיֶה לַלְוִיִּם״, מִכְּלָל דִּמְזַבְּנִי. אֶלָּא מַאי ״לֹא יִמָּכֵר״? לֹא יְשַׁנֶּה.</div>
+    <div class="trans" data-when="he">אמר רבי אלעזר: שאמר הכתוב: ״ושדה מגרש עריהם לא ימכר״. מהו ״לא ימכר״? אם תאמר שאסור למכור כלל — והרי מכך שכתוב ״גאולת עולם תהיה ללויים״ משמע שמוכרים, שאם אינם מוכרים, מה פירוש שתמיד יכולים לגאול? אלא מהו ״לא ימכר״? לא ישנה — אין לשנות דבר בעיר ובשטח שמחוצה לה.</div>
+    <div class="trans" data-when="en">Rabbi Elazar said: As the verse states: “But the fields of the open land about their cities may not be sold” (Leviticus 25:34). What is the meaning of the phrase “may not be sold”? If we say it means that such fields may not be sold at all, that cannot be correct, as from the fact that it is written: “The Levites shall have a perpetual right of redemption” (Leviticus 25:32), one learns by inference that their fields may be sold. Rather, what is the meaning of the phrase “may not be sold”? It means that a field, an empty lot, or a city may not be changed from its current status.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ל״ג ב:ט״ז — Arakhin 33b:16</span></div>
+    <div class="orig">הַכֹּהֲנִים וְהַלְוִיִּם מוֹכְרִין לְעוֹלָם וְגוֹאֲלִין לְעוֹלָם. תָּנוּ רַבָּנַן: ״גְּאֻלַּת עוֹלָם תִּהְיֶה לַלְוִיִּם״, מָה תַּלְמוּד לוֹמַר? לְפִי שֶׁנֶּאֱמַר: ״בְּמִסְפַּר שְׁנֵי תְבוּאֹת יִמְכׇּר לָךְ״, יָכוֹל אַף זֶה כֵּן? תַּלְמוּד לוֹמַר: ״גְּאוּלַּת עוֹלָם תִּהְיֶה לַלְוִיִּם״.</div>
+    <div class="trans" data-when="he">המשנה שנתה: הכהנים והלויים מוכרים לעולם וגואלים לעולם. תנו רבנן: ״גאולת עולם תהיה ללויים״ — מה בא ללמד? לפי שנאמר בשדה אחוזה ״במספר שני תבואות ימכר לך״ — מוכר לפי מספר שני תבואה — יכול אף לוי שמכר את שדהו שמחוץ לעירו כן? תלמוד לומר: ״גאולת עולם תהיה ללויים״ — יכול לגאול מיד, ואינו צריך להמתין שתי שנים.</div>
+    <div class="trans" data-when="en">§ The mishna teaches: The priests and the Levites may sell their fields and houses always and may redeem them always. With regard to this halakha, the Sages taught: Why must the verse state: “The Levites shall have a perpetual right of redemption” (Leviticus 25:32)? Since it is stated with regard to the ancestral field of an Israelite: “According to the number of years of the crops he shall sell to you” (Leviticus 25:15), from which it is derived that one cannot redeem an ancestral field less than two years after its sale, one might have thought that this should also be so with regard to this Levite who sold his field. Therefore, the verse states: “The Levites shall have a perpetual right of redemption,” which teaches that a Levite may redeem his field immediately.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין ל״ג ב:י״ז — Arakhin 33b:17</span></div>
+    <div class="orig">לְפִי שֶׁנֶּאֱמַר: ״וְהָיָה הַשָּׂדֶה בְּצֵאתוֹ בַיֹּבֵל קֹדֶשׁ לַה׳״, יָכוֹל אַף זֶה כֵּן? תַּלְמוּד לוֹמַר: ״גְּאוּלַּת עוֹלָם תִּהְיֶה לַלְוִיִּם״.</div>
+    <div class="trans" data-when="he">לפי שנאמר: ״והיה השדה בצאתו ביובל קדש לה׳״ — המקדיש שדה אחוזה ולא גאל אותה עד היובל, אינה חוזרת אליו — יכול אף שדה של לוי כן, שאם הקדישה ולא גאלה אינה חוזרת אליו? תלמוד לומר: ״גאולת עולם תהיה ללויים״ — יכול תמיד לגאול, אף אחרי היובל.</div>
+    <div class="trans" data-when="en">Furthermore, since it is stated: “But the field, when it goes out in the Jubilee, shall be holy unto the Lord, as a field dedicated; his ancestral field shall be for the priest” (Leviticus 27:21), one might have thought that this should also be so with regard to this Levite who consecrated his field. Therefore, the verse states: “The Levites shall have a perpetual right of redemption,” which teaches that the field of a Levite is not transferred to the possession of the priests in the Jubilee Year; rather, the Levite may always redeem it from the Temple treasury.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין ל״ג ב:י״ח — Arakhin 33b:18</span></div>
+    <div class="orig">לְפִי שֶׁנֶּאֱמַר: ״וְקָם הַבַּיִת אֲשֶׁר בָּעִיר אֲשֶׁר לוֹ חוֹמָה לַצְּמִיתוּת״, יָכוֹל אַף זֶה כֵּן? תַּלְמוּד לוֹמַר: ״גְּאוּלַּת עוֹלָם תִּהְיֶה לַלְוִיִּם״.</div>
+    <div class="trans" data-when="he">לפי שנאמר: ״וקם הבית אשר בעיר אשר לו חומה לצמיתות״ — הקונה בית בעיר חומה, אם לא נגאל בתוך שנה, נשאר אצלו לעולם — יכול אף בית שמכר לוי בעירו כן? תלמוד לומר: ״גאולת עולם תהיה ללויים״ — גם כשמכרו את ביתם, אין הבדל מתי, תמיד יכולים לגאול.</div>
+    <div class="trans" data-when="en">Additionally, since it is stated: “And if it is not redeemed until the passage of a full year for him, then the house that is in the walled city shall stand in possession of the one who bought it in perpetuity” (Leviticus 25:30), one might have thought that this should also be so with regard to this Levite who sold his house in a walled city. Therefore, the verse states: “The Levites shall have a perpetual right of redemption,” indicating that the Levite may always redeem his house.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין ל״ג ב:י״ט — Arakhin 33b:19</span></div>
+    <div class="orig">בִּשְׁלָמָא הָנֵי תַּרְתֵּי לְחַיֵּי, אֶלָּא בָּתֵּי עָרֵי חוֹמָה לִלְוִיִּם מִי אִית לְהוּ? וְהָתַנְיָא: עָרִים הַלָּלוּ אֵין עוֹשִׂין אוֹתָן לֹא כְּפָרִים קְטַנִּים וְלֹא כְּרַכִּים גְּדוֹלִים, אֶלָּא עֲיָירוֹת בֵּינוֹנִיּוֹת!</div>
+    <div class="trans" data-when="he">בשלמא שני הלימודים הראשונים, בשדות — ניחא, יש ללוי שדה. אלא בתי ערי חומה — האם בכלל יש ללויים? והרי שנינו בברייתא: ערים אלה, שניתנו ללויים, אין עושים אותן לא כפרים קטנים — שהן ערי מקלט, והרוצח בשגגה בורח לשם ושם הוא בטוח מגואל הדם, וגר שם, ולכן צריך עיר של ממש ולא כפר שמשאביו מועטים; ולא כרכים גדולים — מוקפים חומה, שיש בהם המון אדם ושווקים ומסחר, ויש לחשוש שגואל הדם יתגנב, יתחבא ויארוב לרוצח; אלא עיירות בינוניות — שאין להן חומה. ואיך יכול להיות ללוי בית בעיר חומה?</div>
+    <div class="trans" data-when="en">The Gemara asks: Granted, with regard to these first two halakhot, which deal with the field of a Levite, it is well. But with regard to the last halakha, why is it necessary for the verse to exclude the houses of Levites? Do Levites have houses of walled cities? But isn’t it taught in a baraita: With regard to these cities given to the Levites, one does not establish them, neither in small villages nor in large cities; rather, they must be intermediate towns, which are not surrounded by walls.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">9</span> <span class="ref">ערכין ל״ג ב:כ׳ — Arakhin 33b:20</span></div>
+    <div class="orig">אָמַר רַב כָּהֲנָא: לָא קַשְׁיָא, כָּאן — שֶׁהוּקַּף וּלְבַסּוֹף יָשַׁב, כָּאן — שֶׁיָּשַׁב וּלְבַסּוֹף הוּקַּף.</div>
+    <div class="trans" data-when="he">אמר רב כהנא: לא קשיא. כאן — הברייתא שעיר לויים אינה מוקפת — בעיר שהוקפה חומה ולבסוף יושבה; כאן — ״גאולת עולם״ בבית בעיר חומה — בעיר שיושבה ולבסוף בנו סביבה חומה, ובעיר כזו יכול להיות ללוי בית.</div>
+    <div class="trans" data-when="en">Rav Kahana said: This is not difficult. Here, the baraita that states that the cities of the Levites were not surrounded by walls is referring to a city that was initially surrounded by a wall and was ultimately settled. There, the baraita that states that Levites do have houses of walled cities is referring to an intermediate town that was first settled by the Levites and was ultimately surrounded by a wall in the times of Joshua.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">10</span> <span class="ref">ערכין ל״ג ב:כ״א — Arakhin 33b:21</span></div>
+    <div class="orig">וְכִי הַאי גַּוְונָא מִי הָוְיָא חוֹמָה? וְהָתַנְיָא: ״וְאִישׁ כִּי יִמְכֹּר בֵּית מוֹשַׁב עִיר חוֹמָה״ — שֶׁהוּקַּף וּלְבַסּוֹף יָשַׁב, וְלֹא שֶׁיָּשַׁב וּלְבַסּוֹף הוּקַּף.</div>
+    <div class="trans" data-when="he">וכי בכגון זה נחשבת חומה, שיהיה לה דין עיר חומה? והרי שנינו בברייתא: ״ואיש כי ימכר בית מושב עיר חומה״ — רק עיר שהוקפה ולבסוף יושבה, ולכן נקראת עיר חומה; ולא עיר שיושבה ולבסוף הוקפה.</div>
+    <div class="trans" data-when="en">The Gemara asks: And in a case like this, where the city was first settled and only then surrounded by a wall, is it considered a wall to the extent that the houses inside the city are considered in a walled city? But isn’t it taught in a baraita: The verse states: “And if a man sells a dwelling house in a walled city” (Leviticus 25:29). This is referring to a city that was initially surrounded by a wall and was ultimately settled, and not to a city that was first settled and was ultimately surrounded by a wall.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">11</span> <span class="ref">ערכין ל״ג ב:כ״ב — Arakhin 33b:22</span></div>
+    <div class="orig">יָכוֹל אֲפִילּוּ הִקִּיפוּהָ יִשְׂרָאֵל? נֶאֱמַר כָּאן ״חוֹמָה״, וְנֶאֱמַר לְהַלָּן ״חוֹמָה״, מָה לְהַלָּן גּוֹיִם, אַף כָּאן גּוֹיִם.</div>
+    <div class="trans" data-when="he">יכול אפילו הקיפוה ישראל? נאמר כאן ״חומה״ ונאמר להלן ״חומה״ — בפסוק על הערים שישבו בהן הכנענים: מה להלן גויים הקיפו אותן, אף כאן — דין בית בעיר חומה רק בעיר שגויים הקיפוה.</div>
+    <div class="trans" data-when="en">The baraita continues: One might have thought that it is considered a walled city even if Jews surrounded it with a wall and only then built houses inside it. Therefore, it is stated here: “And if a man sells a dwelling house in a walled city,” and it is stated below, with regard to the conquest of the kingdom of Og, king of Bashan: “All these were fortified cities, with high walls, gates, and bars” (Deuteronomy 3:5). Just as below, the verse is referring to cities whose surrounding walls were constructed by gentiles, so too here, the verse is referring only to cities whose walls were constructed by gentiles.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">12</span> <span class="ref">ערכין ל״ג ב:כ״ג — Arakhin 33b:23</span></div>
+    <div class="orig">יָכוֹל אֲפִילּוּ הִקִּיפוּהָ גּוֹיִם לְאַחַר מִכֵּן? נֶאֱמַר לְהַלָּן ״חוֹמָה״, וְנֶאֱמַר כָּאן ״חוֹמָה״, מָה לְהַלָּן גּוֹיִם קוֹדֶם לָכֵן, אַף כָּאן גּוֹיִם קוֹדֶם לָכֵן!</div>
+    <div class="trans" data-when="he">יכול אפילו הקיפוה גויים לאחר מכן — אחרי שישראל כבר כבשו את הארץ — יהיה לה דין עיר חומה? נאמר להלן ״חומה״ ונאמר כאן ״חומה״: מה להלן ערים שגויים הקיפו קודם לכן, אף כאן — רק עיר שגויים הקיפוה קודם שבאו ישראל לארץ. ואם כן, אין אפשרות שעיר שניתנה ללויים, יושבה ואחר כך הוקפה, יהיה לה דין עיר חומה.</div>
+    <div class="trans" data-when="en">The baraita continues: One might have thought that even if gentiles surrounded the city with a wall after the conquest of Eretz Yisrael, it should be considered a walled city. Therefore, it is stated below, with regard to the conquest of the kingdom of Og, king of Bashan, “walls,” and it is stated here “walled.” Just as below, the surrounding walls of the cities were constructed by gentiles before the Jews conquered the land, so too here, the verse is referring to cities whose walls were constructed by gentiles before the conquest of Eretz Yisrael. This baraita apparently contradicts the resolution suggested by Rav Kahana, as a city that was first settled and only then surrounded by a wall is not included in the halakhot of houses in walled cities.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">13</span> <span class="ref">ערכין ל״ג ב:כ״ד — Arakhin 33b:24</span></div>
+    <div class="orig">תַּרְגְּמַהּ רַב יוֹסֵף בְּרֵיהּ דְּרַב סַלָּא חֲסִידָא קַמֵּיהּ דְּרַב פָּפָּא, כְּגוֹן שֶׁנָּפְלוּ לָהֶן</div>
+    <div class="trans" data-when="he">תרגם רב יוסף בנו של רב סלא חסידא לפני רב פפא: כגון שנפלו להם — כשחולקו הערים ללויים בגורל, ונפלה להם עיר מוקפת חומה</div>
+    <div class="trans" data-when="en">Rav Yosef, son of Rav Sala Ḥasida, interpreted the baraita before Rav Pappa: Actually, the first baraita is referring to a city that was initially surrounded by a wall and then settled by Levites. And as for the baraita that teaches that Levite cities may not be surrounded by a wall, it is nevertheless possible that a Levite city was initially surrounded by a wall in a case where, when Eretz Yisrael was divided among the tribes of Israel, walled cities fell by lottery to the Levites,</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">14</span> <span class="ref">ערכין ל״ד א:א׳ — Arakhin 34a:1</span></div>
+    <div class="orig">הֵן וּמִגְרְשֵׁיהֶן, הֵן וּמִגְרְשֵׁיהֶן לְמִיסְתְּרִינְהוּ קָיְימִי. אָמַר רַב אָשֵׁי: אִיצְטְרִיךְ, סָלְקָא דַּעְתָּךְ אָמֵינָא: אַדְּמִסְתַּתְּרִי מִסְתַּתְּרִי, אִי מִיזְדַּבְּנִי לִיחַלְטוּ, קָא מַשְׁמַע לַן.</div>
+    <div class="trans" data-when="he">הן ומגרשיהן — העיר המוקפת עם המגרש שמחוצה לה; וכך יכול להיות ללוי בית שיש לו דין בית בעיר חומה. — והרי הן ומגרשיהן עומדות להיסתר: ערי הלויים אסור שיהיו מוקפות חומה, וגם אם קיבלו עיר מוקפת — החומה תיהרס! אמר רב אשי: נצרך — היה עולה על דעתך לומר: עד שייהרסו, ייהרסו; אבל אם נמכר בית לפני שנהרסה החומה — ייחלט לקונה, שהרי עדיין זה בית לוי בעיר מוקפת חומה, ואם לא גאלו בתוך שנה יישאר לקונה לעולם; קא משמע לן: גם בכגון זה — ״גאולת עולם״, תמיד יכול לגאול. וזהו החידוש.</div>
+    <div class="trans" data-when="en">both they and their empty lots. The Gemara objects: But they and their lots stand to be dismantled, as a city of the Levites may not be surrounded by a wall. How, then, can such a city be considered surrounded by a wall? Rav Ashi said: Nevertheless, it was necessary for the baraita to teach that if a Levite sells a house in such a city he may always redeem it, as it might enter your mind to say: When the walls are dismantled, then they are dismantled, but as long as they remain standing, if houses in the city are sold and are not redeemed within one year, let them belong to the buyer in perpetuity, in accordance with the halakha of houses of walled cities. Therefore, the baraita teaches us that this is not the case.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-2">
+  <h2><span class="badge"><span data-when="he">סוגיה 2</span><span data-when="en">Sugya 2</span></span>
+      <span data-when="he">״כשדה החרם״ — כהן שהקדיש שדה חרמו; סוף המסכת</span><span data-when="en">“As a field dedicated” — a kohen who consecrates his dedicated field; end of the tractate</span>
+      <span class="ref">Arakhin 34a:2-9</span></h2>
+  <div class="lead"><span data-when="he">ברייתא: ״כשדה החרם לכהן תהיה אחוזתו״ — מה שייכות לשדה חרם? מלמד על כהן שהקדיש שדה שקיבל בחרם: אינו יכול לומר ״הואיל ושדה מוקדשת יוצאת לכהנים ביובל, והיא תחת ידי — תהא כולה שלי״, אף שלכאורה זה קל וחומר: בשל אחרים אני זוכה, בשלי לא כל שכן? הפסוק בא ללמד ונמצא למד — שדה חרמו מוקשת לשדה אחוזה של ישראל: יוצאת מתחת ידו ומתחלקת לאחיו הכהנים. הגמרא: וכי דומה? שם זוכה בחלק, כאן נוטל הכל — למה צריך פסוק? רמי בר חמא: שלא תאמר שהיא כ״קדשיו״, שכהן זוכה בכל חלקי קרבנו; — אבל קדשיו אינם ברשותו, ושולחן גבוה נותן לו, וכאן היא ברשותו. אלא רב נחמן: שלא תאמר שהיא ״אחוזת עולם״, כשדות הלויים; ״אחוזתו״ — אחוזתו כן, חרמו לא. כאן מסתיים הפרק ״המוכר שדהו״, ועמו מסכת ערכין.</span><span data-when="en">A baraita: “as a field dedicated; his ancestral field shall be for the priest” — what has a dedicated field to do with it? It teaches about a kohen who consecrated a field he received as a dedication: he may not say “since a consecrated field goes to the kohanim in Yovel, and it is in my hands — let it all be mine,” though it seems a kal vachomer: I acquire others’ fields, surely my own? The verse comes to teach and turns out to be taught — his dedicated field is likened to an Israelite’s ancestral field: it leaves his hands and is divided among his brother kohanim. The Gemara: are they comparable? There he gets a share, here he takes it all — why a verse? Rami bar Ḥama: lest you say it is like “his hallowed things,” where a kohen keeps all his offering’s portions; — but his offerings are not his own, the Most High’s table grants them, while here the field is his. Rather Rav Naḥman: lest you say it is a “perpetual possession,” like the Levites’ fields; “his ancestral field” — yes, his dedicated field — no. Here the chapter “One who sold his field” ends, and with it tractate Arakhin.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① ברייתא: כהן שהקדיש שדה חרמו — לא יאמר ״תהא שלי״"]:::statement
+  Q1{"② ודין הוא: בשל אחרים זוכה — בשלי לא כל שכן?"}:::question
+  A1["② ת״ל ״כשדה החרם״"]:::answer
+  S2["③ בא ללמד ונמצא למד: כשדה אחוזה של ישראל — מתחלקת לכהנים"]:::statement
+  Q2{"④ מי דמי? שם זוכה בעלמא, כאן נוטל הכל"}:::question
+  A2["⑤ רמי בר חמא: איצטריך — ״ואיש את קדשיו לו יהיו״"]:::answer
+  Q3{"⑥ מי דמי? קדשיו לאו ברשותו"}:::question
+  C1["⑦ רב נחמן: ״אחוזתו״ — אחוזתו אין, חרמו לא"]:::conclusion
+  E1["⑧ הדרן עלך המוכר שדהו — וסליקא מסכת ערכין"]:::statement
+  S1 -->|ודין הוא| Q1
+  Q1 -->|תלמוד לומר| A1
+  A1 -->|מה למדנו| S2
+  S2 -->|אמר מר| Q2
+  Q2 -->|איצטריך| A2
+  A2 -.->|מי דמי| Q3
+  Q3 -->|אלא| C1
+  C1 -->|סיום המסכת| E1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① Baraita: a kohen who consecrated his dedicated field may not say “it is mine”"]:::statement
+  Q1{"② By logic: I acquire others’ fields — surely my own?"}:::question
+  A1["② The verse: “as a field dedicated”"]:::answer
+  S2["③ Comes to teach, is taught: like an Israelite’s ancestral field — divided among kohanim"]:::statement
+  Q2{"④ Comparable? There he gets a share, here he takes it all"}:::question
+  A2["⑤ Rami bar Ḥama: needed — “every man’s hallowed things shall be his”"]:::answer
+  Q3{"⑥ Comparable? His offerings are not his own"}:::question
+  C1["⑦ Rav Naḥman: “his ancestral field” — yes; his dedicated field — no"]:::conclusion
+  E1["⑧ End of the chapter “One who sold his field” — and of tractate Arakhin"]:::statement
+  S1 -->|by logic| Q1
+  Q1 -->|the verse says| A1
+  A1 -->|what is learned| S2
+  S2 -->|the Master said| Q2
+  Q2 -->|still necessary| A2
+  A2 -.->|comparable?| Q3
+  Q3 -->|rather| C1
+  C1 -->|end of tractate| E1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① מִנַּיִן לְכֹהֵן שֶׁהִקְדִּישׁ שְׂדֵה חֶרְמוֹ, שֶׁלֹּא יֹאמַר … תְּהֵא שֶׁלִּי"]:::statement
+  Q1{"② וְדִין הוּא: בְּשֶׁל אֲחֵרִים אֲנִי זוֹכֶה, בְּשֶׁל עַצְמִי לֹא כׇּל שֶׁכֵּן?"}:::question
+  A1["② תַּלְמוּד לוֹמַר … כִּשְׂדֵה הַחֵרֶם״"]:::answer
+  S2["③ הֲרֵי זֶה בָּא לְלַמֵּד וְנִמְצָא לָמֵד … וּמִתְחַלֶּקֶת לְאֶחָיו הַכֹּהֲנִים"]:::statement
+  Q2{"④ מִי דָּמֵי? הָתָם זוֹכֶה בְּעָלְמָא, הָכָא קָא שָׁקֵיל לֵיהּ"}:::question
+  A2["⑤ אָמַר רָמֵי בַּר חָמָא: אִיצְטְרִיךְ … ״וְאִישׁ אֶת קֳדָשָׁיו לוֹ יִהְיוּ״"]:::answer
+  Q3{"⑥ מִי דָּמֵי? קֳדָשָׁיו לָאו בִּרְשׁוּתוֹ, הָכָא בִּרְשׁוּתוֹ"}:::question
+  C1["⑦ אֶלָּא אָמַר רַב נַחְמָן: אִיצְטְרִיךְ … ״אֲחוּזָּתוֹ״ — אֲחוּזָּתוֹ אִין, חֶרְמוֹ לָא"]:::conclusion
+  E1["⑧ הֲדַרַן עֲלָךְ הַמּוֹכֵר שָׂדֵהוּ, וּסְלִיקָא לָהּ מַסֶּכֶת עֲרָכִין"]:::statement
+  S1 -->|ודין הוא| Q1
+  Q1 -->|תלמוד לומר| A1
+  A1 -->|מה למדנו| S2
+  S2 -->|אמר מר| Q2
+  Q2 -->|איצטריך| A2
+  A2 -.->|מי דמי| Q3
+  Q3 -->|אלא| C1
+  C1 -->|סיום המסכת| E1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">ערכין ל״ד א:ב׳ — Arakhin 34a:2</span></div>
+    <div class="orig">תָּנוּ רַבָּנַן: ״כִּשְׂדֵה הַחֵרֶם לַכֹּהֵן תִּהְיֶה אֲחֻזָּתוֹ״, מָה תַּלְמוּד לוֹמַר? מִנַּיִן לְכֹהֵן שֶׁהִקְדִּישׁ שְׂדֵה חֶרְמוֹ, שֶׁלֹּא יֹאמַר: הוֹאִיל וְיוֹצָא לַכֹּהֲנִים, וַהֲרֵי הִיא תַּחַת יָדִי — תְּהֵא שֶׁלִּי.</div>
+    <div class="trans" data-when="he">תנו רבנן: ״כשדה החרם לכהן תהיה אחוזתו״ — מה תלמוד לומר? מה שייכות יש לשדה חרם, שדה שניתנה לכהנים, לשדה אחוזה שהוקדשה ויוצאת לכהנים ביובל? מניין לכהן שהקדיש את שדה חרמו — שדה שקיבל כי אדם החרים אותה לכהנים — שלא יאמר: הואיל ושדה מוקדשת יוצאת לכהנים ביובל, והרי היא תחת ידי — תהא כולה שלי, ולא תתחלק לכהנים?</div>
+    <div class="trans" data-when="en">§ The Sages taught: The verse states, with regard to one who consecrated his ancestral field but failed to redeem it before the Jubilee Year: “But the field, when it goes out in the Jubilee, shall be holy unto the Lord, as a field dedicated; his ancestral field shall be for the priest” (Leviticus 27:21). What is the meaning when the verse states: “As a field dedicated”? The baraita explains: From where is it derived with regard to a priest who consecrated his dedicated field, i.e., a field that was dedicated to the priests by an Israelite, and the Jubilee Year arrived, that he may not say: Since a field that was consecrated by its owners and was not redeemed leaves to the possession of the priests in the Jubilee Year, and this field that I consecrated is already in my possession, it is therefore mine.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">ערכין ל״ד א:ג׳ — Arakhin 34a:3</span></div>
+    <div class="orig">וְדִין הוּא: בְּשֶׁל אֲחֵרִים אֲנִי זוֹכֶה, בְּשֶׁל עַצְמִי לֹא כׇּל שֶׁכֵּן? תַּלְמוּד לוֹמַר: ״וְהָיָה הַשָּׂדֶה בְּצֵאתוֹ בַיֹּבֵל קוֹדֶשׁ לַה׳ כִּשְׂדֵה הַחֵרֶם״.</div>
+    <div class="trans" data-when="he">ולכאורה דין הוא: בשדות של אחרים, שהקדישו, אני זוכה ביובל — בשדה שלי, שאני הקדשתי, לא כל שכן? תלמוד לומר: ״והיה השדה בצאתו ביובל קדש לה׳ כשדה החרם״.</div>
+    <div class="trans" data-when="en">The baraita continues: And this is the halakha despite the fact that the claim of the priest is based on logical inference: If I acquire the fields of others that were consecrated and not redeemed before the Jubilee Year, then with regard to my own property, should I not all the more so acquire it? Therefore, the verse states: “As a field dedicated, his ancestral field shall be for the priest,” which teaches that this is not the case.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">ערכין ל״ד א:ד׳ — Arakhin 34a:4</span></div>
+    <div class="orig">וְכִי מָה לָמַדְנוּ מִשְּׂדֵה הַחֵרֶם מֵעַתָּה? הֲרֵי זֶה בָּא לְלַמֵּד וְנִמְצָא לָמֵד, מַקִּישׁ שְׂדֵה חֶרְמוֹ לִשְׂדֵה אֲחוּזָּה שֶׁל יִשְׂרָאֵל: מָה שְׂדֵה אֲחוּזָּה שֶׁל יִשְׂרָאֵל יוֹצָא מִתַּחַת יָדוֹ וּמִתְחַלֶּקֶת לַכֹּהֲנִים, אַף שְׂדֵה חֶרְמוֹ יוֹצָא מִתַּחַת יָדוֹ וּמִתְחַלֶּקֶת לְאֶחָיו הַכֹּהֲנִים.</div>
+    <div class="trans" data-when="he">וכי מה למדנו משדה החרם מעתה? איננו לומדים דבר משדה החרם; לפי פשוטו הפסוק בא ללמד, ונמצא שהוא הנלמד: הוא מקיש את שדה חרמו של כהן לשדה אחוזה של ישראל — מה שדה אחוזה של ישראל יוצאת מתחת ידו ביובל ומתחלקת לכהנים, אף שדה חרמו של כהן, כשהקדישה — יוצאת מתחת ידו ומתחלקת לאחיו הכהנים, ואינו שומר את כולה לעצמו.</div>
+    <div class="trans" data-when="en">The baraita elaborates: But what have we learned about a consecrated ancestral field from a dedicated field from now? The Torah does not explicitly state the halakha with regard to dedicated fields. Rather, this case of a dedicated field came to teach a halakha with regard to an ancestral field, and it turns out that in addition it derives a halakha from that case, i.e., the verse juxtaposes the dedicated field of a priest to the ancestral field of an Israelite: Just as the ancestral field of an Israelite that was redeemed by a priest from the Temple treasury leaves from his possession at the arrival of the Jubilee Year and is divided among all the priests (see 25a), so too, the dedicated field of a priest that he consecrated leaves from his possession and is divided among his brothers, the priests, at the beginning of the Jubilee Year.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">ערכין ל״ד א:ה׳ — Arakhin 34a:5</span></div>
+    <div class="orig">אָמַר מָר: בְּשֶׁל אֲחֵרִים אֲנִי זוֹכֶה. מִי דָּמֵי? הָתָם זוֹכֶה בְּעָלְמָא, הָכָא קָא שָׁקֵיל לֵיהּ.</div>
+    <div class="trans" data-when="he">אמר מר: ״בשל אחרים אני זוכה״ — וכי דומים? שם — זוכה בעלמא, מקבל חלק בשדה שהקדיש אחר; כאן — נוטל את שדהו כולה לעצמו. איך אפשר בכלל להשוות?</div>
+    <div class="trans" data-when="en">The Gemara analyzes this baraita: The Master said: And this claim of the priest is based on logical inference: If I acquire the fields of others that were consecrated, then with regard to my own property, should I not acquire it all the more so? The Gemara asks: Are these cases comparable? There, with regard to an ancestral field that was consecrated and leaves to the possession of the priests, he merely acquires it as one of the priests, whereas here, with regard to a dedicated field that he consecrated, he seeks to take the entire field for himself. If so, there is no need for the verse to teach that the priest may not do so.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">ערכין ל״ד א:ו׳ — Arakhin 34a:6</span></div>
+    <div class="orig">אָמַר רָמֵי בַּר חָמָא: אִיצְטְרִיךְ, סָלְקָא דַּעְתָּךְ אָמֵינָא: הוֹאִיל וּכְתִיב ״וְאִישׁ אֶת קֳדָשָׁיו לוֹ יִהְיוּ״, הָא נָמֵי כִּי קֳדָשָׁיו דָּמְיָא.</div>
+    <div class="trans" data-when="he">אמר רמי בר חמא: נצרך הפסוק — היה עולה על דעתך לומר: הואיל וכתוב ״ואיש את קדשיו לו יהיו״ — כהן המביא קרבן משלו, כגון חטאת, זוכה בכל חלקי הכהונה לעצמו, ואינו צריך לתתם לכהנים שבמקדש — אף זו, שדה חרמו, כקדשיו היא, ואף שהקדישה תחזור כולה אליו ביובל; לכן הפסוק אומר שהיא ניתנת לכהנים.</div>
+    <div class="trans" data-when="en">Rami bar Ḥama said: Nevertheless, the verse was necessary, as it might enter your mind to say that since it is written: “And every man’s hallowed things shall be his” (Numbers 5:10), from which it is derived that a priest who brings an offering may sacrifice it and take for himself those portions intended for the priests and he is not required to give them to the members of the current priestly watch, perhaps this too, i.e., his dedicated field that he consecrated, is considered like his hallowed things, and he may take it for himself. Therefore, the verse serves to indicate that this is not the case.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">ערכין ל״ד א:ז׳ — Arakhin 34a:7</span></div>
+    <div class="orig">מִי דָּמֵי? קֳדָשָׁיו לָאו בִּרְשׁוּתוֹ, הָכָא בִּרְשׁוּתוֹ.</div>
+    <div class="trans" data-when="he">וכי דומים? קדשיו — אינם ברשותו: בגלל העבודה שהוא עובד, שולחן גבוה — כביכול הקדוש ברוך הוא — נותן לו את חלקו. כאן — השדה ברשותו, והוא בא ליטול אותה מן ההקדש בכוח, ולא עשה דבר בשבילה.</div>
+    <div class="trans" data-when="en">The Gemara asks: Are these cases comparable? His hallowed things, i.e., offerings brought by the priest, are not in his possession; rather, the priest receives the priestly portions from the table of the Most High, in exchange for performing the sacrificial rites. Here, the priest seeks to return the field to his possession.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">ערכין ל״ד א:ח׳ — Arakhin 34a:8</span></div>
+    <div class="orig">אֶלָּא אָמַר רַב נַחְמָן: אִיצְטְרִיךְ, סָלְקָא דַּעְתָּךְ אָמֵינָא: הוֹאִיל וּכְתִיב ״כִּי אֲחוּזַּת עוֹלָם הוּא לָהֶם״, הָא נָמֵי אֲחוּזָּתוֹ הִיא, קָא מַשְׁמַע לַן ״אֲחוּזָּתוֹ״ — אֲחוּזָּתוֹ אִין, חֶרְמוֹ לָא.</div>
+    <div class="trans" data-when="he">אלא אמר רב נחמן: נצרך — היה עולה על דעתך לומר: הואיל וכתוב ״כי אחוזת עולם הוא להם״ — בשדות הלויים שמחוץ לעריהם, שלעולם יכולים לגאול אותן — אף זו אחוזתו היא, וכשהקדישה תחזור אליו תמיד; קא משמע לן ״אחוזתו״ — אחוזתו כן, חרמו לא: שדה שהגיעה אליו בחרם אינה אחוזה, ואין הכהן מקבל אותה בחזרה ביובל, אלא היא מתחלקת לשאר הכהנים.</div>
+    <div class="trans" data-when="en">Rather, Rav Naḥman said: The verse was necessary, as it might enter your mind to say that since it is written with regard to the fields of Levites and priests: “For that is their perpetual possession” (Leviticus 25:34), from which it is derived that if a priest consecrated his ancestral field he may always redeem it, so too this dedicated field received by the priest is also considered his ancestral field, and if he consecrated it he may always redeem it. The juxtaposition of the dedicated field of a priest to the ancestral field of an Israelite teaches us that this is not the halakha, as the verse states: “His ancestral field shall be for the priest” (Leviticus 27:31). The verse teaches that with regard to the ancestral field of a priest that he inherited from his father, yes, it remains in the possession of that priest in perpetuity, but with regard to his dedicated field, it does not remain in his possession in perpetuity; rather, it is divided among the members of the priestly watch serving at the beginning of the Jubilee Year.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">ערכין ל״ד א:ט׳ — Arakhin 34a:9</span></div>
+    <div class="orig">הֲדַרַן עֲלָךְ הַמּוֹכֵר שָׂדֵהוּ, וּסְלִיקָא לָהּ מַסֶּכֶת עֲרָכִין.</div>
+    <div class="trans" data-when="he">הדרן עלך ״המוכר שדהו״ — סיום הפרק התשיעי, וסיום מסכת ערכין.</div>
+    <div class="trans" data-when="en">We will return to you, “One who sold his field”...</div>
+  </div>
+</section>
+
+  <footer>
+    <span data-when="he">נבנה ממקור ספריא (Sefaria) · מהדורת William Davidson · המפה היא סיכום לימודי ואינה תחליף ללימוד המקור</span>
+    <span data-when="en">Built from Sefaria · William Davidson Edition · this map is a study aid, not a substitute for the source</span>
+  </footer>
+</div>
+
+<button class="report-pill" type="button" data-feedback-path="/feedback"></button>
+<div class="report-modal" role="dialog" aria-modal="true">
+  <div class="report-dialog">
+    <button class="report-close" type="button" aria-label="close">×</button>
+    <iframe title="report a correction" src="about:blank"></iframe>
+  </div>
+</div>
+
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad:false, securityLevel:'loose', theme:'base',
+    themeVariables:{ fontFamily:'Frank Ruhl Libre, Heebo, serif', fontSize:'15px' },
+    flowchart:{ htmlLabels:true, useMaxWidth:true, curve:'basis', nodeSpacing:45, rankSpacing:55 }
+  });
+
+  const meta = (n) => document.querySelector('meta[name="' + n + '"]')?.content || '';
+  // page language defaults from the URL's trailing /he|/en leaf (ADR 0006), else he.
+  let pageLang = ((location.pathname.match(/\/(he|en)\/?$/i) || [])[1] || 'he').toLowerCase();
+
+  const LABELS = {
+    he:{ showOrig:'הצג ארמית (מקור) ⇄', showMeaning:'הצג עברית ⇄', report:'דווחו על טעות' },
+    en:{ showOrig:'Show Aramaic (source) ⇄', showMeaning:'Show English ⇄', report:'Report a correction' }
+  };
+
+  let _seq = 0;
+  async function renderChart(chart){
+    const view = chart.dataset.view || 'meaning';            // 'meaning' | 'original'
+    const lang = view === 'original' ? 'ar' : pageLang;
+    const holder = chart.querySelector('.src-' + lang) || chart.querySelector('.src-he');
+    const target = chart.querySelector('.mermaid-target');
+    if(!holder || !target) return;
+    try{
+      const { svg, bindFunctions } = await mermaid.render('mm' + (_seq++), holder.textContent.trim());
+      target.innerHTML = svg;
+      if(bindFunctions) bindFunctions(target);              // overview click→section links
+    }catch(e){
+      target.innerHTML = '<pre style="color:#b91c1c;direction:ltr;text-align:left">Mermaid error: ' + (e && e.message || e) + '</pre>';
+    }
+    target.style.direction = (lang === 'en') ? 'ltr' : 'rtl';
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn) btn.textContent = (view === 'original') ? LABELS[pageLang].showMeaning : LABELS[pageLang].showOrig;
+  }
+
+  function applyPageLang(){
+    // page language is path-driven (/he|/en) at load — no on-page switch.
+    document.documentElement.lang = pageLang;
+    document.documentElement.dir = (pageLang === 'he') ? 'rtl' : 'ltr';
+    document.body.dataset.lang = pageLang;
+    const rp = document.querySelector('.report-pill');
+    if(rp) rp.textContent = LABELS[pageLang].report;
+    for(const chart of document.querySelectorAll('.chart')) renderChart(chart);
+  }
+
+  // wire per-chart toggles (only charts that actually carry an Aramaic source)
+  for(const chart of document.querySelectorAll('.chart')){
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn && chart.querySelector('.src-ar')){
+      btn.addEventListener('click', () => {
+        chart.dataset.view = (chart.dataset.view === 'original') ? 'meaning' : 'original';
+        renderChart(chart);
+      });
+    } else if(btn){ btn.remove(); }   // e.g. the overview has no Aramaic original
+  }
+
+  // report-a-correction modal (iframe lazy-loaded; ref from metadata, lang = page lang;
+  // embed=1 signals the site to render /feedback in chrome-free embed mode for the modal)
+  const pill = document.querySelector('.report-pill');
+  const modal = document.querySelector('.report-modal');
+  if(pill && modal){
+    const frame = modal.querySelector('iframe');
+    const base = pill.dataset.feedbackPath || '/feedback';
+    const open = () => {
+      const ref = encodeURIComponent(meta('gemara-map:sefaria-ref'));
+      frame.src = base + '?ref=' + ref + '&lang=' + pageLang + '&embed=1';
+      modal.classList.add('open');
+    };
+    const close = () => { modal.classList.remove('open'); frame.src = 'about:blank'; };
+    pill.addEventListener('click', open);
+    modal.addEventListener('click', (e) => { if(e.target === modal) close(); });
+    modal.querySelector('.report-close')?.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape') close(); });
+  }
+
+  applyPageLang();
+</script>
+
+
+<style id="xref-crosslink-style">
+  /* Cross-link: shapes <-> their reference entries + mobile toggle visibility.
+     Behavior layered on the existing circled-numeral (①) <-> .num correspondence;
+     no authored-content change. */
+  section.sugya .chart .node,
+  section.sugya .chart .node * { cursor: pointer; }
+  section.sugya .quote > div:first-child { cursor: pointer; }
+  section.sugya .quote > div:first-child:hover .ref { text-decoration: underline; }
+  /* On touch devices the meaning<->original toggle should stay faint/translucent
+     (like the "report a correction" pill), not solid. The template bumps it to
+     full opacity on :hover/:focus — which a tap latches on mobile, leaving it
+     stuck opaque — so pin it transparent and neutralize that bump here. */
+  @media (hover: none) {
+    .chart .lang-toggle,
+    .chart .lang-toggle:hover,
+    .chart .lang-toggle:focus,
+    .chart .lang-toggle:focus-visible {
+      opacity: .55;
+      color: var(--ink-2);
+      border-color: var(--border);
+    }
+  }
+  @keyframes xref-cite-flash {
+    0%   { background: #fde68a; }
+    100% { background: transparent; }
+  }
+  .xref-flash-cite { animation: xref-cite-flash 1.3s ease-out; border-radius: 4px; }
+  @keyframes xref-node-flash {
+    0%, 100% { filter: none; }
+    35%      { filter: drop-shadow(0 0 0.5rem #d97706); }
+  }
+  .xref-flash-node { animation: xref-node-flash 1.2s ease-out; }
+  @media (prefers-reduced-motion: reduce) {
+    .xref-flash-cite, .xref-flash-node { animation: none; }
+  }
+</style>
+<script id="xref-crosslink">
+(function () {
+  // Circled numerals ①..⑳ (U+2460..U+2473) -> 1..20
+  var CIRCLED = {};
+  for (var i = 0; i < 20; i++) CIRCLED[String.fromCharCode(0x2460 + i)] = i + 1;
+
+  function numFromText(t) {
+    if (!t) return null;
+    for (var i = 0; i < t.length; i++) {
+      if (CIRCLED[t.charAt(i)] != null) return CIRCLED[t.charAt(i)];
+    }
+    return null;
+  }
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function scrollToEl(el) {
+    if (el) el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }
+  function flash(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.getBoundingClientRect();   // restart the animation
+    el.classList.add(cls);
+    setTimeout(function () { el.classList.remove(cls); }, 1400);
+  }
+  function nodeAncestor(chart, target) {
+    var el = target;
+    while (el && el !== chart) {
+      if (el.classList && el.classList.contains('node')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function findNode(chart, n) {
+    var ns = chart.querySelectorAll('.node');
+    for (var i = 0; i < ns.length; i++) {
+      if (numFromText(ns[i].textContent) === n) return ns[i];
+    }
+    return null;
+  }
+  function findQuote(sec, n) {
+    var qs = sec.querySelectorAll('.quote');
+    for (var i = 0; i < qs.length; i++) {
+      var b = qs[i].querySelector('.num');
+      if (b && parseInt(b.textContent, 10) === n) return qs[i];
+    }
+    return null;
+  }
+  function selectionInside(el) {
+    var s = window.getSelection && window.getSelection();
+    return !!(s && !s.isCollapsed && s.anchorNode && el.contains(s.anchorNode));
+  }
+  function isToggle(t) { return !!(t && t.closest && t.closest('.lang-toggle')); }
+
+  function wire(sec) {
+    var chart = sec.querySelector('.chart');
+    if (!chart || chart.getAttribute('data-xref') === '1') return;
+    chart.setAttribute('data-xref', '1');
+
+    // Shape -> citation. Delegated on the stable .chart container, so it
+    // survives the meaning<->original re-render with no re-binding. Pointer
+    // events + a tap test (ignore drags/scrolls) make it work for touch as
+    // well as mouse — plain `click` does not fire on SVG nodes in iOS Safari.
+    function go(node) {
+      if (!node) return;
+      var n = numFromText(node.textContent);
+      if (n == null) return;
+      var q = findQuote(sec, n);
+      if (q) { scrollToEl(q); flash(q, 'xref-flash-cite'); }
+    }
+    if (window.PointerEvent) {
+      var sx = 0, sy = 0, moved = false, downNode = null;
+      chart.addEventListener('pointerdown', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        downNode = nodeAncestor(chart, e.target);
+        sx = e.clientX; sy = e.clientY; moved = false;
+      }, true);
+      chart.addEventListener('pointermove', function (e) {
+        if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) moved = true;
+      }, true);
+      chart.addEventListener('pointerup', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        var up = nodeAncestor(chart, e.target);
+        if (!moved && up && up === downNode) go(up);
+        downNode = null;
+      }, true);
+      chart.addEventListener('pointercancel', function () { downNode = null; });
+    } else {
+      chart.addEventListener('click', function (e) {
+        if (isToggle(e.target)) return;
+        go(nodeAncestor(chart, e.target));
+      });
+    }
+
+    // Citation head line (number badge + ref) -> its shape. Delegated on the
+    // section; body text (orig/translation) stays selectable. `click` is fine
+    // here — the head line is ordinary HTML, which taps fine on mobile.
+    sec.addEventListener('click', function (e) {
+      var quote = e.target.closest && e.target.closest('.quote');
+      if (!quote) return;
+      var head = quote.firstElementChild;
+      if (!head || !head.contains(e.target)) return;   // clicked the body text
+      if (selectionInside(head)) return;
+      var b = head.querySelector('.num');
+      if (!b) return;
+      var n = parseInt(b.textContent, 10);
+      if (isNaN(n)) return;
+      var node = findNode(chart, n);
+      if (node) { scrollToEl(node); flash(node, 'xref-flash-node'); }
+    });
+  }
+
+  function start() {
+    var secs = document.querySelectorAll('section.sugya');
+    for (var i = 0; i < secs.length; i++) wire(secs[i]);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
+</script>
+
+</body>
+</html>
