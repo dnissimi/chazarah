@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<!--
+  gemara-map template — bilingual (HE⇄EN), site-aligned, self-describing.
+  Fill the placeholders and write the result as one self-contained .html file
+  that serves both /he and /en (ADR 0006: client JS defaults from the URL leaf).
+
+  TWO orthogonal toggles:
+   - page HE⇄EN (whole page): the authored layer — node "meaning" labels, the
+     citation translation column, and all chrome. Default from the URL's trailing
+     /he|/en (fallback he); also flips <html lang>/dir.
+   - per-chart meaning⇄original: flips that chart's node labels to the VERBATIM
+     Aramaic original (available on both language pages).
+  ⇒ each sugya chart carries THREE graph sources: src-he, src-en, src-ar.
+
+  Placeholders:
+    META          -> the gemara-map: <meta> block + <meta name="description"> (he blurb).
+    TITLE         -> structural <title> (Hebrew).
+    TITLE_HE / TITLE_EN, SUBTITLE_HE / SUBTITLE_EN, TAKEAWAY_HE / TAKEAWAY_EN.
+    OVERVIEW      -> overview <section> (src-he + src-en, no toggle) or "" for a single sugya.
+    SECTIONS      -> one sugya section per sugya (see SKILL.md for the shape).
+    FEEDBACK      -> the report-a-correction pill+modal markup, or "" when no feedback_path.
+  (All written WITHOUT the double-brace tokens in this comment on purpose, so a
+  global string-replace won't match here. The live tokens appear once below.)
+-->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מפת הסוגיא — תמורה ד׳</title>
+<meta name="description" content="המקדים תרומה לביכורים עובר על ״לא תאחר״. האם הוא לוקה? לרבי אלעזר כן, ולרבי יוסי ברבי חנינא לא — כי זהו לאו שניתק לעשה: התורה נותנת עשה שמתקן אותו. אביי מקשה מתמורה, שלוקים עליה — אבל שם יש שני לאווים, ועשה אחד אינו עוקר שניים; ומכוהן שאנס וגירש, שלוקה — אבל בכוהנים יש קדושה יתרה. ובהותרת קרבן פסח נחלקו תנאים למה אין לוקים: לרבי יהודה משום שניתק לעשה, ולרבי יעקב משום שאין בו מעשה.">
+<meta name="gemara-map:corpus" content="talmud">
+<meta name="gemara-map:book" content="temurah">
+<meta name="gemara-map:location" content="4">
+<meta name="gemara-map:sefaria-ref" content="Temurah 4">
+<meta name="gemara-map:topic-he" content="לאו שניתק לעשה">
+<meta name="gemara-map:topic-en" content="A prohibition transferred to a positive command">
+<meta name="gemara-map:title-he" content="מפת הסוגיא — תמורה ד׳">
+<meta name="gemara-map:title-en" content="Sugya map — Temurah 4">
+<meta name="gemara-map:blurb-he" content="המקדים תרומה לביכורים עובר על ״לא תאחר״. האם הוא לוקה? לרבי אלעזר כן, ולרבי יוסי ברבי חנינא לא — כי זהו לאו שניתק לעשה: התורה נותנת עשה שמתקן אותו. אביי מקשה מתמורה, שלוקים עליה — אבל שם יש שני לאווים, ועשה אחד אינו עוקר שניים; ומכוהן שאנס וגירש, שלוקה — אבל בכוהנים יש קדושה יתרה. ובהותרת קרבן פסח נחלקו תנאים למה אין לוקים: לרבי יהודה משום שניתק לעשה, ולרבי יעקב משום שאין בו מעשה.">
+<meta name="gemara-map:blurb-en" content="One who puts terumah before bikkurim violates “do not delay.” Does he get lashes? R. Elazar says yes, R. Yosei son of R. Chanina says no — because it is a prohibition transferred to a positive command: the Torah gives a mitzvah that fixes it. Abaye objects from temurah, which does carry lashes — but it has two prohibitions, and one positive command does not uproot two; and from a kohen who violated a woman and divorced her, who gets lashes — but kohanim have extra holiness. And for leaving over the Pesach offering, tannaim dispute why there are no lashes: for R. Yehuda because of the positive command, for R. Yaakov because there is no action.">
+<meta name="gemara-map:sugya-count" content="3">
+<meta name="gemara-map:languages" content="he,en">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=David+Libre:wght@400;500;700&family=Frank+Ruhl+Libre:wght@400;500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* bone palette — aligned to the Chazarah site (src/styles/global.css) */
+    --bg:#f1ece2; --ink:#1c1815; --ink-2:#574f48; --muted:#8a8278;
+    --card:#f8f3e8; --border:#e3dccd;
+    --accent:#2a3a6b; --accent-soft:#3d4f7e;   /* structural chrome only */
+    /* functional node colors — carry meaning, match the legend; do NOT site-align */
+    --mishnah:#fde68a;  --mishnah-line:#b45309;
+    --statement:#e0e7ff;--statement-line:#3730a3;
+    --question:#fecaca; --question-line:#b91c1c;
+    --answer:#bbf7d0;   --answer-line:#15803d;
+    --proof:#ddd6fe;    --proof-line:#6d28d9;
+    --conclusion:#fef08a;--conclusion-line:#a16207;
+    --font-display:'David Libre',Georgia,serif;       /* h1 only (dominant header) */
+    --font-serif:'Frank Ruhl Libre',Georgia,serif;    /* reading content + h2/h3 */
+    --font-body:'Heebo','Segoe UI',Arial,sans-serif;  /* UI/body */
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--font-body); line-height:1.7}
+  body[data-lang="he"]{direction:rtl} body[data-lang="en"]{direction:ltr}
+  /* bilingual chrome: show only the active language */
+  [data-when]{display:none}
+  body[data-lang="he"] [data-when="he"]{display:revert}
+  body[data-lang="en"] [data-when="en"]{display:revert}
+
+  .wrap{max-width:1040px; margin:0 auto; padding:28px 20px 110px}
+  header{text-align:center; margin-bottom:18px}
+  h1{font-family:var(--font-display); font-size:2rem; margin:0 0 6px; color:var(--ink)}
+  .subtitle{color:var(--muted); font-size:.95rem}
+  .takeaway{background:#fffdf6; border:1px solid var(--accent-soft); border-radius:12px; padding:14px 18px; margin:18px 0; font-size:1.05rem}
+  .takeaway b{font-family:var(--font-serif)}
+  .legend{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:16px 0 24px; font-size:.85rem}
+  .legend span.chip{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; border:1px solid var(--border); background:var(--card)}
+  .swatch{width:13px; height:13px; border-radius:3px; display:inline-block}
+  .chart{position:relative; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; overflow-x:auto; box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .mermaid-target{display:flex; justify-content:center; min-height:40px}
+  /* Hebrew and Aramaic charts run right to left: the rtl-flip script below mirrors the
+     drawing and flips each label back. */
+  .mermaid-target svg.rtl-flip{transform:scaleX(-1)}
+  .chart .nodeLabel,.chart .edgeLabel{font-family:var(--font-serif) !important}
+  /* per-chart Aramaic toggle — low-contrast until hover, like .report-pill */
+  .lang-toggle{position:absolute; top:10px; inset-inline-start:10px; z-index:2; cursor:pointer; font-family:var(--font-body); font-size:.72rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:3px 10px; opacity:.4; transition:opacity .15s ease, color .15s ease, border-color .15s ease}
+  .lang-toggle:hover, .lang-toggle:focus-visible{opacity:1; color:var(--accent); border-color:var(--accent); outline:none}
+  .overview h2{text-align:center}
+  section.sugya{margin-top:34px; padding-top:6px}
+  section.sugya h2{font-family:var(--font-serif); margin:0 0 4px; border-bottom:2px solid var(--border); padding-bottom:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .badge{background:var(--accent); color:#fff; font-size:.8rem; font-weight:700; border-radius:999px; padding:2px 12px}
+  section.sugya h2 .ref{margin-inline-start:auto; color:var(--muted); font-size:.8rem; font-weight:400}
+  .lead{color:var(--ink-2); margin:8px 0 14px}
+  h2,h3{font-family:var(--font-serif)}
+  h3{color:var(--muted); margin:18px 0 10px; font-size:1rem}
+  .quote{background:var(--card); border:1px solid var(--border); border-inline-start:5px solid var(--accent); border-radius:10px; padding:12px 16px; margin:0 0 12px}
+  .quote .num{display:inline-block; min-width:1.7em; height:1.7em; line-height:1.7em; text-align:center; background:var(--accent); color:#fff; border-radius:50%; font-weight:700; font-size:.85rem; margin-inline-end:8px}
+  .quote .ref{color:var(--muted); font-size:.8rem}
+  .quote .orig{font-family:var(--font-serif); font-size:1.15rem; margin:6px 0 6px; direction:rtl; text-align:right}
+  .quote .trans{color:var(--ink-2)}
+  .quote .trans[data-when="he"]{direction:rtl; text-align:right}
+  .quote .trans[data-when="en"]{direction:ltr; text-align:left}
+  .quote .trans[data-when="he"]:before{content:"תרגום: "; color:var(--muted); font-weight:500}
+  .quote .trans[data-when="en"]:before{content:"Davidson (Sefaria): "; color:var(--muted); font-weight:500}
+  footer{text-align:center; color:var(--muted); font-size:.8rem; margin-top:44px}
+
+  /* report-a-correction affordance */
+  .report-pill{position:fixed; bottom:16px; inset-inline-end:16px; z-index:20; cursor:pointer; font-family:var(--font-body); font-size:.82rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:8px 16px; box-shadow:0 2px 6px rgba(0,0,0,.08); opacity:.55; transition:opacity .15s}
+  .report-pill:hover{opacity:1; border-color:var(--accent)}
+  .report-modal{position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:rgba(28,24,21,.45)}
+  .report-modal.open{display:flex}
+  .report-dialog{position:relative; width:min(680px,94vw); height:min(720px,90vh); background:var(--card); border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.3); overflow:hidden}
+  .report-dialog iframe{width:100%; height:100%; border:0}
+  .report-close{position:absolute; top:8px; inset-inline-end:10px; z-index:2; cursor:pointer; font-size:1.4rem; line-height:1; border:0; background:transparent; color:var(--ink-2)}
+</style>
+<script id="rtl-flip">
+/* Mirror Hebrew/Aramaic charts once drawn: flip the <svg> (CSS class) and flip each
+   label back by wrapping its <foreignObject> in an SVG <g> transform. CSS transforms on
+   SVG content are unreliable on iOS Safari, so the label flip uses SVG attributes. */
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  function mirrored(target) {
+    var chart = target.closest('.chart');
+    return document.body.getAttribute('data-lang') === 'he' || (chart && chart.getAttribute('data-view') === 'original');
+  }
+  function flip(svg) {
+    svg.setAttribute('data-rtl-done', '1');
+    var target = svg.closest('.mermaid-target');
+    if (!target || !mirrored(target)) return;
+    var fos = svg.querySelectorAll('foreignObject');
+    for (var i = 0; i < fos.length; i++) {
+      var fo = fos[i];
+      var x = parseFloat(fo.getAttribute('x')) || 0;
+      var w = parseFloat(fo.getAttribute('width')) || 0;
+      if (!w) continue;
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('transform', 'translate(' + (2 * x + w) + ',0) scale(-1,1)');
+      fo.parentNode.insertBefore(g, fo);
+      g.appendChild(fo);
+    }
+    svg.classList.add('rtl-flip');
+  }
+  function scan() {
+    var svgs = document.querySelectorAll('.mermaid-target > svg:not([data-rtl-done])');
+    for (var i = 0; i < svgs.length; i++) flip(svgs[i]);
+  }
+  new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
+<style id="sources-collapse-css">
+/* Collapsible "Sources & translation" (closed by default; a chart-node tap opens it).
+   Same snippet the site wrapper injects (src/lib/sources-collapse.ts): keep identical. */
+details.sources > summary{list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+details.sources > summary::-webkit-details-marker{display:none}
+details.sources > summary h3{display:flex;align-items:center;gap:8px}
+details.sources > summary h3::before{content:'';flex:none;width:.42em;height:.42em;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+html[dir="rtl"] details.sources > summary h3::before{transform:rotate(135deg)}
+details.sources[open] > summary h3::before,html[dir="rtl"] details.sources[open] > summary h3::before{transform:rotate(45deg)}
+details.sources > summary h3 .sources-count{font-weight:400;opacity:.7}
+details.sources > summary:hover h3{color:var(--ink,inherit)}
+@media (prefers-reduced-motion: reduce){details.sources > summary h3::before{transition:none}}
+</style>
+<script id="sources-collapse">
+(function () {
+  function nodeOf(el, stop) {
+    while (el && el !== stop) {
+      if (el.classList && el.classList.contains('node')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function collapse(sec) {
+    if (sec.getAttribute('data-sources-done')) return;
+    sec.setAttribute('data-sources-done', '1');
+    var h3 = null;
+    for (var c = sec.firstElementChild; c; c = c.nextElementSibling) {
+      if (c.tagName === 'H3' && c.nextElementSibling && c.nextElementSibling.classList.contains('quote')) { h3 = c; break; }
+    }
+    if (!h3) return;
+    var det = document.createElement('details');
+    det.className = 'sources';
+    var sum = document.createElement('summary');
+    det.appendChild(sum);
+    sec.insertBefore(det, h3);
+    sum.appendChild(h3);
+    var n = 0;
+    while (det.nextSibling) {
+      var s = det.nextSibling;
+      if (s.nodeType === 1 && s.classList.contains('quote')) n++;
+      det.appendChild(s);
+    }
+    var cnt = document.createElement('span');
+    cnt.className = 'sources-count';
+    cnt.textContent = '(' + n + ')';
+    h3.appendChild(cnt);
+    var chart = sec.querySelector('.chart');
+    if (!chart) return;
+    var sx = 0, sy = 0;
+    function down(e) { sx = e.clientX; sy = e.clientY; }
+    function up(e) {
+      if (e.target.closest && e.target.closest('.lang-toggle')) return;
+      if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) return;
+      if (chart.contains(e.target) && nodeOf(e.target, chart)) det.open = true;
+    }
+    if (window.PointerEvent) {
+      sec.addEventListener('pointerdown', down, true);
+      sec.addEventListener('pointerup', up, true);
+    } else {
+      sec.addEventListener('mousedown', down, true);
+      sec.addEventListener('click', up, true);
+    }
+  }
+  function start() {
+    var secs = document.querySelectorAll('section.sugya');
+    for (var i = 0; i < secs.length; i++) collapse(secs[i]);
+  }
+  window.addEventListener('beforeprint', function () {
+    var ds = document.querySelectorAll('details.sources');
+    for (var i = 0; i < ds.length; i++) ds[i].open = true;
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+</head>
+<body data-lang="he">
+
+<div class="wrap">
+  <header>
+    <h1><span data-when="he">מפת הסוגיא — תמורה ד׳</span><span data-when="en">Sugya map — Temurah 4</span></h1>
+    <div class="subtitle"><span data-when="he">תמורה ד׳ א:ג׳-ד׳ ב:י״ג · Temurah 4a:3-4b:13</span><span data-when="en">Temurah 4a:3-4b:13 · תמורה ד׳ א:ג׳-ד׳ ב:י״ג</span></div>
+  </header>
+
+  <div class="takeaway">
+    <span data-when="he"><b>שורה תחתונה:</b> המקדים תרומה לביכורים עובר על ״לא תאחר״. האם הוא לוקה? לרבי אלעזר כן, ולרבי יוסי ברבי חנינא לא — כי זהו לאו שניתק לעשה: התורה נותנת עשה שמתקן אותו. אביי מקשה מתמורה, שלוקים עליה — אבל שם יש שני לאווים, ועשה אחד אינו עוקר שניים; ומכוהן שאנס וגירש, שלוקה — אבל בכוהנים יש קדושה יתרה. ובהותרת קרבן פסח נחלקו תנאים למה אין לוקים: לרבי יהודה משום שניתק לעשה, ולרבי יעקב משום שאין בו מעשה.</span>
+    <span data-when="en"><b>Bottom line:</b> One who puts terumah before bikkurim violates “do not delay.” Does he get lashes? R. Elazar says yes, R. Yosei son of R. Chanina says no — because it is a prohibition transferred to a positive command: the Torah gives a mitzvah that fixes it. Abaye objects from temurah, which does carry lashes — but it has two prohibitions, and one positive command does not uproot two; and from a kohen who violated a woman and divorced her, who gets lashes — but kohanim have extra holiness. And for leaving over the Pesach offering, tannaim dispute why there are no lashes: for R. Yehuda because of the positive command, for R. Yaakov because there is no action.</span>
+  </div>
+
+  <div class="legend">
+    <span class="chip"><i class="swatch" style="background:var(--mishnah)"></i><span data-when="he">משנה</span><span data-when="en">Mishnah</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--statement)"></i><span data-when="he">מימרא / דעה</span><span data-when="en">Statement</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--question)"></i><span data-when="he">קושיא / מיתיבי</span><span data-when="en">Question / objection</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--answer)"></i><span data-when="he">תירוץ / יישוב</span><span data-when="en">Answer</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--proof)"></i><span data-when="he">ראיה / תא שמע</span><span data-when="en">Proof</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--conclusion)"></i><span data-when="he">מסקנה</span><span data-when="en">Conclusion</span></span>
+  </div>
+
+  <section class="overview">
+  <h2><span data-when="he">מפת־על — סדר הסוגיות</span><span data-when="en">Overview — the sugyot in order</span></h2>
+  <div class="chart">
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  O1["1 · המקדים תרומה לביכורים — לוקה או לא?<br/>4a:3-4b:3"]:::statement
+  O2["2 · לאו שניתק לעשה: ממיר, אונס וכוהנים<br/>4b:4-8"]:::statement
+  O3["3 · מחלוקת תנאים: הותרת קרבן פסח<br/>4b:9-13"]:::statement
+  O1 --> O2
+  O2 --> O3
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  O1["1 · Terumah before bikkurim — lashes or not?<br/>4a:3-4b:3"]:::statement
+  O2["2 · Transferred to a positive command: temurah, the rapist, kohanim<br/>4b:4-8"]:::statement
+  O3["3 · A dispute of tannaim: leaving over the Pesach<br/>4b:9-13"]:::statement
+  O1 --> O2
+  O2 --> O3
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+    </script>
+  </div>
+</section>
+
+  <section class="sugya" id="sugya-1">
+  <h2><span class="badge"><span data-when="he">סוגיה 1</span><span data-when="en">Sugya 1</span></span>
+      <span data-when="he">המקדים תרומה לביכורים — לוקה או לא?</span><span data-when="en">Terumah before bikkurim — lashes or not?</span>
+      <span class="ref">Temurah 4a:3-4b:3</span></h2>
+  <div class="lead"><span data-when="he">הברייתא מהדף הקודם אמרה שאין לוקים על לאו שאין בו מעשה, חוץ משלושה, וסיימה: ״משום רבי יוסי ברבי חנינא אמרו: אף המקדים תרומה לביכורים״. מי שהפריש תרומה לפני הביכורים עבר על ״מלאתך ודמעך לא תאחר״. תחילה נראה שלדעתו הוא לוקה. אבל נחלקו בזה רבי אלעזר ורבי יוסי ברבי חנינא, וממשנה על שתי כלכלות מוכח שרבי אלעזר הוא שאמר לוקה — ואז רבי יוסי ברבי חנינא סותר את עצמו! אלא שהבנו את הברייתא לא נכון: הוא מוסיף על הפטור — אף המקדים תרומה לביכורים אינו לוקה. ולמה לא, הרי כמו בתמורה דיבורו עשה מעשה? כי זה לאו שניתק לעשה: התורה נותנת מצוות עשה שמתקנת אותו.</span><span data-when="en">The baraita on the previous daf said that there are no lashes for a prohibition without an action, except for three, and ended: “In the name of R. Yosei son of R. Chanina they said: also one who puts terumah before bikkurim.” One who separates terumah before bikkurim violates “you shall not delay your fullness and your terumah.” At first it seems he holds there are lashes. But R. Elazar and R. Yosei son of R. Chanina dispute this, and a mishnah about two baskets shows that R. Elazar is the one who says lashes — so R. Yosei son of R. Chanina contradicts himself! Rather, we misread the baraita: he is adding to the exemption — also one who puts terumah before bikkurim gets no lashes. And why not, when, as with temurah, his speech did an action? Because it is a prohibition transferred to a positive command: the Torah gives a mitzvah that fixes it.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① ר׳ יוסי ברבי חנינא: אף המקדים תרומה לביכורים"]:::statement
+  P1["① ״מלאתך ודמעך לא תאחר״ — ביכורים, ואחריהם תרומה"]:::proof
+  S2["② מחלוקת ר׳ אלעזר ור׳ יוסי ברבי חנינא: לוקה או לא"]:::statement
+  A1["② נסיק: ר׳ יוסי ברבי חנינא אמר לוקה"]:::answer
+  Q1{"③ להפך — ר׳ אלעזר אמר לוקה!"}:::question
+  P2["③ משנה: שני סלי טבל, ״מעשר של זו בזו״ — הראשון מעושר"]:::proof
+  P3["④ זה אחר זה — רק הראשון; בבת אחת — שניהם"]:::proof
+  P4["⑤ ר׳ אלעזר: לוקה — הקדים מעשר שני לראשון"]:::proof
+  Q2{"⑥ אם כן, ר׳ יוסי ברבי חנינא סותר את עצמו!"}:::question
+  A2["⑦ לא — הבנו את דבריו לא נכון"]:::answer
+  A3["⑧ הוא מוסיף על הפטור: גם זה אינו לוקה"]:::answer
+  Q3{"⑨ ולמה לא, כמו ממיר — דיבורו עשה מעשה?"}:::question
+  C1["⑩ ר׳ אבין: לאו שניתק לעשה — ״תרימו״ מתקן אותו"]:::conclusion
+  S1 -->|מאי טעמא| P1
+  P1 -->|איתמר| S2
+  S2 -->|מי אמר מה?| A1
+  A1 -.->|אדרבה| Q1
+  Q1 -->|דתנן| P2
+  P2 -->|המשך המשנה| P3
+  P3 -->|ואיתמר| P4
+  P4 -->|קושיא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|הכי קאמר| A3
+  A3 -->|מאי שנא| Q3
+  Q3 -->|תירוץ| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① R. Yosei son of R. Chanina: also terumah before bikkurim"]:::statement
+  P1["① “Your fullness and your terumah do not delay” — bikkurim, then terumah"]:::proof
+  S2["② R. Elazar and R. Yosei son of R. Chanina dispute: lashes or not"]:::statement
+  A1["② Conclude: R. Yosei son of R. Chanina says lashes"]:::answer
+  Q1{"③ The opposite — R. Elazar says lashes!"}:::question
+  P2["③ Mishnah: two untithed baskets, “this one’s tithe in that” — the first is tithed"]:::proof
+  P3["④ One after the other — only the first; both at once — both"]:::proof
+  P4["⑤ R. Elazar: lashes — he put second tithe before first"]:::proof
+  Q2{"⑥ Then R. Yosei son of R. Chanina contradicts himself!"}:::question
+  A2["⑦ No — we misread his words"]:::answer
+  A3["⑧ He adds to the exemption: he too gets no lashes"]:::answer
+  Q3{"⑨ Why not, like temurah — his speech did an action?"}:::question
+  C1["⑩ R. Avin: it is transferred to a positive command — “you shall separate” fixes it"]:::conclusion
+  S1 -->|why?| P1
+  P1 -->|it was stated| S2
+  S2 -->|who said which?| A1
+  A1 -.->|the opposite| Q1
+  Q1 -->|as we learned| P2
+  P2 -->|mishnah continues| P3
+  P3 -->|and it was stated| P4
+  P4 -->|question| Q2
+  Q2 -->|answer| A2
+  A2 -->|this is what it says| A3
+  A3 -->|what is different?| Q3
+  Q3 -->|answer| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① אַף הַמַּקְדִּים תְּרוּמָה לְבִיכּוּרִים"]:::statement
+  P1["① ״מְלֵאָה״ אֵלּוּ בִּיכּוּרִים, ״וְדִמְעֲךָ״ אֵלּוּ תְּרוּמָה, וְאָמְרַתְּ ״לֹא תְאַחֵר״"]:::proof
+  S2["② רַבִּי אֶלְעָזָר וְרַבִּי יוֹסֵי בְּרַבִּי חֲנִינָא, חַד אָמַר: לוֹקֶה, וְחַד אָמַר: אֵינוֹ לוֹקֶה"]:::statement
+  A1["② תִּסְתַּיֵּים דְּרַבִּי יוֹסֵי בְּרַבִּי חֲנִינָא הוּא דְּאָמַר לוֹקֶה"]:::answer
+  Q1{"③ אַדְּרַבָּה, תִּסְתַּיֵּים דְּרַבִּי אֶלְעָזָר הוּא דְּאָמַר לוֹקֶה"}:::question
+  P2["③ שְׁתֵּי כַּלְכַּלּוֹת שֶׁל טֶבֶל, וְאָמַר: ״מַעֲשֵׂר שֶׁל זוֹ בָּזוֹ״ — הָרִאשׁוֹנָה מְעוּשֶּׂרֶת"]:::proof
+  P3["④ הָרִאשׁוֹנָה מְעוּשֶּׂרֶת, וְהַשְּׁנִיָּה אֵינָהּ מְעוּשֶּׂרֶת … קְרָא אֶת הַשֵּׁם"]:::proof
+  P4["⑤ רַבִּי אֶלְעָזָר אָמַר: לוֹקֶה, מִפְּנֵי שֶׁהִקְדִּים מַעֲשֵׂר שֵׁנִי שֶׁבָּהּ לְמַעֲשֵׂר רִאשׁוֹן שֶׁבַּחֲבֶירְתָּהּ"]:::proof
+  Q2{"⑥ לֵימָא קַשְׁיָא דְּרַבִּי יוֹסֵי בְּרַבִּי חֲנִינָא אַדְּרַבִּי יוֹסֵי בְּרַבִּי חֲנִינָא!"}:::question
+  A2["⑦ לָא, רַבִּי יוֹסֵי בְּרַבִּי חֲנִינָא"]:::answer
+  A3["⑧ אַפְּטוּרָא קָאֵי … לָאו שֶׁאֵין בּוֹ מַעֲשֶׂה אֵין לוֹקִין עָלָיו"]:::answer
+  Q3{"⑨ מַקְדִּים תְּרוּמָה לְבִיכּוּרִים נָמֵי לִילְקֵי, מִשּׁוּם דִּבְדִיבּוּרוֹ עָשָׂה מַעֲשֶׂה!"}:::question
+  C1["⑩ שָׁאנֵי הָתָם, דְּלָאו שֶׁנִּיתָּק לַעֲשֵׂה הוּא, דִּכְתִיב: ״מִכֹּל מַעְשְׂרוֹתֵיכֶם תָּרִימוּ״"]:::conclusion
+  S1 -->|מאי טעמא| P1
+  P1 -->|איתמר| S2
+  S2 -->|מי אמר מה?| A1
+  A1 -.->|אדרבה| Q1
+  Q1 -->|דתנן| P2
+  P2 -->|המשך המשנה| P3
+  P3 -->|ואיתמר| P4
+  P4 -->|קושיא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|הכי קאמר| A3
+  A3 -->|מאי שנא| Q3
+  Q3 -->|תירוץ| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">תמורה ד׳ א:ג׳ — Temurah 4a:3</span></div>
+    <div class="orig">מִשּׁוּם רַבִּי יוֹסֵי בְּרַבִּי חֲנִינָא אָמְרוּ: אַף הַמַּקְדִּים תְּרוּמָה לְבִיכּוּרִים. מַאי טַעְמָא דְּרַבִּי יוֹסֵי בְּרַבִּי חֲנִינָא? אָמַר קְרָא: ״מְלֵאָתְךָ וְדִמְעֲךָ לֹא תְאַחֵר״ — ״מְלֵאָה״ אֵלּוּ בִּיכּוּרִים, ״וְדִמְעֲךָ״ אֵלּוּ תְּרוּמָה, וְאָמְרַתְּ ״לֹא תְאַחֵר״.</div>
+    <div class="trans" data-when="he">משום רבי יוסי ברבי חנינא אמרו: אף המקדים תרומה לביכורים — מי שהפריש תרומה לפני הביכורים. מה טעמו? אמר הפסוק: ״מלאתך ודמעך לא תאחר״. ״מלאה״ — אלו הביכורים, שחיובם חל כשהפרי מתמלא ומבשיל; ״ודמעך״ — זו התרומה, שתערובת תרומה וחולין נקראת ״מדומע״. ואמרת ״לא תאחר״ — והרי זה לאו.</div>
+    <div class="trans" data-when="en">§ It was stated (3a): They said in the name of Rabbi Yosei, son of Rabbi Ḥanina: Also one who separates teruma prior to the separation of the first fruits is liable to be flogged. The Gemara explains: What is the reason for the prohibition mentioned by Rabbi Yosei, son of Rabbi Ḥanina? The verse states: “You shall not delay to offer of the fullness of your harvest and the outflow of your presses” (Exodus 22:28). When the verse states: The fullness of the harvest, these are the first fruits; and when the verse states: “And the outflow of your presses,” this is teruma. And the verse says: “You shall not delay,” i.e., do not delay the separation of the first fruits by separating teruma beforehand.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">תמורה ד׳ א:ד׳ — Temurah 4a:4</span></div>
+    <div class="orig">אִיתְּמַר: הִקְדִּים תְּרוּמָה לְבִיכּוּרִים, רַבִּי אֶלְעָזָר וְרַבִּי יוֹסֵי בְּרַבִּי חֲנִינָא, חַד אָמַר: לוֹקֶה, וְחַד אָמַר: אֵינוֹ לוֹקֶה. תִּסְתַּיֵּים דְּרַבִּי יוֹסֵי בְּרַבִּי חֲנִינָא הוּא דְּאָמַר לוֹקֶה, מִדְּאָמַר רַבִּי יוֹסֵי בְּרַבִּי חֲנִינָא: אַף הַמַּקְדִּים תְּרוּמָה לְבִיכּוּרִים לוֹקֶה.</div>
+    <div class="trans" data-when="he">נאמר: מי שהקדים תרומה לביכורים — נחלקו רבי אלעזר ורבי יוסי ברבי חנינא: אחד אמר שהוא לוקה, ואחד אמר שאינו לוקה. נסיק שרבי יוסי ברבי חנינא הוא שאמר לוקה, שהרי אמר: אף המקדים תרומה לביכורים לוקה.</div>
+    <div class="trans" data-when="en">It was stated: If one separated teruma prior to the separation of the first fruits, Rabbi Elazar and Rabbi Yosei, son of Rabbi Ḥanina, disagreed. One said that he is flogged, and one said that he is not flogged. The Gemara suggests: It may be concluded that it is Rabbi Yosei, son of Rabbi Ḥanina, who said that he is flogged, from the fact that Rabbi Yosei, son of Rabbi Ḥanina, said earlier: Also one who separates teruma prior to the separation of the first fruits is flogged.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">תמורה ד׳ א:ה׳ — Temurah 4a:5</span></div>
+    <div class="orig">אַדְּרַבָּה, תִּסְתַּיֵּים דְּרַבִּי אֶלְעָזָר הוּא דְּאָמַר לוֹקֶה, דִּתְנַן: הָיוּ לְפָנָיו שְׁתֵּי כַּלְכַּלּוֹת שֶׁל טֶבֶל, וְאָמַר: ״מַעֲשֵׂר שֶׁל זוֹ בָּזוֹ״ — הָרִאשׁוֹנָה מְעוּשֶּׂרֶת.</div>
+    <div class="trans" data-when="he">להפך, נסיק שרבי אלעזר הוא שאמר לוקה! ששנינו במשנה — שעוסקת במעשר ראשון ושני, אבל זה אותו רעיון של הפרשה שלא כסדר: היו לפניו שתי כלכלות, סלים, של טבל, ואמר ״מעשר של זו בזו״ — הראשונה מעושרת.</div>
+    <div class="trans" data-when="en">The Gemara suggests: On the contrary, it may be concluded that it is Rabbi Elazar who said that he is flogged, as we learned in a mishna (Demai 7:6): If two baskets of untithed produce were before someone, and he said: The tithe of this basket is in that basket, then the produce of the first basket is thereby tithed. And when he separates sufficient tithe from the second basket to exempt both baskets, the produce of the second basket will be considered tithed as well.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">תמורה ד׳ א:ו׳ — Temurah 4a:6</span></div>
+    <div class="orig">״שֶׁל זוֹ בָּזוֹ וְשֶׁל זוֹ בָּזוֹ״ — הָרִאשׁוֹנָה מְעוּשֶּׂרֶת, וְהַשְּׁנִיָּה אֵינָהּ מְעוּשֶּׂרֶת. ״מַעַשְׂרוֹתֵיהֶם מַעְשַׂר כַּלְכַּלָּה בַּחֲבֶירְתָּהּ״ — קְרָא אֶת הַשֵּׁם.</div>
+    <div class="trans" data-when="he">אמר ״של זו בזו ושל זו בזו״ — הראשונה מעושרת, והשנייה אינה מעושרת: ברגע שאמר את החלק הראשון כבר תוקנה הראשונה, ואי אפשר עוד להפריש ממנה על השנייה. אמר ״מעשרותיהם — מעשר כל כלכלה בחברתה״ — קרא את השם: המעשרות חלו בשתיהן, כי הכול חל בבת אחת.</div>
+    <div class="trans" data-when="en">If he said: The tithe of this basket is in that basket, and the tithe of that basket is in this basket, the produce of the first basket is tithed, as stated, but the produce of the second basket is not tithed. Since the produce of the first basket had just been tithed, it could not be used to tithe the second, since the tithe may be separated only from untithed produce. If he said: Their tithes should be separated as tithe, each basket in the other, he has declared the assignation of tithe concurrently, and the produce of both baskets is thereby tithed.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">תמורה ד׳ א:ז׳ — Temurah 4a:7</span></div>
+    <div class="orig">וְאִתְּמַר, רַבִּי אֶלְעָזָר אָמַר: לוֹקֶה, מִפְּנֵי שֶׁהִקְדִּים מַעֲשֵׂר שֵׁנִי שֶׁבָּהּ לְמַעֲשֵׂר רִאשׁוֹן שֶׁבַּחֲבֶירְתָּהּ. תִּסְתַּיֵּים.</div>
+    <div class="trans" data-when="he">ועל כך נאמר, רבי אלעזר אמר: לוקה, מפני שהקדים את המעשר השני שבכלכלה האחת למעשר הראשון שבחברתה — הפריש שלא כסדר. מכאן אפשר להסיק שרבי אלעזר הוא שאמר לוקה.</div>
+    <div class="trans" data-when="en">And it was stated with regard to the first clause of that mishna that Rabbi Elazar said: He is flogged, because he separated the second tithe of the produce of the first basket prior to the separation of the first tithe of the other basket. One must always separate tithes in order, the first tithe before the second tithe. If Rabbi Elazar holds that one is flogged for separating tithes in the wrong order, he presumably also holds that one is flogged for separating teruma before first fruits. The Gemara affirms: It may be concluded that Rabbi Elazar is the one who said he is flogged.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">תמורה ד׳ א:ח׳ — Temurah 4a:8</span></div>
+    <div class="orig">אֶלָּא רַבִּי יוֹסֵי בְּרַבִּי חֲנִינָא, דְּאָמַר אֵינוֹ לוֹקֶה, לֵימָא קַשְׁיָא דְּרַבִּי יוֹסֵי בְּרַבִּי חֲנִינָא אַדְּרַבִּי יוֹסֵי בְּרַבִּי חֲנִינָא!</div>
+    <div class="trans" data-when="he">אלא אם כן, רבי יוסי ברבי חנינא הוא שאומר אינו לוקה — ונאמר שדברי רבי יוסי ברבי חנינא קשים על דברי רבי יוסי ברבי חנינא! שהרי בברייתא אמר ״אף המקדים תרומה לביכורים״ — ומשמע שלוקה.</div>
+    <div class="trans" data-when="en">The Gemara asks: But if that is so, it follows that it is Rabbi Yosei, son of Rabbi Ḥanina, who said that he is not flogged. Shall we say then that the statement of Rabbi Yosei, son of Rabbi Ḥanina, here poses a difficulty to the earlier statement of Rabbi Yosei, son of Rabbi Ḥanina, that one who separates teruma before separating first fruits is flogged?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">תמורה ד׳ א:ט׳ — Temurah 4a:9</span></div>
+    <div class="orig">לָא, רַבִּי יוֹסֵי בְּרַבִּי חֲנִינָא</div>
+    <div class="trans" data-when="he">לא קשה; לא הבנו נכון את סוף הברייתא. רבי יוסי ברבי חנינא —</div>
+    <div class="trans" data-when="en">The Gemara answers: No, when Rabbi Yosei, son of Rabbi Ḥanina, stated simply: Even one who separates teruma prior to the separation of the first fruits,</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">8</span> <span class="ref">תמורה ד׳ ב:א׳ — Temurah 4b:1</span></div>
+    <div class="orig">אַפְּטוּרָא קָאֵי, וְהָכִי קָאָמַר: לָאו שֶׁאֵין בּוֹ מַעֲשֶׂה אֵין לוֹקִין עָלָיו. מִשּׁוּם רַבִּי יוֹסֵי בְּרַבִּי חֲנִינָא אָמְרוּ: אַף הַמַּקְדִּים תְּרוּמָה לְבִיכּוּרִים.</div>
+    <div class="trans" data-when="he">— מוסב על הפטור שבברייתא, וכך היא אומרת: לאו שאין בו מעשה אין לוקים עליו. משום רבי יוסי ברבי חנינא אמרו: אף המקדים תרומה לביכורים — גם הוא אינו לוקה, שזהו לאו שאין בו מעשה.</div>
+    <div class="trans" data-when="en">he was referring not to liability for lashes, but to the exemption from lashes stated in the name of Rabbi Yoḥanan (3a). And this is what he is saying: One is not flogged for transgressing a prohibition that does not involve an action…They said in the name of Rabbi Yosei, son of Rabbi Ḥanina, that also one who separates teruma prior to the separation of the first fruits is not flogged, since he performs no action.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">9</span> <span class="ref">תמורה ד׳ ב:ב׳ — Temurah 4b:2</span></div>
+    <div class="orig">וּמַאי שְׁנָא מֵימֵר דְּלָקֵי, מִשּׁוּם דִּבְדִיבּוּרוֹ עָשָׂה מַעֲשֶׂה? מַקְדִּים תְּרוּמָה לְבִיכּוּרִים נָמֵי לִילְקֵי, מִשּׁוּם דִּבְדִיבּוּרוֹ עָשָׂה מַעֲשֶׂה!</div>
+    <div class="trans" data-when="he">ומה שונה הממיר, שלוקה משום שבדיבורו עשה מעשה — הבהמה נעשתה הקדש? גם המקדים תרומה לביכורים ילקה, משום שבדיבורו עשה מעשה!</div>
+    <div class="trans" data-when="en">The Gemara asks: And what is different about one who effects substitution, that he is flogged despite not having performed an action? Is it because he has performed an action with his speech, by consecrating the animal? If so, one who separates teruma prior to the separation of the first fruits should be flogged as well, because he has performed an action with his speech, by consecrating the produce.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">10</span> <span class="ref">תמורה ד׳ ב:ג׳ — Temurah 4b:3</span></div>
+    <div class="orig">אָמַר רַבִּי אָבִין: שָׁאנֵי הָתָם, דְּלָאו שֶׁנִּיתָּק לַעֲשֵׂה הוּא, דִּכְתִיב: ״מִכֹּל מַעְשְׂרוֹתֵיכֶם תָּרִימוּ״.</div>
+    <div class="trans" data-when="he">אמר רבי אבין: שם זה שונה, שהוא לאו שניתק לעשה — לאו שהתורה נתנה לו מצוות עשה שמתקנת אותו, ולכן אין לוקים עליו; שכתוב ״מכל מעשרותיכם תרימו״ — אם הקדים את התרומה, יפריש כראוי אחר כך ויתקן.</div>
+    <div class="trans" data-when="en">Rabbi Avin said: It is different there, in the case of one who tithes produce in the wrong order, as it is a prohibition whose violation can be rectified by fulfilling a positive mitzva. As a rule, if the Torah specifies a positive mitzva to be performed after transgressing a prohibition to rectify it, that prohibition does not carry a punishment of lashes. This is the case here, as it is written: “Out of all of your tithes you shall set apart all of that which is due to the Lord” (Numbers 18:29), which teaches that one who separated tithes in the incorrect order or who separated teruma before separating the first fruits, must still separate the earlier tithes even after the later tithes, or the first fruits even after the teruma.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-2">
+  <h2><span class="badge"><span data-when="he">סוגיה 2</span><span data-when="en">Sugya 2</span></span>
+      <span data-when="he">לאו שניתק לעשה — האם באמת אין לוקים?</span><span data-when="en">A prohibition transferred to a positive command — really no lashes?</span>
+      <span class="ref">Temurah 4b:4-8</span></h2>
+  <div class="lead"><span data-when="he">לאו שניתק לעשה הוא לאו שהתורה צירפה לו מצוות עשה, ולכן אין לוקים עליו. אביי מקשה על כך משני מקרים. תמורה: יש בה לאו ועשה — ״והיה הוא ותמורתו יהיה קודש״ — ובכל זאת לוקים! תשובה: בתמורה שני לאווים, ״לא יחליפנו ולא ימיר״, ועשה אחד אינו עוקר שניים. אונס: אסור לו לגרש את האישה שאנס, ואם גירש — ישראל מחזיר אותה ואינו לוקה, אבל כוהן לוקה! תשובה: כוהנים שונים, שהתורה ריבתה בהם קדושה יתרה.</span><span data-when="en">A prohibition transferred to a positive command is one to which the Torah attached a mitzvah to do, so there are no lashes for it. Abaye challenges this from two cases. Temurah: it has a prohibition and a positive command — “it and its substitute shall be holy” — and still there are lashes! Answer: temurah has two prohibitions, “he shall not alter it nor substitute it,” and one positive command does not uproot two. The rapist: he may never divorce the woman he violated, and if he did — an Israelite remarries her and gets no lashes, but a kohen gets lashes! Answer: kohanim are different, since the Torah gave them extra holiness.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① רב דימי: אין לוקים על לאו שניתק לעשה"]:::statement
+  Q1{"① אביי: וכי תמיד אין לוקים?"}:::question
+  Q2{"② והרי תמורה ניתקה לעשה — ולוקים!"}:::question
+  A2["③ שני לאווים — ועשה אחד אינו עוקר שניים"]:::answer
+  Q3{"④ והרי אונס, לאו אחד ועשה אחד — וכוהן שגירש לוקה!"}:::question
+  C1["⑤ כוהנים שונים — קדושה יתרה"]:::conclusion
+  S1 -->|קושיא| Q1
+  Q1 -->|והא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|והרי| Q3
+  Q3 -->|תירוץ| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① Rav Dimi: no lashes when it is transferred to a positive command"]:::statement
+  Q1{"① Abaye: are there really no lashes for any of them?"}:::question
+  Q2{"② But temurah has a positive command — and there are lashes!"}:::question
+  A2["③ Two prohibitions — one positive command cannot uproot two"]:::answer
+  Q3{"④ But the rapist, one of each — and a kohen who divorced gets lashes!"}:::question
+  C1["⑤ Kohanim are different — extra holiness"]:::conclusion
+  S1 -->|question| Q1
+  Q1 -->|but| Q2
+  Q2 -->|answer| A2
+  A2 -->|but| Q3
+  Q3 -->|answer| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① יָתֵיב רַב דִּימִי וְקָאָמַר לַהּ לְהָא שְׁמַעְתָּא"]:::statement
+  Q1{"① וְכֹל לָאו שֶׁנִּיתָּק לַעֲשֵׂה לָא לָקֵי?"}:::question
+  Q2{"② וְהָא מֵימֵר, דְּלָאו שֶׁנִּיתָּק לַעֲשֵׂה הוּא, וְלָקֵי"}:::question
+  A2["③ הָוֵי לְהוּ תְּרֵי לָאוֵי וְחַד עֲשֵׂה, וְלָא אָתֵי חַד עֲשֵׂה וְעָקַר תְּרֵי לָאוֵי"]:::answer
+  Q3{"④ וַהֲרֵי אוֹנֵס, דְּחַד לָאו וְחַד עֲשֵׂה … וְאִם כֹּהֵן הוּא לוֹקֶה וְאֵינוֹ מַחְזִיר!"}:::question
+  C1["⑤ כֹּהֲנִים — טַעְמָא אַחְרִינָא הוּא, דְּרַבִּי רַחֲמָנָא קְדוּשָּׁה יַתִּירָא"]:::conclusion
+  S1 -->|קושיא| Q1
+  Q1 -->|והא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|והרי| Q3
+  Q3 -->|תירוץ| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">תמורה ד׳ ב:ד׳ — Temurah 4b:4</span></div>
+    <div class="orig">יָתֵיב רַב דִּימִי וְקָאָמַר לַהּ לְהָא שְׁמַעְתָּא, אֲמַר לֵיהּ אַבָּיֵי: וְכֹל לָאו שֶׁנִּיתָּק לַעֲשֵׂה לָא לָקֵי?</div>
+    <div class="trans" data-when="he">ישב רב דימי ואמר את השמועה הזאת — שאין לוקים על לאו שניתק לעשה. אמר לו אביי: וכי על כל לאו שניתק לעשה אין לוקים?</div>
+    <div class="trans" data-when="en">§ Rav Dimi was sitting and saying this halakha, that one who separates teruma prior to separating the first fruits is not flogged because it is a prohibition whose violation can be rectified. Abaye said to him: And is it correct that one is not flogged for transgressing any prohibition whose violation can be rectified by fulfilling a positive mitzva?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">תמורה ד׳ ב:ה׳ — Temurah 4b:5</span></div>
+    <div class="orig">וְהָא מֵימֵר, דְּלָאו שֶׁנִּיתָּק לַעֲשֵׂה הוּא, וְלָקֵי, דִּתְנַן: לֹא שֶׁאָדָם רַשַּׁאי לְהָמִיר, אֶלָּא שֶׁאִם הֵמִיר — מוּמָר, וְסוֹפֵג אֶת הָאַרְבָּעִים.</div>
+    <div class="trans" data-when="he">והרי הממיר, שהוא לאו שניתק לעשה, ובכל זאת לוקה! ששנינו: לא שאדם רשאי להמיר, אלא שאם המיר — מומר, התמורה חלה, וסופג את הארבעים.</div>
+    <div class="trans" data-when="en">But there is the case of one who effects substitution, which is a prohibition whose violation can be rectified by fulfilling a positive mitzva, as the verse states: “He shall not exchange it, nor substitute it, a good for a bad, or a bad for a good; and if he shall at all change animal for animal, then both it and that for which it is changed shall be holy” (Leviticus 27:10). And even so, one who effects substitution is flogged, as we learned in the mishna (2a): That is not to say that it is permitted for a person to effect substitution; rather, it means that if one substituted a non-sacred animal for a consecrated animal, the substitution takes effect and the one who substituted the non-sacred animal incurs the punishment of the forty lashes.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">תמורה ד׳ ב:ו׳ — Temurah 4b:6</span></div>
+    <div class="orig">הָוֵי לְהוּ תְּרֵי לָאוֵי וְחַד עֲשֵׂה, וְלָא אָתֵי חַד עֲשֵׂה וְעָקַר תְּרֵי לָאוֵי.</div>
+    <div class="trans" data-when="he">שם יש שני לאווים — ״לא יחליפנו ולא ימיר אותו״ — ועשה אחד, ואין עשה אחד בא ועוקר שני לאווים.</div>
+    <div class="trans" data-when="en">Rav Dimi answered: There are two prohibitions specified in the verse as transgressed by one who effects substitution: “He shall not exchange it,” and: “Nor substitute it.” But there is only one positive mitzva: “Both it and that for which it is changed shall be holy.” And one positive mitzva does not come and uproot two prohibitions. Therefore, although generally, one who transgresses a prohibition that can be rectified is not flogged, one who effects substitution is flogged.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">תמורה ד׳ ב:ז׳ — Temurah 4b:7</span></div>
+    <div class="orig">וַהֲרֵי אוֹנֵס, דְּחַד לָאו וְחַד עֲשֵׂה, וְלָא אָתֵי חַד עֲשֵׂה וְעָקַר לָאו, דְּתַנְיָא: אוֹנֵס שֶׁגֵּירַשׁ — אִם יִשְׂרָאֵל הוּא מַחְזִיר וְאֵינוֹ לוֹקֶה, וְאִם כֹּהֵן הוּא לוֹקֶה וְאֵינוֹ מַחְזִיר!</div>
+    <div class="trans" data-when="he">והרי אונס, שיש בו לאו אחד ועשה אחד — עליו לשאת את האישה, ואסור לו לשלחה כל ימיו — ואין העשה בא ועוקר את הלאו! ששנינו בברייתא: אונס שגירש — אם ישראל הוא, מחזיר אותה ואינו לוקה; ואם כוהן הוא, לוקה ואינו מחזיר, שכוהן אסור בגרושה, אפילו היא גרושתו.</div>
+    <div class="trans" data-when="en">The Gemara counters: But there is the case of the rapist who forces himself upon a virgin, who is obligated to marry the victim if she wishes and is then prohibited from divorcing her. As here the verse states one prohibition: “He may not send her away all his days,” and one positive mitzva: “And she shall be his wife” (Deuteronomy 22:29). This teaches that he can rectify the transgression of divorcing her by remarrying her. And yet, the one positive mitzva does not come and uproot the prohibition, as it is taught in a baraita: With regard to a rapist who married and then divorced his victim, if he is an Israelite, who is permitted to marry a divorcée, he remarries her and he is not flogged. But if he is a priest, who is prohibited from marrying a divorcée, he is flogged and he does not remarry her.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">תמורה ד׳ ב:ח׳ — Temurah 4b:8</span></div>
+    <div class="orig">כֹּהֲנִים קָאָמְרַתְּ?! כֹּהֲנִים — טַעְמָא אַחְרִינָא הוּא, דְּרַבִּי רַחֲמָנָא קְדוּשָּׁה יַתִּירָא.</div>
+    <div class="trans" data-when="he">מכוהנים אתה מקשה?! כוהנים — טעם אחר יש בהם, שריבתה בהם התורה קדושה יתרה; ולכן הם לוקים אפילו על לאו שניתק לעשה.</div>
+    <div class="trans" data-when="en">The Gemara answers: You say that a case that concerns priests challenges the principle that a rectifiable transgression does not make one liable for flogging. But in the case of priests there is another reason why they are flogged, as the Merciful One increased the severity of their transgressions, for they have greater holiness. By contrast, one who transgresses a prohibition unrelated to the priesthood will not be flogged if its violation can be rectified by fulfilling a positive mitzva.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-3">
+  <h2><span class="badge"><span data-when="he">סוגיה 3</span><span data-when="en">Sugya 3</span></span>
+      <span data-when="he">מחלוקת תנאים: למה אין לוקים על הותרת קרבן פסח?</span><span data-when="en">A dispute of tannaim: why no lashes for leaving over the Pesach?</span>
+      <span class="ref">Temurah 4b:9-13</span></h2>
+  <div class="lead"><span data-when="he">הנידון הוא מחלוקת תנאים. אסור להותיר מקרבן הפסח עד הבוקר, ומה שנותר — שורפים. שני התנאים מסכימים שאין לוקים על כך, ונחלקו למה. רבי יהודה: זהו לאו שניתק לעשה. רבי יעקב: זהו לאו שאין בו מעשה — הוא רק ישב ולא אכל. מכאן שרבי יהודה סובר שלוקים על לאו שאין בו מעשה, ולכן הוצרך לטעם אחר. ומה לומד רבי יעקב מ״והנותר ממנו עד בוקר באש תשרופו״? בוקר שני: שורפים את הנותר לא בבוקר ט״ו, שהוא יום טוב, אלא בבוקר ט״ז.</span><span data-when="en">The matter is a dispute of tannaim. One may not leave over from the Pesach offering until morning, and what is left is burned. Both tannaim agree there are no lashes for this, and dispute why. R. Yehuda: it is a prohibition transferred to a positive command. R. Yaakov: it is a prohibition without an action — he just sat and did not eat. So R. Yehuda must hold that there are lashes for a prohibition without an action, which is why he needed another reason. And what does R. Yaakov learn from “what is left of it until morning you shall burn in fire”? A second morning: the leftovers are burned not on the morning of the 15th, which is Yom Tov, but on the morning of the 16th.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S0["① כתנאי: אין להשאיר מקרבן הפסח עד הבוקר"]:::statement
+  S1["① ר׳ יהודה: אין לוקים — עשה אחר לא תעשה"]:::statement
+  S2["② ר׳ יעקב: אין לוקים — אין בו מעשה"]:::statement
+  C0["② מכאן: לר׳ יהודה לוקים גם בלי מעשה"]:::conclusion
+  Q1{"③ ולר׳ יעקב — למה נאמר ״באש תשרופו״?"}:::question
+  A1["④ למשנה: שורפים בט״ז; ואם חל בשבת — בי״ז"]:::answer
+  C1["⑤ חזקיה: הפסוק נותן בוקר שני לשריפה"]:::conclusion
+  S0 -->|טעם ראשון| S1
+  S1 -->|מחלוקת| S2
+  S2 -->|מכלל| C0
+  C0 -->|ולר׳ יעקב| Q1
+  Q1 -->|תירוץ| A1
+  A1 -->|מאי טעמא| C1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S0["① A dispute of tannaim: do not leave the Pesach until morning"]:::statement
+  S1["① R. Yehuda: no lashes — a positive command follows the prohibition"]:::statement
+  S2["② R. Yaakov: no lashes — there is no action"]:::statement
+  C0["② So for R. Yehuda there are lashes even without an action"]:::conclusion
+  Q1{"③ For R. Yaakov — why “you shall burn in fire”?"}:::question
+  A1["④ For the mishnah: burned on the 16th; if that is Shabbat — on the 17th"]:::answer
+  C1["⑤ Chizkiya: the verse gives a second morning for burning"]:::conclusion
+  S0 -->|first reason| S1
+  S1 -->|dispute| S2
+  S2 -->|this implies| C0
+  C0 -->|and for R. Yaakov| Q1
+  Q1 -->|answer| A1
+  A1 -->|why?| C1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S0["① כְּתַנָּאֵי: ״לֹא יַשְׁאִירוּ מִמֶּנּוּ עַד בֹּקֶר״"]:::statement
+  S1["① בָּא הַכָּתוּב לִיתֵּן עֲשֵׂה אַחַר לֹא תַעֲשֶׂה, לוֹמַר שֶׁאֵין לוֹקִין עָלָיו, דִּבְרֵי רַבִּי יְהוּדָה"]:::statement
+  S2["② רַבִּי יַעֲקֹב אוֹמֵר: לֹא מִן הַשֵּׁם הוּא זֶה, אֶלָּא מִשּׁוּם דְּהָוֵה לָאו שֶׁאֵין בּוֹ מַעֲשֶׂה"]:::statement
+  C0["② מִכְּלָל דְּרַבִּי יְהוּדָה סָבַר לוֹקִין עָלָיו"]:::conclusion
+  Q1{"③ וְרַבִּי יַעֲקֹב, הַאי ״וְהַנֹּתָר מִמֶּנּוּ עַד בֹּקֶר בָּאֵשׁ תִּשְׂרוֹפוּ״ לְמַאי אֲתָא?"}:::question
+  A1["④ הָעֲצָמוֹת, וְהַגִּידִין, וְהַנּוֹתָר — יִשָּׂרְפוּ בְּשִׁשָּׁה עָשָׂר … שֶׁאֵין דּוֹחִין לֹא אֶת הַשַּׁבָּת וְלֹא אֶת יוֹם טוֹב"]:::answer
+  C1["⑤ בָּא הַכָּתוּב לִיתֵּן בּוֹקֶר שֵׁנִי לִשְׂרֵיפָתוֹ"]:::conclusion
+  S0 -->|טעם ראשון| S1
+  S1 -->|מחלוקת| S2
+  S2 -->|מכלל| C0
+  C0 -->|ולר׳ יעקב| Q1
+  Q1 -->|תירוץ| A1
+  A1 -->|מאי טעמא| C1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">תמורה ד׳ ב:ט׳ — Temurah 4b:9</span></div>
+    <div class="orig">כְּתַנָּאֵי: ״לֹא יַשְׁאִירוּ מִמֶּנּוּ עַד בֹּקֶר״ — בָּא הַכָּתוּב לִיתֵּן עֲשֵׂה אַחַר לֹא תַעֲשֶׂה, לוֹמַר שֶׁאֵין לוֹקִין עָלָיו, דִּבְרֵי רַבִּי יְהוּדָה.</div>
+    <div class="trans" data-when="he">זו מחלוקת תנאים. ״לא ישאירו ממנו עד בוקר״ — אסור להשאיר מקרבן הפסח עד הבוקר; ואחריו נאמר שמה שנותר יישרף באש. בא הכתוב לתת עשה אחר לא תעשה, לומר שאין לוקים עליו. דברי רבי יהודה — הרי שלדעתו זהו לאו שניתק לעשה.</div>
+    <div class="trans" data-when="en">§ Which prohibitions carry the punishment of lashes is subject to a dispute between tanna’im, as it is taught in a baraita: The verse states concerning the Paschal offering: “And you shall let nothing of it remain until the morning, but that which remains of it until the morning you shall burn with fire” (Exodus 12:10). The verse comes to place a positive mitzva after the prohibition in order to say that one is not flogged for transgressing it. This is the statement of Rabbi Yehuda.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">תמורה ד׳ ב:י׳ — Temurah 4b:10</span></div>
+    <div class="orig">רַבִּי יַעֲקֹב אוֹמֵר: לֹא מִן הַשֵּׁם הוּא זֶה, אֶלָּא מִשּׁוּם דְּהָוֵה לָאו שֶׁאֵין בּוֹ מַעֲשֶׂה, וְכׇל לָאו שֶׁאֵין בּוֹ מַעֲשֶׂה — אֵין לוֹקִין עָלָיו. מִכְּלָל דְּרַבִּי יְהוּדָה סָבַר לוֹקִין עָלָיו.</div>
+    <div class="trans" data-when="he">רבי יעקב אומר: לא מן השם הוא זה — לא זה הטעם; אלא משום שהוא לאו שאין בו מעשה — הוא רק ישב ולא אכל, והבשר נותר מאליו — וכל לאו שאין בו מעשה אין לוקים עליו. מכלל הדברים, שרבי יהודה סובר שלוקים על לאו שאין בו מעשה, ולכן הוצרך לטעם אחר.</div>
+    <div class="trans" data-when="en">Rabbi Ya’akov says: He is not exempt from lashes for that reason, but rather because it is a prohibition that does not involve an action, and one is not flogged for transgressing any prohibition that does not involve an action. The Gemara comments: By inference, it may be concluded that Rabbi Yehuda holds that one is flogged for transgressing a prohibition that does not involve an action.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">תמורה ד׳ ב:י״א — Temurah 4b:11</span></div>
+    <div class="orig">וְרַבִּי יַעֲקֹב, הַאי ״וְהַנֹּתָר מִמֶּנּוּ עַד בֹּקֶר בָּאֵשׁ תִּשְׂרוֹפוּ״ לְמַאי אֲתָא?</div>
+    <div class="trans" data-when="he">ולרבי יעקב, הפסוק הזה, ״והנותר ממנו עד בוקר באש תשרופו״, למה הוא בא? הרי גם בלעדיו אין לוקים, שאין כאן מעשה.</div>
+    <div class="trans" data-when="en">The Gemara asks: And according to Rabbi Ya’akov, who holds that the exemption from lashes stems from the prohibition’s not involving an action, for what purpose does the clause “but that which remains of it until the morning you shall burn with fire” come?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">תמורה ד׳ ב:י״ב — Temurah 4b:12</span></div>
+    <div class="orig">מִיבְּעֵי לֵיהּ לִכְדִתְנַן: הָעֲצָמוֹת, וְהַגִּידִין, וְהַנּוֹתָר — יִשָּׂרְפוּ בְּשִׁשָּׁה עָשָׂר. חָל שִׁשָּׁה עָשָׂר לִהְיוֹת בַּשַּׁבָּת — יִשָּׂרְפוּ בְּשִׁבְעָה עָשָׂר, לְפִי שֶׁאֵין דּוֹחִין לֹא אֶת הַשַּׁבָּת וְלֹא אֶת יוֹם טוֹב.</div>
+    <div class="trans" data-when="he">הוא צריך אותו למה ששנינו: העצמות, הגידים והנותר של קרבן הפסח — יישרפו בששה עשר בניסן, ביום הראשון של חול המועד. חל ששה עשר להיות בשבת — יישרפו בשבעה עשר, לפי שאין שריפת הנותר דוחה לא את השבת ולא את יום טוב.</div>
+    <div class="trans" data-when="en">The Gemara answers: He requires it for that which we learned in a mishna (Pesaḥim 83a): The bones of the Paschal offering that contain edible marrow but cannot be eaten because it is prohibited to break the bones of the Paschal offering, and the sinews, and the leftover meat must all be burned on the sixteenth of Nisan, immediately after the first day of the Festival. If the sixteenth occurs on Shabbat, they must be burned on the seventeenth, because the mitzva to burn them does not override Shabbat or the Festival. Therefore, they are burned on the first weekday.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">תמורה ד׳ ב:י״ג — Temurah 4b:13</span></div>
+    <div class="orig">וְאָמַר חִזְקִיָּה, וְכֵן תָּנָא דְּבֵי חִזְקִיָּה: מַאי טַעְמָא? אָמַר קְרָא ״וְהַנּוֹתָר מִמֶּנּוּ עַד בֹּקֶר בָּאֵשׁ תִּשְׂרוֹפוּ״ — בָּא הַכָּתוּב לִיתֵּן בּוֹקֶר שֵׁנִי לִשְׂרֵיפָתוֹ.</div>
+    <div class="trans" data-when="he">ואמר חזקיה, וכן שנו בבית מדרשו של חזקיה: מה הטעם? אמר הפסוק ״והנותר ממנו עד בוקר באש תשרופו״ — בא הכתוב לתת בוקר שני לשריפתו: לא להותיר עד בוקר ט״ו; ומה שנותר — יישרף בבוקר שאחריו, ט״ז.</div>
+    <div class="trans" data-when="en">And Ḥizkiyya says, and so it is taught in the school of Ḥizkiyya: What is the reason for this? The verse states: “And you shall let nothing of it remain until the morning, but that which remains of it until the morning you shall burn with fire.” By using the word “morning” twice, the verse comes to provide a second morning for the offering’s burning if the first morning falls on Shabbat or a Festival.</div>
+  </div>
+</section>
+
+  <footer>
+    <span data-when="he">נבנה ממקור ספריא (Sefaria) · מהדורת William Davidson · המפה היא סיכום לימודי ואינה תחליף ללימוד המקור</span>
+    <span data-when="en">Built from Sefaria · William Davidson Edition · this map is a study aid, not a substitute for the source</span>
+  </footer>
+</div>
+
+<button class="report-pill" type="button" data-feedback-path="/feedback"></button>
+<div class="report-modal" role="dialog" aria-modal="true">
+  <div class="report-dialog">
+    <button class="report-close" type="button" aria-label="close">×</button>
+    <iframe title="report a correction" src="about:blank"></iframe>
+  </div>
+</div>
+
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad:false, securityLevel:'loose', theme:'base',
+    themeVariables:{ fontFamily:'Frank Ruhl Libre, Heebo, serif', fontSize:'15px' },
+    flowchart:{ htmlLabels:true, useMaxWidth:true, curve:'basis', nodeSpacing:45, rankSpacing:55 }
+  });
+
+  const meta = (n) => document.querySelector('meta[name="' + n + '"]')?.content || '';
+  // page language defaults from the URL's trailing /he|/en leaf (ADR 0006), else he.
+  let pageLang = ((location.pathname.match(/\/(he|en)\/?$/i) || [])[1] || 'he').toLowerCase();
+
+  const LABELS = {
+    he:{ showOrig:'הצג ארמית (מקור) ⇄', showMeaning:'הצג עברית ⇄', report:'דווחו על טעות' },
+    en:{ showOrig:'Show Aramaic (source) ⇄', showMeaning:'Show English ⇄', report:'Report a correction' }
+  };
+
+  let _seq = 0;
+  async function renderChart(chart){
+    const view = chart.dataset.view || 'meaning';            // 'meaning' | 'original'
+    const lang = view === 'original' ? 'ar' : pageLang;
+    const holder = chart.querySelector('.src-' + lang) || chart.querySelector('.src-he');
+    const target = chart.querySelector('.mermaid-target');
+    if(!holder || !target) return;
+    try{
+      const { svg, bindFunctions } = await mermaid.render('mm' + (_seq++), holder.textContent.trim());
+      target.innerHTML = svg;
+      if(bindFunctions) bindFunctions(target);              // overview click→section links
+    }catch(e){
+      target.innerHTML = '<pre style="color:#b91c1c;direction:ltr;text-align:left">Mermaid error: ' + (e && e.message || e) + '</pre>';
+    }
+    target.style.direction = (lang === 'en') ? 'ltr' : 'rtl';
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn) btn.textContent = (view === 'original') ? LABELS[pageLang].showMeaning : LABELS[pageLang].showOrig;
+  }
+
+  function applyPageLang(){
+    // page language is path-driven (/he|/en) at load — no on-page switch.
+    document.documentElement.lang = pageLang;
+    document.documentElement.dir = (pageLang === 'he') ? 'rtl' : 'ltr';
+    document.body.dataset.lang = pageLang;
+    const rp = document.querySelector('.report-pill');
+    if(rp) rp.textContent = LABELS[pageLang].report;
+    for(const chart of document.querySelectorAll('.chart')) renderChart(chart);
+  }
+
+  // wire per-chart toggles (only charts that actually carry an Aramaic source)
+  for(const chart of document.querySelectorAll('.chart')){
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn && chart.querySelector('.src-ar')){
+      btn.addEventListener('click', () => {
+        chart.dataset.view = (chart.dataset.view === 'original') ? 'meaning' : 'original';
+        renderChart(chart);
+      });
+    } else if(btn){ btn.remove(); }   // e.g. the overview has no Aramaic original
+  }
+
+  // report-a-correction modal (iframe lazy-loaded; ref from metadata, lang = page lang;
+  // embed=1 signals the site to render /feedback in chrome-free embed mode for the modal)
+  const pill = document.querySelector('.report-pill');
+  const modal = document.querySelector('.report-modal');
+  if(pill && modal){
+    const frame = modal.querySelector('iframe');
+    const base = pill.dataset.feedbackPath || '/feedback';
+    const open = () => {
+      const ref = encodeURIComponent(meta('gemara-map:sefaria-ref'));
+      frame.src = base + '?ref=' + ref + '&lang=' + pageLang + '&embed=1';
+      modal.classList.add('open');
+    };
+    const close = () => { modal.classList.remove('open'); frame.src = 'about:blank'; };
+    pill.addEventListener('click', open);
+    modal.addEventListener('click', (e) => { if(e.target === modal) close(); });
+    modal.querySelector('.report-close')?.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape') close(); });
+  }
+
+  applyPageLang();
+</script>
+
+
+<style id="xref-crosslink-style">
+  /* Cross-link: shapes <-> their reference entries + mobile toggle visibility.
+     Behavior layered on the existing circled-numeral (①) <-> .num correspondence;
+     no authored-content change. */
+  section.sugya .chart .node,
+  section.sugya .chart .node * { cursor: pointer; }
+  section.sugya .quote > div:first-child { cursor: pointer; }
+  section.sugya .quote > div:first-child:hover .ref { text-decoration: underline; }
+  /* On touch devices the meaning<->original toggle should stay faint/translucent
+     (like the "report a correction" pill), not solid. The template bumps it to
+     full opacity on :hover/:focus — which a tap latches on mobile, leaving it
+     stuck opaque — so pin it transparent and neutralize that bump here. */
+  @media (hover: none) {
+    .chart .lang-toggle,
+    .chart .lang-toggle:hover,
+    .chart .lang-toggle:focus,
+    .chart .lang-toggle:focus-visible {
+      opacity: .55;
+      color: var(--ink-2);
+      border-color: var(--border);
+    }
+  }
+  @keyframes xref-cite-flash {
+    0%   { background: #fde68a; }
+    100% { background: transparent; }
+  }
+  .xref-flash-cite { animation: xref-cite-flash 1.3s ease-out; border-radius: 4px; }
+  @keyframes xref-node-flash {
+    0%, 100% { filter: none; }
+    35%      { filter: drop-shadow(0 0 0.5rem #d97706); }
+  }
+  .xref-flash-node { animation: xref-node-flash 1.2s ease-out; }
+  @media (prefers-reduced-motion: reduce) {
+    .xref-flash-cite, .xref-flash-node { animation: none; }
+  }
+</style>
+<script id="xref-crosslink">
+(function () {
+  // Circled numerals ①..⑳ (U+2460..U+2473) -> 1..20
+  var CIRCLED = {};
+  for (var i = 0; i < 20; i++) CIRCLED[String.fromCharCode(0x2460 + i)] = i + 1;
+
+  function numFromText(t) {
+    if (!t) return null;
+    for (var i = 0; i < t.length; i++) {
+      if (CIRCLED[t.charAt(i)] != null) return CIRCLED[t.charAt(i)];
+    }
+    return null;
+  }
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function scrollToEl(el) {
+    if (el) el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }
+  function flash(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.getBoundingClientRect();   // restart the animation
+    el.classList.add(cls);
+    setTimeout(function () { el.classList.remove(cls); }, 1400);
+  }
+  function nodeAncestor(chart, target) {
+    var el = target;
+    while (el && el !== chart) {
+      if (el.classList && el.classList.contains('node')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function findNode(chart, n) {
+    var ns = chart.querySelectorAll('.node');
+    for (var i = 0; i < ns.length; i++) {
+      if (numFromText(ns[i].textContent) === n) return ns[i];
+    }
+    return null;
+  }
+  function findQuote(sec, n) {
+    var qs = sec.querySelectorAll('.quote');
+    for (var i = 0; i < qs.length; i++) {
+      var b = qs[i].querySelector('.num');
+      if (b && parseInt(b.textContent, 10) === n) return qs[i];
+    }
+    return null;
+  }
+  function selectionInside(el) {
+    var s = window.getSelection && window.getSelection();
+    return !!(s && !s.isCollapsed && s.anchorNode && el.contains(s.anchorNode));
+  }
+  function isToggle(t) { return !!(t && t.closest && t.closest('.lang-toggle')); }
+
+  function wire(sec) {
+    var chart = sec.querySelector('.chart');
+    if (!chart || chart.getAttribute('data-xref') === '1') return;
+    chart.setAttribute('data-xref', '1');
+
+    // Shape -> citation. Delegated on the stable .chart container, so it
+    // survives the meaning<->original re-render with no re-binding. Pointer
+    // events + a tap test (ignore drags/scrolls) make it work for touch as
+    // well as mouse — plain `click` does not fire on SVG nodes in iOS Safari.
+    function go(node) {
+      if (!node) return;
+      var n = numFromText(node.textContent);
+      if (n == null) return;
+      var q = findQuote(sec, n);
+      if (q) { scrollToEl(q); flash(q, 'xref-flash-cite'); }
+    }
+    if (window.PointerEvent) {
+      var sx = 0, sy = 0, moved = false, downNode = null;
+      chart.addEventListener('pointerdown', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        downNode = nodeAncestor(chart, e.target);
+        sx = e.clientX; sy = e.clientY; moved = false;
+      }, true);
+      chart.addEventListener('pointermove', function (e) {
+        if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) moved = true;
+      }, true);
+      chart.addEventListener('pointerup', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        var up = nodeAncestor(chart, e.target);
+        if (!moved && up && up === downNode) go(up);
+        downNode = null;
+      }, true);
+      chart.addEventListener('pointercancel', function () { downNode = null; });
+    } else {
+      chart.addEventListener('click', function (e) {
+        if (isToggle(e.target)) return;
+        go(nodeAncestor(chart, e.target));
+      });
+    }
+
+    // Citation head line (number badge + ref) -> its shape. Delegated on the
+    // section; body text (orig/translation) stays selectable. `click` is fine
+    // here — the head line is ordinary HTML, which taps fine on mobile.
+    sec.addEventListener('click', function (e) {
+      var quote = e.target.closest && e.target.closest('.quote');
+      if (!quote) return;
+      var head = quote.firstElementChild;
+      if (!head || !head.contains(e.target)) return;   // clicked the body text
+      if (selectionInside(head)) return;
+      var b = head.querySelector('.num');
+      if (!b) return;
+      var n = parseInt(b.textContent, 10);
+      if (isNaN(n)) return;
+      var node = findNode(chart, n);
+      if (node) { scrollToEl(node); flash(node, 'xref-flash-node'); }
+    });
+  }
+
+  function start() {
+    var secs = document.querySelectorAll('section.sugya');
+    for (var i = 0; i < secs.length; i++) wire(secs[i]);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
+</script>
+
+</body>
+</html>
