@@ -131,6 +131,21 @@ reading like that:
   write it unvocalized. Don't copy the transcript's spelling blindly.
 - Your Hebrew citation translation follows the girsa. The **Davidson English stays
   verbatim** even though it reflects the printed reading — never edit it.
+- **Default rule: the source text follows the print unless he explicitly calls
+  something a girsa change** ("that's proper גירסא", "a little גירסא change here",
+  "really it's ותניא"). This is settled: apply it without asking the user.
+  - *He just reads differently* — another sage's name, a skipped or added word, an
+    extra לישנא אחרינא — without calling it a correction: the printed text stays, with
+    no brackets, in the citation and in the `src-ar` nodes. Names in the authored layer
+    follow the print too.
+  - *His explanation still goes in the chart.* If he counts or divides the passage
+    differently from the print, the meaning labels follow him, and a short neutral
+    note says what the print has (Temurah 6b:11: the chart lists his five prohibitions
+    and notes that the printed בל תקריבו is not counted). The note never mentions him
+    or the shiur.
+  - *An evident slip* — he says the reverse of the print, and his own next words only
+    fit the print (Temurah 6b:7, who returns the interest): follow the print.
+  - List these places in the report as decided, not as questions.
 - **If he states a girsa and reads the gemara that way, use it** — even when it only
   rewords the text to make it clearer and the meaning is unchanged (Arakhin 5b:19:
   "רש״י changes the גירסא around to make it a little bit easier to understand", and
