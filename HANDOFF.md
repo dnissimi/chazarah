@@ -1,22 +1,22 @@
 # Handoff
 
-Updated 2026-12-26, samurai.
+Updated 2026-12-27, samurai.
 
 **Doing:** publishing the daily Daf Yomi gemara-map, now in Temurah.
 
-**Done:** Arakhin 2-34 and Temurah 2-6 are published. Temurah 6 ends at 7a:1, where the shiur stopped. As of 2026-12-26 no shiur is up for Temurah 7-34.
+**Done:** Arakhin 2-34 and Temurah 2-7 are published. Temurah 7 covers 7a:2-7b:16, where the shiur stopped. As of 2026-12-27 no shiur is up for Temurah 8.
 
-**Next:** Temurah 7 starts at 7a:2 (אמר מר משום רבי יוסי ברבי יהודה, receiving the blood), once its shiur is up.
+**Next:** Temurah 8 starts at 8a:1 (איתיביה: בבכור נאמר לא תפדה, more objections to Rav Naḥman on selling a firstborn), once its shiur is up.
 
 **How (gemara-map-workspace/_tools, gitignored):**
-- Write `gemara-map-workspace/temurah-N/spec.py` (see temurah-5) next to `sugya_N.json`.
+- Write `gemara-map-workspace/temurah-N/spec.py` (see temurah-7) next to `sugya_N.json`.
 - `python3 build.py temurah N` builds the page and audits it against the Sefaria text.
 - `node render.cjs <map.html> <shotsDir>` checks it in Chrome at phone size; `sheet.py <shotsDir>` joins the screenshots.
 - Then follow the chazarah-publish skill.
 
 **Samurai setup:**
 - NODE_ENV=production here, so install with `npm ci --include=dev` or vitest is missing.
-- No git author is configured; the Temurah 4-6 commits reused the author of the previous commit through GIT_* env vars.
+- No git author is configured; the Temurah 4-7 commits reused the author of the previous commit through GIT_* env vars.
 - No WebKit: maps get a Chrome check only. Do any CSS/template change from the MacBook, or install WebKit first.
 
 **Open questions for Doron:** none.
