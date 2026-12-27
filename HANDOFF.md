@@ -1,12 +1,12 @@
 # Handoff
 
-Updated 2026-12-27, samurai.
+Updated 2026-12-28, samurai.
 
 **Doing:** publishing the daily Daf Yomi gemara-map, now in Temurah.
 
-**Done:** Arakhin 2-34 and Temurah 2-7 are published. Temurah 7 covers 7a:2-7b:16, where the shiur stopped. As of 2026-12-27 no shiur is up for Temurah 8.
+**Done:** Arakhin 2-34 and Temurah 2-8 are published. Temurah 8 covers 8a:1-9a:1 (it finishes the line בוצינא טב מקרא), where the shiur stopped.
 
-**Next:** Temurah 8 starts at 8a:1 (איתיביה: בבכור נאמר לא תפדה, more objections to Rav Naḥman on selling a firstborn), once its shiur is up.
+**Next:** Temurah 9 starts at 9a:2 (the Mishnah ממירין מן הצאן על הבקר). Its shiur and transcript were already up on 2026-12-28.
 
 **How (gemara-map-workspace/_tools, gitignored):**
 - Write `gemara-map-workspace/temurah-N/spec.py` (see temurah-7) next to `sugya_N.json`.
