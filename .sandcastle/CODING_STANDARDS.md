@@ -13,7 +13,7 @@ this repo. Read once at the start of a task; refer back when in doubt.
 
 ## Domain language
 
-- Use the canonical vocabulary defined in `CONTEXT.md` — `Chazarah`,
+- Use the canonical vocabulary defined in `GLOSSARY.md` — `Chazarah`,
   `Chazarah Map`, `Map Info Page`, `Map Request`, `Map Feedback`,
   `Site Recents` vs `Visitor Recents`, `Sugya`, `Daf`, `Masechet`, `Amud`.
 - Don't drift to synonyms the glossary deliberately avoids
@@ -88,6 +88,6 @@ this repo. Read once at the start of a task; refer back when in doubt.
 - The design exploration files in `design/` — historical artefacts (one
   Claude Code mockup, one Claude Design export, plus the handoff doc).
   Do not modify; do not delete.
-- `CONTEXT.md`, `docs/adr/*`, `docs/prds/*` — domain and decision history.
+- `GLOSSARY.md`, `docs/adr/*`, `docs/prds/*` — domain and decision history.
   Only update with explicit user direction (or via `/grill-with-docs` /
   `/to-prd` flows).

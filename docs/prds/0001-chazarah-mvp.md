@@ -10,7 +10,7 @@
   doesn't depend on either.
 
 Background reading:
-- [`CONTEXT.md`](../../CONTEXT.md) — glossary
+- [`GLOSSARY.md`](../../GLOSSARY.md) — glossary
 - ADRs [0001](../adr/0001-submissions-as-github-issues.md),
   [0002](../adr/0002-url-shape-for-maps.md),
   [0003](../adr/0003-astro-cloudflare-stack.md),

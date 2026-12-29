@@ -2,7 +2,7 @@
 
 Umbrella site (Hebrew: *חזרה*, "review") for visual study aids of Torah
 literature. First product: **Chazarah Map** — color-coded sugya flowcharts.
-See `CONTEXT.md` for the glossary and `docs/adr/` for architectural decisions.
+See `GLOSSARY.md` for the glossary and `docs/adr/` for architectural decisions.
 
 ## Agent skills
 
@@ -20,5 +20,5 @@ Default vocabulary — `needs-triage`, `needs-info`, `ready-for-agent`,
 
 ### Domain docs
 
-Single-context. `CONTEXT.md` and `docs/adr/` live at the repo root. See
+Single-context. `GLOSSARY.md` and `docs/adr/` live at the repo root. See
 [docs/agents/domain.md](docs/agents/domain.md).

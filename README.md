@@ -17,7 +17,7 @@ The site is the *bookstore*; each map is a self-contained *book*.
 - [`public/`](./public/) — static assets, incl. [`public/maps/`](./public/maps/)
   (the published, verbatim map files) and `public/_redirects` / `robots.txt`.
 - [`skills/`](./skills/) — bundled Claude Code skills (see "Claude skills" below).
-- [`CONTEXT.md`](./CONTEXT.md) — domain glossary (terms used everywhere)
+- [`GLOSSARY.md`](./GLOSSARY.md) — domain glossary (terms used everywhere)
 - [`CLAUDE.md`](./CLAUDE.md) — entry point for agents working on this repo
 - [`docs/adr/`](./docs/adr/) — architectural decision records
 - [`docs/agents/`](./docs/agents/) — agent skill configuration (issue
