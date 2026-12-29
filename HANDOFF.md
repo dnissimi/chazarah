@@ -1,16 +1,17 @@
 # Handoff
 
-Updated 2026-12-28, samurai.
+Updated 2026-12-29, samurai.
 
 **Doing:** publishing the daily Daf Yomi gemara-map, now in Temurah.
 
-**Done:** Arakhin 2-34 and Temurah 2-8 are published. Temurah 8 covers 8a:1-9a:1 (it finishes the line בוצינא טב מקרא), where the shiur stopped.
+**Done:** Arakhin 2-34 and Temurah 2-9 are published. Temurah 9 covers 9a:2-10a:2, where the shiur stopped.
 
-**Next:** Temurah 9 starts at 9a:2 (the Mishnah ממירין מן הצאן על הבקר). Its shiur and transcript were already up on 2026-12-28.
+**Next:** Temurah 10 starts at 10a:3 (בעי רמי בר חמא: מקדיש מוסיף חומש). Its shiur and transcript were already up on 2026-12-29.
 
 **How (gemara-map-workspace/_tools, gitignored):**
-- Write `gemara-map-workspace/temurah-N/spec.py` (see temurah-7) next to `sugya_N.json`.
+- Write `gemara-map-workspace/temurah-N/spec.py` (see temurah-9) next to `sugya_N.json`.
 - `python3 build.py temurah N` builds the page and audits it against the Sefaria text.
+- Girsa op `print` restores the plain print where Sefaria's edition added its own bracket (used at 10a:2, where the print and the shiur read מוסיף and Sefaria adds [אינו]).
 - `node render.cjs <map.html> <shotsDir>` checks it in Chrome at phone size; `sheet.py <shotsDir>` joins the screenshots.
 - Then follow the chazarah-publish skill.
 
