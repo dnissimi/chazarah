@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<!--
+  gemara-map template — bilingual (HE⇄EN), site-aligned, self-describing.
+  Fill the placeholders and write the result as one self-contained .html file
+  that serves both /he and /en (ADR 0006: client JS defaults from the URL leaf).
+
+  TWO orthogonal toggles:
+   - page HE⇄EN (whole page): the authored layer — node "meaning" labels, the
+     citation translation column, and all chrome. Default from the URL's trailing
+     /he|/en (fallback he); also flips <html lang>/dir.
+   - per-chart meaning⇄original: flips that chart's node labels to the VERBATIM
+     Aramaic original (available on both language pages).
+  ⇒ each sugya chart carries THREE graph sources: src-he, src-en, src-ar.
+
+  Placeholders:
+    META          -> the gemara-map: <meta> block + <meta name="description"> (he blurb).
+    TITLE         -> structural <title> (Hebrew).
+    TITLE_HE / TITLE_EN, SUBTITLE_HE / SUBTITLE_EN, TAKEAWAY_HE / TAKEAWAY_EN.
+    OVERVIEW      -> overview <section> (src-he + src-en, no toggle) or "" for a single sugya.
+    SECTIONS      -> one sugya section per sugya (see SKILL.md for the shape).
+    FEEDBACK      -> the report-a-correction pill+modal markup, or "" when no feedback_path.
+  (All written WITHOUT the double-brace tokens in this comment on purpose, so a
+  global string-replace won't match here. The live tokens appear once below.)
+-->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מפת הסוגיא — תמורה י׳</title>
+<meta name="description" content="כשאחד מקדיש בהמה ואחר מתכפר בה, המקדיש מוסיף חומש בפדיון, והמתכפר עושה תמורה. המשנה מלמדת שאין תמורה באיברים ובעוברים, ורבי יוסי חולק על איבר מול בהמה שלמה. מכאן מחלוקת גדולה: בר פדא אומר שאין קדושה חלה על עובר, ורבי יוחנן אומר שהיא חלה. רבי ירמיה מקשה על בר פדא שוב ושוב, ורבי זירא עונה: או שרק הערך של העובר קדוש, או שמדובר בעובר של קרבן, שקדוש מעצמו. עד כאן בר פדא לא נדחה.">
+<meta name="gemara-map:corpus" content="talmud">
+<meta name="gemara-map:book" content="temurah">
+<meta name="gemara-map:location" content="10">
+<meta name="gemara-map:sefaria-ref" content="Temurah 10">
+<meta name="gemara-map:topic-he" content="מי עושה תמורה, תמורה באיברים ובעוברים, והאם אפשר להקדיש עובר">
+<meta name="gemara-map:topic-en" content="Who makes the substitute, substituting with limbs and fetuses, and whether a fetus can be consecrated">
+<meta name="gemara-map:title-he" content="מפת הסוגיא — תמורה י׳">
+<meta name="gemara-map:title-en" content="Sugya map — Temurah 10">
+<meta name="gemara-map:blurb-he" content="כשאחד מקדיש בהמה ואחר מתכפר בה, המקדיש מוסיף חומש בפדיון, והמתכפר עושה תמורה. המשנה מלמדת שאין תמורה באיברים ובעוברים, ורבי יוסי חולק על איבר מול בהמה שלמה. מכאן מחלוקת גדולה: בר פדא אומר שאין קדושה חלה על עובר, ורבי יוחנן אומר שהיא חלה. רבי ירמיה מקשה על בר פדא שוב ושוב, ורבי זירא עונה: או שרק הערך של העובר קדוש, או שמדובר בעובר של קרבן, שקדוש מעצמו. עד כאן בר פדא לא נדחה.">
+<meta name="gemara-map:blurb-en" content="When one person consecrates an animal and another atones with it, the one who consecrated adds a fifth when it is redeemed, and the one who atones makes the substitute. The Mishnah teaches that there is no substituting with limbs or fetuses, and Rabbi Yosei disagrees about a limb against a whole animal. This leads to a major dispute: Bar Padda says a fetus does not become holy, and Rabbi Yoḥanan says it does. Rabbi Yirmeya objects to Bar Padda again and again, and Rabbi Zeira answers: either only the fetus’s value is holy, or it is the fetus of an offering, which is holy by itself. So far, Bar Padda has not been disproved.">
+<meta name="gemara-map:sugya-count" content="7">
+<meta name="gemara-map:languages" content="he,en">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=David+Libre:wght@400;500;700&family=Frank+Ruhl+Libre:wght@400;500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* bone palette — aligned to the Chazarah site (src/styles/global.css) */
+    --bg:#f1ece2; --ink:#1c1815; --ink-2:#574f48; --muted:#8a8278;
+    --card:#f8f3e8; --border:#e3dccd;
+    --accent:#2a3a6b; --accent-soft:#3d4f7e;   /* structural chrome only */
+    /* functional node colors — carry meaning, match the legend; do NOT site-align */
+    --mishnah:#fde68a;  --mishnah-line:#b45309;
+    --statement:#e0e7ff;--statement-line:#3730a3;
+    --question:#fecaca; --question-line:#b91c1c;
+    --answer:#bbf7d0;   --answer-line:#15803d;
+    --proof:#ddd6fe;    --proof-line:#6d28d9;
+    --conclusion:#fef08a;--conclusion-line:#a16207;
+    --font-display:'David Libre',Georgia,serif;       /* h1 only (dominant header) */
+    --font-serif:'Frank Ruhl Libre',Georgia,serif;    /* reading content + h2/h3 */
+    --font-body:'Heebo','Segoe UI',Arial,sans-serif;  /* UI/body */
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--font-body); line-height:1.7}
+  body[data-lang="he"]{direction:rtl} body[data-lang="en"]{direction:ltr}
+  /* bilingual chrome: show only the active language */
+  [data-when]{display:none}
+  body[data-lang="he"] [data-when="he"]{display:revert}
+  body[data-lang="en"] [data-when="en"]{display:revert}
+
+  .wrap{max-width:1040px; margin:0 auto; padding:28px 20px 110px}
+  header{text-align:center; margin-bottom:18px}
+  h1{font-family:var(--font-display); font-size:2rem; margin:0 0 6px; color:var(--ink)}
+  .subtitle{color:var(--muted); font-size:.95rem}
+  .takeaway{background:#fffdf6; border:1px solid var(--accent-soft); border-radius:12px; padding:14px 18px; margin:18px 0; font-size:1.05rem}
+  .takeaway b{font-family:var(--font-serif)}
+  .legend{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:16px 0 24px; font-size:.85rem}
+  .legend span.chip{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; border:1px solid var(--border); background:var(--card)}
+  .swatch{width:13px; height:13px; border-radius:3px; display:inline-block}
+  .chart{position:relative; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; overflow-x:auto; box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .mermaid-target{display:flex; justify-content:center; min-height:40px}
+  /* Hebrew and Aramaic charts run right to left: the rtl-flip script below mirrors the
+     drawing and flips each label back. */
+  .mermaid-target svg.rtl-flip{transform:scaleX(-1)}
+  .chart .nodeLabel,.chart .edgeLabel{font-family:var(--font-serif) !important}
+  /* per-chart Aramaic toggle — low-contrast until hover, like .report-pill */
+  .lang-toggle{position:absolute; top:10px; inset-inline-start:10px; z-index:2; cursor:pointer; font-family:var(--font-body); font-size:.72rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:3px 10px; opacity:.4; transition:opacity .15s ease, color .15s ease, border-color .15s ease}
+  .lang-toggle:hover, .lang-toggle:focus-visible{opacity:1; color:var(--accent); border-color:var(--accent); outline:none}
+  .overview h2{text-align:center}
+  section.sugya{margin-top:34px; padding-top:6px}
+  section.sugya h2{font-family:var(--font-serif); margin:0 0 4px; border-bottom:2px solid var(--border); padding-bottom:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .badge{background:var(--accent); color:#fff; font-size:.8rem; font-weight:700; border-radius:999px; padding:2px 12px}
+  section.sugya h2 .ref{margin-inline-start:auto; color:var(--muted); font-size:.8rem; font-weight:400}
+  .lead{color:var(--ink-2); margin:8px 0 14px}
+  h2,h3{font-family:var(--font-serif)}
+  h3{color:var(--muted); margin:18px 0 10px; font-size:1rem}
+  .quote{background:var(--card); border:1px solid var(--border); border-inline-start:5px solid var(--accent); border-radius:10px; padding:12px 16px; margin:0 0 12px}
+  .quote .num{display:inline-block; min-width:1.7em; height:1.7em; line-height:1.7em; text-align:center; background:var(--accent); color:#fff; border-radius:50%; font-weight:700; font-size:.85rem; margin-inline-end:8px}
+  .quote .ref{color:var(--muted); font-size:.8rem}
+  .quote .orig{font-family:var(--font-serif); font-size:1.15rem; margin:6px 0 6px; direction:rtl; text-align:right}
+  .quote .trans{color:var(--ink-2)}
+  .quote .trans[data-when="he"]{direction:rtl; text-align:right}
+  .quote .trans[data-when="en"]{direction:ltr; text-align:left}
+  .quote .trans[data-when="he"]:before{content:"תרגום: "; color:var(--muted); font-weight:500}
+  .quote .trans[data-when="en"]:before{content:"Davidson (Sefaria): "; color:var(--muted); font-weight:500}
+  footer{text-align:center; color:var(--muted); font-size:.8rem; margin-top:44px}
+
+  /* report-a-correction affordance */
+  .report-pill{position:fixed; bottom:16px; inset-inline-end:16px; z-index:20; cursor:pointer; font-family:var(--font-body); font-size:.82rem; color:var(--ink-2); background:var(--card); border:1px solid var(--border); border-radius:999px; padding:8px 16px; box-shadow:0 2px 6px rgba(0,0,0,.08); opacity:.55; transition:opacity .15s}
+  .report-pill:hover{opacity:1; border-color:var(--accent)}
+  .report-modal{position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:rgba(28,24,21,.45)}
+  .report-modal.open{display:flex}
+  .report-dialog{position:relative; width:min(680px,94vw); height:min(720px,90vh); background:var(--card); border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.3); overflow:hidden}
+  .report-dialog iframe{width:100%; height:100%; border:0}
+  .report-close{position:absolute; top:8px; inset-inline-end:10px; z-index:2; cursor:pointer; font-size:1.4rem; line-height:1; border:0; background:transparent; color:var(--ink-2)}
+</style>
+<script id="rtl-flip">
+/* Mirror Hebrew/Aramaic charts once drawn: flip the <svg> (CSS class) and flip each
+   label back by wrapping its <foreignObject> in an SVG <g> transform. CSS transforms on
+   SVG content are unreliable on iOS Safari, so the label flip uses SVG attributes. */
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  function mirrored(target) {
+    var chart = target.closest('.chart');
+    return document.body.getAttribute('data-lang') === 'he' || (chart && chart.getAttribute('data-view') === 'original');
+  }
+  function flip(svg) {
+    svg.setAttribute('data-rtl-done', '1');
+    var target = svg.closest('.mermaid-target');
+    if (!target || !mirrored(target)) return;
+    var fos = svg.querySelectorAll('foreignObject');
+    for (var i = 0; i < fos.length; i++) {
+      var fo = fos[i];
+      var x = parseFloat(fo.getAttribute('x')) || 0;
+      var w = parseFloat(fo.getAttribute('width')) || 0;
+      if (!w) continue;
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('transform', 'translate(' + (2 * x + w) + ',0) scale(-1,1)');
+      fo.parentNode.insertBefore(g, fo);
+      g.appendChild(fo);
+    }
+    svg.classList.add('rtl-flip');
+  }
+  function scan() {
+    var svgs = document.querySelectorAll('.mermaid-target > svg:not([data-rtl-done])');
+    for (var i = 0; i < svgs.length; i++) flip(svgs[i]);
+  }
+  new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
+<style id="sources-collapse-css">
+/* Collapsible "Sources & translation" (closed by default; a chart-node tap opens it).
+   Same snippet the site wrapper injects (src/lib/sources-collapse.ts): keep identical. */
+details.sources > summary{list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+details.sources > summary::-webkit-details-marker{display:none}
+details.sources > summary h3{display:flex;align-items:center;gap:8px}
+details.sources > summary h3::before{content:'';flex:none;width:.42em;height:.42em;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+html[dir="rtl"] details.sources > summary h3::before{transform:rotate(135deg)}
+details.sources[open] > summary h3::before,html[dir="rtl"] details.sources[open] > summary h3::before{transform:rotate(45deg)}
+details.sources > summary h3 .sources-count{font-weight:400;opacity:.7}
+details.sources > summary:hover h3{color:var(--ink,inherit)}
+@media (prefers-reduced-motion: reduce){details.sources > summary h3::before{transition:none}}
+</style>
+<script id="sources-collapse">
+(function () {
+  function nodeOf(el, stop) {
+    while (el && el !== stop) {
+      if (el.classList && el.classList.contains('node')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function collapse(sec) {
+    if (sec.getAttribute('data-sources-done')) return;
+    sec.setAttribute('data-sources-done', '1');
+    var h3 = null;
+    for (var c = sec.firstElementChild; c; c = c.nextElementSibling) {
+      if (c.tagName === 'H3' && c.nextElementSibling && c.nextElementSibling.classList.contains('quote')) { h3 = c; break; }
+    }
+    if (!h3) return;
+    var det = document.createElement('details');
+    det.className = 'sources';
+    var sum = document.createElement('summary');
+    det.appendChild(sum);
+    sec.insertBefore(det, h3);
+    sum.appendChild(h3);
+    var n = 0;
+    while (det.nextSibling) {
+      var s = det.nextSibling;
+      if (s.nodeType === 1 && s.classList.contains('quote')) n++;
+      det.appendChild(s);
+    }
+    var cnt = document.createElement('span');
+    cnt.className = 'sources-count';
+    cnt.textContent = '(' + n + ')';
+    h3.appendChild(cnt);
+    var chart = sec.querySelector('.chart');
+    if (!chart) return;
+    var sx = 0, sy = 0;
+    function down(e) { sx = e.clientX; sy = e.clientY; }
+    function up(e) {
+      if (e.target.closest && e.target.closest('.lang-toggle')) return;
+      if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) return;
+      if (chart.contains(e.target) && nodeOf(e.target, chart)) det.open = true;
+    }
+    if (window.PointerEvent) {
+      sec.addEventListener('pointerdown', down, true);
+      sec.addEventListener('pointerup', up, true);
+    } else {
+      sec.addEventListener('mousedown', down, true);
+      sec.addEventListener('click', up, true);
+    }
+  }
+  function start() {
+    var secs = document.querySelectorAll('section.sugya');
+    for (var i = 0; i < secs.length; i++) collapse(secs[i]);
+  }
+  window.addEventListener('beforeprint', function () {
+    var ds = document.querySelectorAll('details.sources');
+    for (var i = 0; i < ds.length; i++) ds[i].open = true;
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+</head>
+<body data-lang="he">
+
+<div class="wrap">
+  <header>
+    <h1><span data-when="he">מפת הסוגיא — תמורה י׳</span><span data-when="en">Sugya map — Temurah 10</span></h1>
+    <div class="subtitle"><span data-when="he">תמורה י׳ א:ג׳-י״א א:ד׳ · Temurah 10a:3-11a:4</span><span data-when="en">Temurah 10a:3-11a:4 · תמורה י׳ א:ג׳-י״א א:ד׳</span></div>
+  </header>
+
+  <div class="takeaway">
+    <span data-when="he"><b>שורה תחתונה:</b> כשאחד מקדיש בהמה ואחר מתכפר בה, המקדיש מוסיף חומש בפדיון, והמתכפר עושה תמורה. המשנה מלמדת שאין תמורה באיברים ובעוברים, ורבי יוסי חולק על איבר מול בהמה שלמה. מכאן מחלוקת גדולה: בר פדא אומר שאין קדושה חלה על עובר, ורבי יוחנן אומר שהיא חלה. רבי ירמיה מקשה על בר פדא שוב ושוב, ורבי זירא עונה: או שרק הערך של העובר קדוש, או שמדובר בעובר של קרבן, שקדוש מעצמו. עד כאן בר פדא לא נדחה.</span>
+    <span data-when="en"><b>Bottom line:</b> When one person consecrates an animal and another atones with it, the one who consecrated adds a fifth when it is redeemed, and the one who atones makes the substitute. The Mishnah teaches that there is no substituting with limbs or fetuses, and Rabbi Yosei disagrees about a limb against a whole animal. This leads to a major dispute: Bar Padda says a fetus does not become holy, and Rabbi Yoḥanan says it does. Rabbi Yirmeya objects to Bar Padda again and again, and Rabbi Zeira answers: either only the fetus’s value is holy, or it is the fetus of an offering, which is holy by itself. So far, Bar Padda has not been disproved.</span>
+  </div>
+
+  <div class="legend">
+    <span class="chip"><i class="swatch" style="background:var(--mishnah)"></i><span data-when="he">משנה</span><span data-when="en">Mishnah</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--statement)"></i><span data-when="he">מימרא / דעה</span><span data-when="en">Statement</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--question)"></i><span data-when="he">קושיא / מיתיבי</span><span data-when="en">Question / objection</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--answer)"></i><span data-when="he">תירוץ / יישוב</span><span data-when="en">Answer</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--proof)"></i><span data-when="he">ראיה / תא שמע</span><span data-when="en">Proof</span></span>
+    <span class="chip"><i class="swatch" style="background:var(--conclusion)"></i><span data-when="he">מסקנה</span><span data-when="en">Conclusion</span></span>
+  </div>
+
+  <section class="overview">
+  <h2><span data-when="he">מפת־על — סדר הסוגיות</span><span data-when="en">Overview — the sugyot in order</span></h2>
+  <div class="chart">
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  O1["1 · המקדיש או המתכפר?<br/>10a:3-9"]:::statement
+  O2(["2 · משנה: תמורה באיברים ובעוברים<br/>10a:10-11"]):::mishnah
+  O3["3 · האם אפשר להקדיש עובר?<br/>10a:12-10b:2"]:::statement
+  O4["4 · לשון אחרת: העובר אינו חלק מאמו<br/>10b:3-5"]:::statement
+  O5["5 · קושיות על בר פדא: קדושת דמים<br/>10b:6-10"]:::statement
+  O6["6 · קושיא מהמשנה שלנו<br/>10b:11-15"]:::statement
+  O7["7 · קושיא ממשנה אחרת<br/>10b:16-11a:4"]:::statement
+  O1 --> O2
+  O2 --> O3
+  O3 --> O4
+  O4 --> O5
+  O5 --> O6
+  O6 --> O7
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+  click O4 "#sugya-4"
+  click O5 "#sugya-5"
+  click O6 "#sugya-6"
+  click O7 "#sugya-7"
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  O1["1 · The one who consecrates or the one who atones?<br/>10a:3-9"]:::statement
+  O2(["2 · Mishnah: substituting with limbs and fetuses<br/>10a:10-11"]):::mishnah
+  O3["3 · Can a fetus be consecrated?<br/>10a:12-10b:2"]:::statement
+  O4["4 · Another version: the fetus is not part of its mother<br/>10b:3-5"]:::statement
+  O5["5 · Objections to Bar Padda: holiness of value<br/>10b:6-10"]:::statement
+  O6["6 · Objection from our Mishnah<br/>10b:11-15"]:::statement
+  O7["7 · Objection from another Mishnah<br/>10b:16-11a:4"]:::statement
+  O1 --> O2
+  O2 --> O3
+  O3 --> O4
+  O4 --> O5
+  O5 --> O6
+  O6 --> O7
+  click O1 "#sugya-1"
+  click O2 "#sugya-2"
+  click O3 "#sugya-3"
+  click O4 "#sugya-4"
+  click O5 "#sugya-5"
+  click O6 "#sugya-6"
+  click O7 "#sugya-7"
+    </script>
+  </div>
+</section>
+
+  <section class="sugya" id="sugya-1">
+  <h2><span class="badge"><span data-when="he">סוגיה 1</span><span data-when="en">Sugya 1</span></span>
+      <span data-when="he">מי נחשב הבעלים: המקדיש או המתכפר?</span><span data-when="en">Who counts as the owner: the one who consecrates or the one who atones?</span>
+      <span class="ref">Temurah 10a:3-9</span></h2>
+  <div class="lead"><span data-when="he">ראובן הקדיש בהמה כדי ששמעון יתכפר בה. נולדו שתי שאלות. אם נפל בבהמה מום ופודים אותה, מי צריך להוסיף חומש על המחיר? ומי יכול לעשות בה תמורה? על החומש רבא מביא פסוק: המקדיש. על התמורה הוא מוכיח שזה המתכפר: אחרת גם ציבור ושותפים היו עושים תמורה, דרך שליח אחד שמקדיש בשבילם. הגמרא מביאה עוד ראיה מנזיר ודוחה אותה. בסוף רבי יוחנן פוסק: המקדיש מוסיף חומש, והמתכפר עושה תמורה.</span><span data-when="en">Reuven consecrated an animal so that Shimon could atone with it. This raises two questions. If the animal gets a blemish and is redeemed, who must add a fifth to the price? And who can make a substitute with it? On the fifth, Rava brings a verse: the one who consecrates. On the substitute, he shows that it is the one who atones: otherwise a community or partners could make a substitute too, through one agent who consecrates for them. The Gemara brings another proof, from a nazirite, and rejects it. In the end Rabbi Yoḥanan rules: the one who consecrates adds a fifth, and the one who atones makes the substitute.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① מי מוסיף חומש בפדיון: המקדיש או המתכפר?"}:::question
+  A1["① רבא: המקדיש — כך כתוב בפסוק"]:::answer
+  Q2{"② ומי עושה תמורה?"}:::question
+  A2["② רבא: לא המקדיש — אחרת גם ציבור ושותפים יעשו תמורה דרך שליח"]:::answer
+  P1["③ ברייתא על נזיר: הפסוק מדבר גם בקרבן שאחרים הפרישו לו"]:::proof
+  P2["④ שיכול להתכפר בו זה פשוט — אז הפסוק מלמד שהמתכפר עושה תמורה"]:::proof
+  A3["⑤ לא, זה על כפרה: הייתי חושב שנזיר מתכפר רק בקרבן משלו"]:::answer
+  C1["⑥ רבי יוחנן: המקדיש מוסיף חומש, והמתכפר עושה תמורה"]:::conclusion
+  S1["⑦ ועוד: תרם משלו על של אחרים — טובת ההנאה שלו"]:::statement
+  Q1 -->|תירוץ| A1
+  A1 -->|שאלה שנייה| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|ועוד ראיה| P1
+  P1 -->|למאי הלכתא| P2
+  P2 -.->|דחייה| A3
+  A3 -->|מסקנה| C1
+  C1 -->|ועוד| S1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① Who adds a fifth when redeeming: the one who consecrated, or the one who atones?"}:::question
+  A1["① Rava: the one who consecrated — so the verse says"]:::answer
+  Q2{"② And who makes a substitute?"}:::question
+  A2["② Rava: not the one who consecrated — or a community and partners could do it through an agent"]:::answer
+  P1["③ A baraita on a nazirite: the verse also speaks of an offering others set aside for him"]:::proof
+  P2["④ That he can atone with it is obvious — so it teaches that the one who atones makes a substitute"]:::proof
+  A3["⑤ No, it is about atonement: I might think a nazirite atones only with his own offering"]:::answer
+  C1["⑥ Rabbi Yoḥanan: the one who consecrated adds a fifth; the one who atones makes the substitute"]:::conclusion
+  S1["⑦ Also: he gave teruma from his own for someone else’s — the benefit is his"]:::statement
+  Q1 -->|answer| A1
+  A1 -->|second question| Q2
+  Q2 -->|answer| A2
+  A2 -->|another proof| P1
+  P1 -->|what does it teach| P2
+  P2 -.->|rejection| A3
+  A3 -->|conclusion| C1
+  C1 -->|and also| S1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① מַקְדִּישׁ מוֹסִיף חוֹמֶשׁ, אוֹ מִתְכַּפֵּר מוֹסִיף חוֹמֶשׁ?"}:::question
+  A1["① ״וְאִם הַמַּקְדִּישׁ יִגְאַל אֶת בֵּיתוֹ״ — מַקְדִּישׁ, וְלֹא מִתְכַּפֵּר"]:::answer
+  Q2{"② מַקְדִּישׁ עוֹשֶׂה תְּמוּרָה, אוֹ מִתְכַּפֵּר עוֹשֶׂה תְּמוּרָה?"}:::question
+  A2["② אִם כֵּן, מָצִינוּ צִיבּוּר וְשׁוּתָּפִין עוֹשִׂין תְּמוּרָה, כְּגוֹן דְּשַׁוּוֹ שָׁלִיחַ לְאַקְדּוֹשֵׁי"]:::answer
+  P1["③ ״מִלְּבַד אֲשֶׁר תַּשִּׂיג יָדוֹ״ — שֶׁהִפְרִישׁוּ לוֹ אֲחֵרִים"]:::proof
+  P2["④ אַף כְּשֶׁהִפְרִישׁוּ לוֹ אֲחֵרִים — עוֹשֶׂה תְּמוּרָה. שְׁמַע מִינַּהּ: בָּתַר מִתְכַּפֵּר אָזְלִינַן!"]:::proof
+  A3["⑤ הֲוָה אָמֵינָא גְּזֵירַת הַכָּתוּב הוּא ״קׇרְבָּנוֹ״ מִדִּידֵיהּ הוּא דְּמִכַּפַּר, מִדַּאֲחֵרִים לָא, קָא מַשְׁמַע לַן"]:::answer
+  C1["⑥ מַקְדִּישׁ מוֹסִיף חוֹמֶשׁ, וּמִתְכַּפֵּר עוֹשֶׂה תְּמוּרָה"]:::conclusion
+  S1["⑦ תּוֹרֵם מִשֶּׁלּוֹ עַל שֶׁל אֲחֵרִים — טוֹבַת הֲנָאָה שֶׁלּוֹ"]:::statement
+  Q1 -->|תירוץ| A1
+  A1 -->|שאלה שנייה| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|ועוד ראיה| P1
+  P1 -->|למאי הלכתא| P2
+  P2 -.->|דחייה| A3
+  A3 -->|מסקנה| C1
+  C1 -->|ועוד| S1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">תמורה י׳ א:ג׳ — Temurah 10a:3</span></div>
+    <div class="orig">בָּעֵי רָמֵי בַּר חָמָא: מַקְדִּישׁ מוֹסִיף חוֹמֶשׁ, אוֹ (מכפר) [מִתְכַּפֵּר] מוֹסִיף חוֹמֶשׁ? אָמַר רָבָא: אָמַר קְרָא ״וְאִם הַמַּקְדִּישׁ יִגְאַל אֶת בֵּיתוֹ״ — מַקְדִּישׁ, וְלֹא מִתְכַּפֵּר.</div>
+    <div class="trans" data-when="he">שאל רמי בר חמא: כשאדם אחד הקדיש בהמה ואדם אחר מתכפר בה, ועכשיו פודים אותה — האם המקדיש מוסיף חומש, או המתכפר מוסיף חומש? אמר רבא: אמר הפסוק ״ואם המקדיש יגאל את ביתו״ — המקדיש, ולא המתכפר.</div>
+    <div class="trans" data-when="en">Rami bar Ḥama raises a dilemma: If one person consecrates his animal to be used as an offering by another, does the one who consecrates it add one-fifth when he redeems it, or does the one atoning by means of the offering add one-fifth? Who is considered the owner of the offering? Rava said that the verse states: “And if he that consecrated it will redeem his house, then he shall add the fifth part of the money” (Leviticus 27:15). It may be inferred from here that only the one who consecrates the item adds one-fifth, but not the one for whom the offering atones.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">תמורה י׳ א:ד׳ — Temurah 10a:4</span></div>
+    <div class="orig">בָּעֵי רָמֵי בַּר חָמָא: מַקְדִּישׁ עוֹשֶׂה תְּמוּרָה, אוֹ מִתְכַּפֵּר עוֹשֶׂה תְּמוּרָה? אָמַר רָבָא: אִם כֵּן, מָצִינוּ צִיבּוּר וְשׁוּתָּפִין עוֹשִׂין תְּמוּרָה, כְּגוֹן דְּשַׁוּוֹ שָׁלִיחַ לְאַקְדּוֹשֵׁי.</div>
+    <div class="trans" data-when="he">שאל רמי בר חמא: המקדיש עושה תמורה, או המתכפר עושה תמורה? אמר רבא: אם כן, אם המקדיש הוא שעושה תמורה, מצאנו שציבור ושותפים עושים תמורה, למשל כשמינו שליח אחד להקדיש בשבילם. והרי ציבור ושותפים אינם עושים תמורה.</div>
+    <div class="trans" data-when="en">Rami bar Ḥama raises a dilemma: If one person consecrates an animal to be used as an offering by another, can the one who consecrates it render another animal a substitute for it, or can the one achieving atonement through it render a substitute for it? Rava said: If it were so, that the one who consecrates it can render a substitute for it, we would find a case where the community or partners can render a substitute for their consecrated animal, for example where they appointed an agent to consecrate an animal for them. The mishna (13a) states that one cannot substitute for consecrated animals belonging to the community or to partners. By contrast, in this case, since only one person consecrated it, he would be able to substitute for it, contrary to the mishna.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">תמורה י׳ א:ה׳ — Temurah 10a:5</span></div>
+    <div class="orig">וְעוֹד, דְּאָמַר רַב נַחְמָן אָמַר רַב הוּנָא: תָּנָא ״קׇרְבָּנוֹ לַה׳ עַל נִזְרוֹ מִלְּבַד אֲשֶׁר תַּשִּׂיג יָדוֹ״, וְכִי נָזִיר נִידּוֹן בְּהֶשֵּׂג יָד? הָא כֵּיצַד? ״קׇרְבָּנוֹ לַה׳ עַל נִזְרוֹ״ — שֶׁהִפְרִישׁ מִשֶּׁלּוֹ, ״מִלְּבַד אֲשֶׁר תַּשִּׂיג יָדוֹ״ — שֶׁהִפְרִישׁוּ לוֹ אֲחֵרִים.</div>
+    <div class="trans" data-when="he">ועוד ראיה: שאמר רב נחמן אמר רב הונא: שנו בברייתא: ״קרבנו לה׳ על נזרו מלבד אשר תשיג ידו״. וכי קרבנות הנזיר נקבעים לפי מה שידו משגת? אלא איך מבינים את הפסוק? ״קרבנו לה׳ על נזרו״ — כשהפריש קרבן משלו; ״מלבד אשר תשיג ידו״ — כשאחרים הפרישו לו קרבן.</div>
+    <div class="trans" data-when="en">And furthermore, Rav Naḥman says that Rav Huna says: The Sages taught in a baraita: The verse states: “This is the law of the nazirite who vows, and of his offering unto the Lord for his naziriteship, besides that for which his means suffice; according to his vow which he vows” (Numbers 6:21). But is the offering of a nazirite judged according to his means? The offerings of a nazirite are fixed by the Torah. How is it possible to understand this clause: “Besides that for which his means suffice”? Rather, the clause “his offering unto the Lord for his naziriteship” is referring to a case where he separated an offering from his own animals, whereas the clause “besides that for which his means suffice” is referring to a case where others separated the offering for him. This teaches that designation by others is effective.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">תמורה י׳ א:ו׳ — Temurah 10a:6</span></div>
+    <div class="orig">לְמַאי הִילְכְתָא? אִילֵּימָא לְעִנְיַן כַּפָּרָה — פְּשִׁיטָא דְּמִכַּפַּר לֵיהּ! אֶלָּא לְעִנְיַן תְּמוּרָה, וְהָכִי קָאָמַר: אַף כְּשֶׁהִפְרִישׁוּ לוֹ אֲחֵרִים — עוֹשֶׂה תְּמוּרָה. שְׁמַע מִינַּהּ: בָּתַר מִתְכַּפֵּר אָזְלִינַן!</div>
+    <div class="trans" data-when="he">לאיזו הלכה נאמר הדבר? אם נאמר לעניין כפרה, פשוט שהוא מתכפר בקרבן שנתנו לו! אלא לעניין תמורה, וכך הוא אומר: גם כשאחרים הפרישו לו את הקרבן, הוא עושה בו תמורה. למד מכאן: הולכים אחרי המתכפר!</div>
+    <div class="trans" data-when="en">With regard to what halakha is this baraita stated? If we say that it is with regard to the matter of atonement, and it is teaching that a nazirite can atone even by means of an offering designated for him by others, isn’t it obvious that such an offering can atone for him? Once it is his offering, he can certainly use it. Rather, the ruling of this baraita must be stated with regard to substitution, and this is what it is saying: Even in a case where others separated the offering for him, he alone can render a substitute for it. Conclude from this verse that we follow the one for whom the offering atones, and only he can effect substitution for the offering.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">תמורה י׳ א:ז׳ — Temurah 10a:7</span></div>
+    <div class="orig">לָא לְעִנְיַן (תְּמוּרָה) [כַּפָּרָה], וּדְקָא קַשְׁיָא לָךְ מַתָּנָה דְּקָא יָהֲבִין לֵיהּ — אִי לָאו דְּרַבִּי רַחֲמָנָא ״מִלְּבַד אֲשֶׁר תַּשִּׂיג יָדוֹ״, הֲוָה אָמֵינָא גְּזֵירַת הַכָּתוּב הוּא ״קׇרְבָּנוֹ״ מִדִּידֵיהּ הוּא דְּמִכַּפַּר, מִדַּאֲחֵרִים לָא, קָא מַשְׁמַע לַן.</div>
+    <div class="trans" data-when="he">לא, הפסוק נאמר לעניין כפרה. ומה שקשה לך, שהרי נתנו לו מתנה: אילו התורה לא ריבתה ״מלבד אשר תשיג ידו״, הייתי אומר שזו גזירת הכתוב: ״קרבנו״, רק בקרבן משלו הוא מתכפר, ומשל אחרים לא. לכן הפסוק מלמד שהוא מתכפר גם משל אחרים.</div>
+    <div class="trans" data-when="en">The Gemara responds: The baraita is not referring to substitution, but to the matter of atonement. And that which is difficult for you, that it is obvious that the nazirite can atone by bringing an offering consecrated by another, as they have given it to him as a gift, this is in fact not obvious. Had the Merciful One not included an offering received from another by writing the clause “besides that for which his means suffice,” I would say that it is a Torah edict expressed in the term “his offering,” that a nazirite can atone only with an offering consecrated from his own animals, but not through one received from the animals of others. Therefore, the verse teaches us that he can atone even with an offering received from others.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">תמורה י׳ א:ח׳ — Temurah 10a:8</span></div>
+    <div class="orig">מַאי הָוֵי עֲלַהּ? תָּא שְׁמַע, דְּאָמַר רַבִּי אֲבָהוּ אָמַר רַבִּי יוֹחָנָן: מַקְדִּישׁ מוֹסִיף חוֹמֶשׁ, וּמִתְכַּפֵּר עוֹשֶׂה תְּמוּרָה.</div>
+    <div class="trans" data-when="he">מה הייתה המסקנה בזה? בוא ושמע, שאמר רבי אבהו אמר רבי יוחנן: המקדיש מוסיף חומש, והמתכפר עושה תמורה.</div>
+    <div class="trans" data-when="en">Having failed to resolve Rami bar Ḥama’s dilemma, the Gemara asks: What halakhic conclusion was reached about this matter? The Gemara answers: Come and hear a proof from that which Rabbi Abbahu said that Rabbi Yoḥanan said: If one consecrates his animal as an offering for someone else’s atonement, and he subsequently redeems the animal, he adds one-fifth to its value as the owner. But only the one for whom the offering atones can render a substitute for it. This resolves the dilemma of Rami bar Ḥama.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">7</span> <span class="ref">תמורה י׳ א:ט׳ — Temurah 10a:9</span></div>
+    <div class="orig">תּוֹרֵם מִשֶּׁלּוֹ עַל שֶׁל אֲחֵרִים — טוֹבַת הֲנָאָה שֶׁלּוֹ. מַאי טַעְמָא? אָמַר קְרָא: ״אֶת כׇּל מַעְשַׂר תְּבוּאָתְךָ... וְנָתַתָּ וְגוֹ׳״.</div>
+    <div class="trans" data-when="he">ומי שתורם תרומה מהתבואה שלו על התבואה של אחרים, טובת ההנאה שלו: הוא מחליט לאיזה כהן לתת, וההנאה שמשלמים לו על כך שייכת לו. מה הטעם? אמר הפסוק: ״את כל מעשר תבואתך… ונתת וגו׳״. הנתינה תלויה במי שהפריש מתבואתו.</div>
+    <div class="trans" data-when="en">Rabbi Yoḥanan’s statement continues: And if one separates teruma from his produce to exempt the produce of others, so that the other’s produce will be permitted in consumption, the benefit of discretion is his. He is entitled to determine which priest receives the teruma. The Gemara explains: What is the reason for this? The verse states: “When you have made an end of tithing all the tithe of your produce in the third year, which is the year of tithing, and have given it to the Levite, to the stranger, to the fatherless, and to the widow” (Deuteronomy 26:12). This indicates that the one actually giving the produce chooses to whom to give it.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-2">
+  <h2><span class="badge"><span data-when="he">סוגיה 2</span><span data-when="en">Sugya 2</span></span>
+      <span data-when="he">משנה: תמורה באיברים ובעוברים</span><span data-when="en">Mishnah: substituting with limbs and fetuses</span>
+      <span class="ref">Temurah 10a:10-11</span></h2>
+  <div class="lead"><span data-when="he">האם אפשר לעשות תמורה כשאחד הצדדים הוא רק איבר של בהמה, או עובר במעי אמו? התנא הראשון: לא, גם לא כשהצד השני הוא בהמה שלמה. רבי יוסי מסכים שבהמה שלמה אינה נעשית תמורה של איבר. אבל איבר יכול להיות תמורה של בהמה שלמה. הטעם: מי שאומר ״רגלה של זו עולה״, כל הבהמה נעשית עולה. כך גם בתמורה: הקדושה חלה על הרגל ומתפשטת לכל הבהמה.</span><span data-when="en">Can someone make a substitute when one side is only a limb of an animal, or a fetus inside its mother? The first tanna: no, not even when the other side is a whole animal. Rabbi Yosei agrees that a whole animal does not become a substitute for a limb. But a limb can be a substitute for a whole animal. His reason: when someone says “the leg of this one is a burnt offering,” the whole animal becomes a burnt offering. It is the same with a substitute: the leg becomes holy, and the holiness spreads to the whole animal.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① משנה: אין תמורה באיבר או בעובר, גם לא מול בהמה שלמה"]):::mishnah
+  M2(["② רבי יוסי: איבר יכול להיות תמורה של בהמה שלמה, אבל לא להפך"]):::mishnah
+  P1["② כמו בהקדש: ״רגלה עולה״ — כולה עולה"]:::proof
+  M1 -->|מחלוקת| M2
+  M2 -->|הטעם| P1
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① Mishnah: no substitute with a limb or a fetus, not even against a whole animal"]):::mishnah
+  M2(["② Rabbi Yosei: a limb can substitute for a whole animal, but not the reverse"]):::mishnah
+  P1["② As with consecrating: “its leg is a burnt offering” — all of it is"]:::proof
+  M1 -->|dispute| M2
+  M2 -->|the reason| P1
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  M1(["① אֵין מְמִירִין, לֹא אֵבָרִין בְּעוּבָּרִין, וְלֹא עוּבָּרִין בְּאֵבָרִים, וְלֹא עוּבָּרִין וְאֵבָרִים בִּשְׁלֵימִים, וְלֹא שְׁלֵימִים בָּהֶן"]):::mishnah
+  M2(["② מְמִירִין אֵבָרִים בִּשְׁלֵימִים, אֲבָל לֹא שְׁלֵימִים בָּהֶן"]):::mishnah
+  P1["② הָאוֹמֵר ״רַגְלָהּ שֶׁל זוֹ עוֹלָה״ — כּוּלָּהּ עוֹלָה"]:::proof
+  M1 -->|מחלוקת| M2
+  M2 -->|הטעם| P1
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">תמורה י׳ א:י׳ — Temurah 10a:10</span></div>
+    <div class="orig">מַתְנִי׳ אֵין מְמִירִין, לֹא אֵבָרִין בְּעוּבָּרִין, וְלֹא עוּבָּרִין בְּאֵבָרִים, וְלֹא עוּבָּרִין וְאֵבָרִים בִּשְׁלֵימִים, וְלֹא שְׁלֵימִים בָּהֶן.</div>
+    <div class="trans" data-when="he">משנה: אין ממירים לא איברים בעוברים ולא עוברים באיברים, ולא עוברים ואיברים בבהמות שלמות, ולא בהמות שלמות בהם.</div>
+    <div class="trans" data-when="en">MISHNA: One does not substitute non-sacred limbs for consecrated fetuses, i.e., if one says that a certain limb of a non-sacred animal is substituted for a fetus in the womb of a consecrated animal, it is not consecrated. And likewise, one does not substitute non-sacred fetuses for consecrated limbs. And one substitutes neither non-sacred limbs nor fetuses for whole consecrated animals nor non-sacred whole animals for consecrated limbs or fetuses.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">תמורה י׳ א:י״א — Temurah 10a:11</span></div>
+    <div class="orig">רַבִּי יוֹסֵי אוֹמֵר: מְמִירִין אֵבָרִים בִּשְׁלֵימִים, אֲבָל לֹא שְׁלֵימִים בָּהֶן. אָמַר רַבִּי יוֹסֵי: וַהֲלֹא בְּמוּקְדָּשִׁין, הָאוֹמֵר ״רַגְלָהּ שֶׁל זוֹ עוֹלָה״ — כּוּלָּהּ עוֹלָה, אַף כְּשֶׁיֹּאמַר ״רַגְלָהּ שֶׁל זוֹ תַּחַת זוֹ״ תְּהֵא כּוּלָּהּ תְּמוּרָה תַּחְתֶּיהָ.</div>
+    <div class="trans" data-when="he">רבי יוסי אומר: ממירים איברים בבהמות שלמות, אבל לא בהמות שלמות באיברים. אמר רבי יוסי: והרי בקדשים, האומר ״רגלה של זו עולה״ — כולה עולה. אף כשיאמר ״רגלה של זו תחת זו״ — תהיה כולה תמורה תחתיה.</div>
+    <div class="trans" data-when="en">Rabbi Yosei says: One substitutes non-sacred limbs for whole consecrated animals, but not whole animals for consecrated limbs. Rabbi Yosei said: But isn’t it so with regard to sacrificial animals, that if one says: The hind leg of this animal is a burnt offering, the entire animal is a burnt offering? So too, when he says: The non-sacred hind leg of this animal is in exchange for that animal, the entire animal is a substitute in exchange for it.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-3">
+  <h2><span class="badge"><span data-when="he">סוגיה 3</span><span data-when="en">Sugya 3</span></span>
+      <span data-when="he">האם אפשר להקדיש עובר?</span><span data-when="en">Can a fetus be consecrated?</span>
+      <span class="ref">Temurah 10a:12-10b:2</span></h2>
+  <div class="lead"><span data-when="he">מה קורה כשאדם מקדיש לקרבן את העובר שבמעי הבהמה? בר פדא: הקדושה אינה חלה עליו. רבי יוחנן: היא חלה. רבי יוחנן הולך כאן לשיטתו. הוא אמר שמי שהקדיש לחטאת בהמה שכבר הייתה מעוברת, והיא ילדה, יכול להתכפר באם או בוולד. העובר נעשה קדוש כבהמה נפרדת. הגמרא מסבירה למה רבי יוחנן צריך ללמד את שני המקרים.</span><span data-when="en">What happens when someone consecrates as an offering the fetus inside an animal? Bar Padda: the holiness does not take effect. Rabbi Yoḥanan: it does. Rabbi Yoḥanan is consistent with his own view. He said that someone who consecrated as a sin offering an animal that was already pregnant, and it gave birth, can atone with either the mother or the offspring. The fetus became holy as a separate animal. The Gemara explains why Rabbi Yoḥanan had to teach both cases.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① בר פדא: אין קדושה חלה על עובר"]:::statement
+  S2["① רבי יוחנן: קדושה חלה על עובר"]:::statement
+  P1["① לשיטתו: הקדיש חטאת מעוברת — מתכפר באם או בוולד"]:::proof
+  A1["② צריך את השני: הייתי חושב שרק עובר שהוקדש בעצמו קדוש"]:::answer
+  A2["③ צריך את הראשון: הייתי חושב שעובר לבדו לא, כי הוא עדיין בפנים"]:::answer
+  S1 -->|מחלוקת| S2
+  S2 -->|לשיטתו| P1
+  P1 -->|למה צריך את שניהם| A1
+  A1 -->|וגם להפך| A2
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① Bar Padda: a fetus does not become holy"]:::statement
+  S2["① Rabbi Yoḥanan: a fetus does become holy"]:::statement
+  P1["① As he says elsewhere: a pregnant sin offering — atone with mother or offspring"]:::proof
+  A1["② The second is needed: I might think only a fetus consecrated itself is holy"]:::answer
+  A2["③ The first is needed: I might think a fetus alone is not, since it is still inside"]:::answer
+  S1 -->|dispute| S2
+  S2 -->|consistent with| P1
+  P1 -->|why both| A1
+  A1 -->|and the reverse| A2
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① אֵין קְדוּשָּׁה חָלָה עַל עוּבָּרִין"]:::statement
+  S2["① קְדוּשָּׁה חָלָה עַל עוּבָּרִין"]:::statement
+  P1["① הִקְדִּישׁ חַטָּאת מְעוּבֶּרֶת וְיָלְדָה — רָצָה בָּהּ מִתְכַּפֵּר, רָצָה בִּוְולָדָהּ מִתְכַּפֵּר"]:::proof
+  A1["② הָתָם הוּא דְּאַקְדְּשֵׁיהּ לְעוּבָּרָה גּוּפֵיהּ, אֲבָל הָכָא דְּאַקְדְּשַׁיהּ לְאִימֵּיהּ — הָא בִּכְלַל אִימֵּיהּ לָא קָדוֹשׁ"]:::answer
+  A2["③ הָכָא דְּאַקְדְּשֵׁיהּ לֵיהּ — כֵּיוָן דְּלֵיתֵיהּ אַבָּרַאי, לָא קָדֵישׁ"]:::answer
+  S1 -->|מחלוקת| S2
+  S2 -->|לשיטתו| P1
+  P1 -->|למה צריך את שניהם| A1
+  A1 -->|וגם להפך| A2
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">תמורה י׳ א:י״ב — Temurah 10a:12</span></div>
+    <div class="orig">גְּמָ׳ אִתְּמַר, בַּר פְּדָא אָמַר: אֵין קְדוּשָּׁה חָלָה עַל עוּבָּרִין, רַבִּי יוֹחָנָן אָמַר: קְדוּשָּׁה חָלָה עַל עוּבָּרִין. וְאַזְדָּא רַבִּי יוֹחָנָן לְטַעְמֵיהּ, דְּאָמַר רַבִּי יוֹחָנָן: הִקְדִּישׁ חַטָּאת מְעוּבֶּרֶת וְיָלְדָה — רָצָה בָּהּ מִתְכַּפֵּר, רָצָה בִּוְולָדָהּ מִתְכַּפֵּר.</div>
+    <div class="trans" data-when="he">גמרא: נאמר: בר פדא אמר: אין קדושה חלה על עוברים. רבי יוחנן אמר: קדושה חלה על עוברים. ורבי יוחנן הולך לשיטתו, שאמר רבי יוחנן: הקדיש לחטאת בהמה מעוברת, והיא ילדה — רצה, מתכפר בה; רצה, מתכפר בוולדה.</div>
+    <div class="trans" data-when="en">GEMARA: It was stated that Bar Padda says: Fetuses are not imbued with sanctity if one attempts to consecrate them for sacrifice, and Rabbi Yoḥanan said: Fetuses are imbued with sanctity. The Gemara notes: And Rabbi Yoḥanan follows his line of reasoning in this regard, as Rabbi Yoḥanan said: In the case of one who consecrated a pregnant animal as a sin offering, and it later gave birth, if he wishes he may achieve atonement by sacrificing the mother, and the offspring will be left to graze until it develops a blemish that renders it unfit, whereupon it will be sold and the money is used to purchase a gift burnt offering; and if he wishes he may achieve atonement through the animal’s offspring, and the mother will be left to graze until it develops a blemish.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">תמורה י׳ א:י״ג-י׳ ב:א׳ — Temurah 10a:13-10b:1</span></div>
+    <div class="orig">וּצְרִיכָא, דְּאִי אַשְׁמְעִינַן בְּהָךְ קַמַּיְיתָא — הָתָם הוּא דְּאַקְדְּשֵׁיהּ לְעוּבָּרָה גּוּפֵיהּ, אֲבָל הָכָא דְּאַקְדְּשַׁיהּ לְאִימֵּיהּ — הָא בִּכְלַל אִימֵּיהּ לָא קָדוֹשׁ.</div>
+    <div class="trans" data-when="he">וצריך את שני הדברים. שאילו לימד אותנו רק את הראשון, הייתי אומר: שם העובר קדוש כי הקדיש את העובר עצמו. אבל כאן, שהקדיש את אמו, העובר הוא רק בכלל אמו, ואינו קדוש.</div>
+    <div class="trans" data-when="en">The Gemara adds: And both statements of Rabbi Yoḥanan are necessary, despite the fact that both affirm that fetuses may be consecrated. As, if Rabbi Yoḥanan had taught us only this first case, of one who consecrates a fetus by itself, I might say that only there is the fetus imbued with sanctity, as he consecrated the fetus itself. But here, where he consecrated its pregnant mother, not the fetus itself, one might think that this fetus is not consecrated along with its mother.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">תמורה י׳ ב:ב׳ — Temurah 10b:2</span></div>
+    <div class="orig">וְאִי אַשְׁמְעִינַן בָּתְרָיְיתָא — הָתָם הוּא דְּאַקְדֵּישׁ לַהּ, וְכֹל דְּאִית בַּהּ, אֲבָל הָכָא דְּאַקְדְּשֵׁיהּ לֵיהּ — כֵּיוָן דְּלֵיתֵיהּ אַבָּרַאי, לָא קָדֵישׁ. צְרִיכָא.</div>
+    <div class="trans" data-when="he">ואילו לימד אותנו רק את האחרון, הייתי אומר: שם הוא הקדיש אותה וכל מה שיש בה. אבל כאן, שהקדיש רק את העובר, כיוון שהוא עדיין לא בחוץ, אינו קדוש. לכן צריך את שניהם.</div>
+    <div class="trans" data-when="en">And if Rabbi Yoḥanan had taught us only this last case, of one who consecrates a pregnant animal, I might have said that it is only there that its fetus is sacred, as he consecrated the animal and all that is inside it, including the fetus. But here, where he consecrated the fetus itself, since the object of the consecration is not outside its mother, as it has yet to be born, one might say that it is not consecrated. Therefore, it was necessary for Rabbi Yoḥanan to state both halakhot.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-4">
+  <h2><span class="badge"><span data-when="he">סוגיה 4</span><span data-when="en">Sugya 4</span></span>
+      <span data-when="he">לשון אחרת: העובר אינו חלק מאמו</span><span data-when="en">Another version: the fetus is not part of its mother</span>
+      <span class="ref">Temurah 10b:3-5</span></h2>
+  <div class="lead"><span data-when="he">גרסה שנייה של הדיון. מה מלמד רבי יוחנן כשהוא אומר שאפשר להתכפר באם או בוולד? שעובר אינו ״ירך אמו״, אינו נחשב איבר שלה. לכן אפשר לשייר: להקדיש את האם ולהשאיר את העובר חולין, או לעשות כל אחד קרבן אחר. ולמה צריך את שני הדברים? כי בכל מקרה היה אפשר לחשוב שהקדושה חלה רק מסיבה מיוחדת: או כי האם עצמה ראויה להיות קדושה, או כי הוא הזכיר את הוולד במפורש.</span><span data-when="en">A second version of the discussion. What does Rabbi Yoḥanan teach when he says that one can atone with the mother or the offspring? That a fetus is not “its mother’s thigh”: it does not count as one of her limbs. So one can leave it out: consecrate the mother and leave the fetus ordinary, or make each one a different offering. And why are both statements needed? Because in each case I might think the holiness works only for a special reason: either because the mother herself is fit to be holy, or because he mentioned the offspring explicitly.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① אפשר להשאיר את העובר בחוץ — הוא אינו חלק מאמו"]:::statement
+  Q1{"① אז למה צריך את שני הדברים?"}:::question
+  A1["② הייתי חושב: העובר קדוש רק כי הקדושה חלה קודם על האם"]:::answer
+  A2["③ או: הוא קדוש רק כי הזכיר אותו במפורש"]:::answer
+  S1 -->|קושיא| Q1
+  Q1 -->|תירוץ| A1
+  A1 -->|וגם להפך| A2
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① The fetus can be left out — it is not part of its mother"]:::statement
+  Q1{"① Then why are both statements needed?"}:::question
+  A1["② I might think: it is holy only because the holiness first went onto the mother"]:::answer
+  A2["③ Or: it is holy only because he mentioned it explicitly"]:::answer
+  S1 -->|objection| Q1
+  Q1 -->|answer| A1
+  A1 -->|and the reverse| A2
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  S1["① אִם שִׁיְּירוֹ — מְשׁוּיָּיר, וְעוּבָּר לָאו יֶרֶךְ אִמּוֹ הוּא"]:::statement
+  Q1{"① וְתַרְתֵּי לְמָה לִי?"}:::question
+  A1["② מִשּׁוּם דְּאִימֵּיהּ חַזְיָא לְגוּפֵיהּ, מִגּוֹ דְּנָחֲתָא קְדוּשָּׁה לַהּ נָחֲתָא נָמֵי לְוָלָד, אֲבָל אִידַּךְ — לָא"]:::answer
+  A2["③ וְאִי אִתְּמַר בְּהָא, מִשּׁוּם דְּקָא מְפָרֵשׁ קְדוּשָּׁה"]:::answer
+  S1 -->|קושיא| Q1
+  Q1 -->|תירוץ| A1
+  A1 -->|וגם להפך| A2
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">תמורה י׳ ב:ג׳ — Temurah 10b:3</span></div>
+    <div class="orig">לִישָּׁנָא אַחֲרִינָא, מַאי קָא מַשְׁמַע לַן? אִם שִׁיְּירוֹ — מְשׁוּיָּיר, וְעוּבָּר לָאו יֶרֶךְ אִמּוֹ הוּא, וְתַרְתֵּי לְמָה לִי?</div>
+    <div class="trans" data-when="he">לשון אחרת: מה הוא מלמד אותנו? שאם שייר את העובר, שלא הקדיש אותו עם אמו, הוא משויר, ועובר אינו נחשב ירך אמו. ולמה לי שני הדברים?</div>
+    <div class="trans" data-when="en">§ The Gemara cites another version of the discussion: What is Rabbi Yoḥanan teaching us when he says above that one may atone with either the mother or the offspring? He is evidently saying that if he explicitly excluded the fetus from his consecration, it is excluded, and only the mother is consecrated. And the reason is that a fetus is not considered the thigh of its mother but a separate entity that can possess a different status. But if so, why do I need two halakhot to teach me this, both with regard to one who consecrates a pregnant animal and with regard to one who consecrates the fetus alone?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">תמורה י׳ ב:ד׳ — Temurah 10b:4</span></div>
+    <div class="orig">צְרִיכָא, דְּאִי אִתְּמַר בְּהָא — מִשּׁוּם דְּאִימֵּיהּ חַזְיָא לְגוּפֵיהּ, מִגּוֹ דְּנָחֲתָא קְדוּשָּׁה לַהּ נָחֲתָא נָמֵי לְוָלָד, אֲבָל אִידַּךְ — לָא. קָא מַשְׁמַע לַן הָדָא.</div>
+    <div class="trans" data-when="he">צריך. שאילו נאמר רק במקרה הזה, שהקדיש את האם, הייתי אומר: כיוון שאמו ראויה להיות קדושה בעצמה, מתוך שהקדושה חלה עליה היא חלה גם על הוולד. אבל במקרה האחר, שהקדיש רק את העובר, לא. לכן הוא מלמד אותנו גם את זה.</div>
+    <div class="trans" data-when="en">The Gemara answers: Both halakhot are necessary, as, if it was stated only with regard to that case of one who consecrates a pregnant animal, I would say that the fetus is consecrated because its mother is fit to be consecrated itself, and since sanctity applies to her, it likewise applies to the offspring. But in the other case of one who consecrates a fetus alone, perhaps it is not consecrated. Therefore, Rabbi Yoḥanan teaches us this case as well.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">תמורה י׳ ב:ה׳ — Temurah 10b:5</span></div>
+    <div class="orig">וְאִי אִתְּמַר בְּהָא, מִשּׁוּם דְּקָא מְפָרֵשׁ קְדוּשָּׁה עַל (הָאֵם) הַוָּלָד, אֲבָל הָהִיא לָא צְרִיכָא.</div>
+    <div class="trans" data-when="he">ואילו נאמר רק במקרה הזה, שהקדיש את העובר, הייתי אומר: זה מפני שהוא אמר במפורש שהקדושה תחול על הוולד. אבל במקרה ההוא, שהקדיש את האם ולא הזכיר את הוולד, לא. לכן צריך את שניהם.</div>
+    <div class="trans" data-when="en">And if it was stated only with regard to this case of one who consecrates a fetus, one might say that the fetus is sanctified because he expressly states that sanctity should apply to the offspring. But with regard to that case of one who consecrates a pregnant animal, where he does not explicitly mention the fetus, perhaps is it not consecrated. Therefore, both statements are necessary.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-5">
+  <h2><span class="badge"><span data-when="he">סוגיה 5</span><span data-when="en">Sugya 5</span></span>
+      <span data-when="he">קושיות על בר פדא: אולי רק הדמים קדושים</span><span data-when="en">Objections to Bar Padda: perhaps only the value is holy</span>
+      <span class="ref">Temurah 10b:6-10</span></h2>
+  <div class="lead"><span data-when="he">רבי ירמיה מקשה על בר פדא, ורבי זירא עונה. קושיא ראשונה: משנה מלמדת תחבולה למי שאינו רוצה שהוולד יהיה בכור וילך לכהן: הוא מקדיש אותו לעולה בעודו במעי אמו. קושיא שנייה: מי שהקדיש את העובר לעולה, אסור לו לעבוד באם. משתי הקושיות נראה שעובר נעשה קדוש! רבי זירא עונה על שתיהן: מדובר ב״קדושת דמים״. רק הערך של העובר קדוש, כדי לקנות בו עולה, ולא הגוף שלו. והוא מוכיח ממשנה שגם קדושת דמים חזקה: היא פוטרת מבכורה ואוסרת עבודה.</span><span data-when="en">Rabbi Yirmeya objects to Bar Padda, and Rabbi Zeira answers. First objection: a Mishnah teaches a trick for someone who does not want the newborn to be a firstborn that goes to the priest: he consecrates it as a burnt offering while it is still inside its mother. Second objection: someone who consecrated the fetus as a burnt offering may not work with the mother. Both seem to show that a fetus becomes holy! Rabbi Zeira answers both: this is “holiness of value.” Only the fetus’s value is holy, to buy a burnt offering with it, and not its body. And he proves from a Mishnah that even holiness of value is strong: it exempts from the law of the firstborn and forbids work.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① משנה: הקדיש את העובר לעולה, והוא עולה ולא בכור — אז עובר נעשה קדוש!"}:::question
+  A1["② רבי זירא: רק הערך שלו קדוש"]:::answer
+  Q2{"② האם זה מספיק כדי לפטור מבכורה?"}:::question
+  P1["③ כן: בהמות שרק ערכן קדוש חייבות בבכורה רק אחרי הפדיון"]:::proof
+  Q3{"④ ברייתא: הקדיש את העובר — אסור לעבוד באם. אז העובר קדוש!"}:::question
+  A2["④ גם כאן רק הערך קדוש"]:::answer
+  Q4{"⑤ האם זה מספיק כדי לאסור עבודה?"}:::question
+  P2["⑤ כן: מותר לעבוד בהן רק אחרי הפדיון"]:::proof
+  Q1 -->|תירוץ| A1
+  A1 -->|קושיא| Q2
+  Q2 -->|ראיה| P1
+  P1 -->|קושיא שנייה| Q3
+  Q3 -->|תירוץ| A2
+  A2 -->|קושיא| Q4
+  Q4 -->|ראיה| P2
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① A Mishnah: he consecrated the fetus, and it is a burnt offering, not a firstborn — so a fetus becomes holy!"}:::question
+  A1["② Rabbi Zeira: only its value is holy"]:::answer
+  Q2{"② Is that strong enough to stop it being a firstborn?"}:::question
+  P1["③ Yes: animals holy only in value have the firstborn law only after redemption"]:::proof
+  Q3{"④ A baraita: he consecrated the fetus — the mother may not work. So the fetus is holy!"}:::question
+  A2["④ Here too only the value is holy"]:::answer
+  Q4{"⑤ Is that strong enough to forbid work?"}:::question
+  P2["⑤ Yes: they may be worked only after redemption"]:::proof
+  Q1 -->|answer| A1
+  A1 -->|objection| Q2
+  Q2 -->|proof| P1
+  P1 -->|second objection| Q3
+  Q3 -->|answer| A2
+  A2 -->|objection| Q4
+  Q4 -->|proof| P2
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① ״מָה שֶׁבְּמֵעֶיהָ שֶׁל זוֹ עוֹלָה״, יָלְדָה זָכָר — הֲרֵי זוֹ עוֹלָה, אַלְמָא קָדוֹשׁ עוּבָּר!"}:::question
+  A1["② כִּי תַּנְיָא הָהִיא בִּקְדוּשַּׁת דָּמִים"]:::answer
+  Q2{"② מִי אַלִּימָא קְדוּשַּׁת דָּמִים דְּקָא מַפְקְעָא לֵיהּ מִן הַבְּכוֹרָה?"}:::question
+  P1["③ טַעְמָא דִּלְאַחַר שֶׁנִּפְדּוּ דְּחַיָּיבִין, אֲבָל קוֹדֶם שֶׁנִּפְדּוּ — פְּטוּרִין"]:::proof
+  Q3{"④ מוּתֶּרֶת בְּגִיזָּה וַאֲסוּרָה בַּעֲבוֹדָה, מִשּׁוּם כִּחוּשׁ עוּבָּר שֶׁבָּהּ!"}:::question
+  A2["④ הָא נָמֵי קְדוּשַּׁת דָּמִים"]:::answer
+  Q4{"⑤ וּמִי אַלִּימָא קְדוּשַּׁת דָּמִים, דְּאָסְירָא לֵיהּ בַּעֲבוֹדָה?"}:::question
+  P2["⑤ טַעְמָא מִשּׁוּם דְּנִפְדּוּ, הָא קוֹדֶם שֶׁנִּפְדּוּ אֲסוּרִין בָּעֲבוֹדָה"]:::proof
+  Q1 -->|תירוץ| A1
+  A1 -->|קושיא| Q2
+  Q2 -->|ראיה| P1
+  P1 -->|קושיא שנייה| Q3
+  Q3 -->|תירוץ| A2
+  A2 -->|קושיא| Q4
+  Q4 -->|ראיה| P2
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">תמורה י׳ ב:ו׳ — Temurah 10b:6</span></div>
+    <div class="orig">יָתֵיב רַבִּי זֵירָא וְקָאָמַר לְהָא שְׁמַעְתָּא, אֵיתִיבֵיהּ רַבִּי יִרְמְיָה לְרַבִּי זֵירָא: כֵּיצַד מַעֲרִימִין עַל הַבְּכוֹר? הַמְבַכֶּרֶת שֶׁהָיְתָה מְעוּבֶּרֶת, אוֹמֵר: ״מָה שֶׁבְּמֵעֶיהָ שֶׁל זוֹ עוֹלָה״, יָלְדָה זָכָר — הֲרֵי זוֹ עוֹלָה, אַלְמָא קָדוֹשׁ עוּבָּר!</div>
+    <div class="trans" data-when="he">רבי זירא ישב ואמר את השמועה הזאת. הקשה רבי ירמיה לרבי זירא: כיצד מערימים על הבכור? בהמה שעומדת ללדת בפעם הראשונה והייתה מעוברת, אומר: ״מה שבמעיה של זו עולה״. ילדה זכר — הרי זה עולה, ולא בכור. מכאן שעובר נעשה קדוש!</div>
+    <div class="trans" data-when="en">§ Rabbi Zeira sat and stated this halakha of the dispute between bar Padda and Rabbi Yoḥanan with regard to the consecration of fetuses. Rabbi Yirmeya raised an objection to Rabbi Zeira from a mishna (24b): How may one employ artifice to circumvent the obligation to give the firstborn to the priest and use the animal instead to fulfill a different obligation? He may approach an animal that is going to give birth to its firstborn but which is still pregnant, and say: That which is in the womb of this animal, if it is male, is designated as a burnt offering. If he did so, and the animal gave birth to a male, it will be sacrificed as a burnt offering, and it is not consecrated as a firstborn. Evidently, a fetus can be consecrated, contrary to the opinion of bar Padda.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">תמורה י׳ ב:ז׳ — Temurah 10b:7</span></div>
+    <div class="orig">אֲמַר לֵיהּ: כִּי (מִתַּנְיָא) [תַּנְיָא] הָהִיא בִּקְדוּשַּׁת דָּמִים, מִי אַלִּימָא קְדוּשַּׁת דָּמִים דְּקָא מַפְקְעָא לֵיהּ מִן הַבְּכוֹרָה?</div>
+    <div class="trans" data-when="he">אמר לו: כשנשנתה המשנה ההיא, היא נשנתה בקדושת דמים: רק הערך של העובר קדוש. שאל רבי ירמיה: והאם קדושת דמים חזקה כל כך, שהיא מפקיעה אותו מהבכורה?</div>
+    <div class="trans" data-when="en">Rabbi Zeira said to Rabbi Yirmeya: Bar Padda can answer that when that mishna is taught, it is referring to one who consecrates the fetus for sanctity that inheres in its value, i.e., that the offspring should be sold and a burnt offering brought with the proceeds. This form of sanctity does apply to a fetus, but inherent sanctity rendering it obligated to be sacrificed itself does not. Rabbi Yirmeya again asked Rabbi Zeira: Is sanctity that inheres in the animal’s value so strong that it removes the firstborn status from an animal?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">תמורה י׳ ב:ח׳ — Temurah 10b:8</span></div>
+    <div class="orig">אֲמַר לֵיהּ: אִין, וְהָתְנַן: כֹּל קָדָשִׁים שֶׁקָּדַם מוּם קָבוּעַ לְהֶקְדֵּישָׁן וְנִפְדּוּ — חַיָּיבִין בַּבְּכוֹרָה וּבַמַּתָּנוֹת. טַעְמָא דִּלְאַחַר שֶׁנִּפְדּוּ דְּחַיָּיבִין, אֲבָל קוֹדֶם שֶׁנִּפְדּוּ — פְּטוּרִין, [אַלְמָא] דְּאַלִּימָא קְדוּשַּׁת דָּמִים דְּמַפְקַע לֵיהּ מִבְּכוֹרָה.</div>
+    <div class="trans" data-when="he">אמר לו: כן. והרי שנינו במשנה: כל הקדשים שמום קבוע קדם להקדש שלהם, ולכן רק ערכם קדוש, ונפדו — חייבים בבכורה ובמתנות כהונה. הטעם הוא שזה אחרי שנפדו, ולכן הם חייבים; אבל לפני שנפדו הם פטורים. מכאן שקדושת דמים חזקה ומפקיעה מהבכורה.</div>
+    <div class="trans" data-when="en">Rabbi Zeira said to him: Yes, and so we learned in a mishna in tractate Bekhorot (14a): All sacrificial animals in which a permanent blemish preceded their consecration assume not inherent sanctity but sanctity of value, and once they are redeemed they are obligated, i.e., subject to, accounting their offspring a firstborn, and one is obligated to give the gifts of the foreleg, the jaw, and the maw to a priest as for any non-sacred slaughtered animal. One can infer from the mishna that the reason that these animals are obligated is that they have already been redeemed. But before they are redeemed, they are exempt from the obligation of the firstborn and the gifts, despite the fact that only their value is sacred. Evidently, sanctity that inheres in the animal’s value is strong enough to remove firstborn status from an animal.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">תמורה י׳ ב:ט׳ — Temurah 10b:9</span></div>
+    <div class="orig">אֵיתִיבֵיהּ: הָאוֹמֵר ״מָה שֶׁבְּמֵעֶיהָ שֶׁל זוֹ עוֹלָה״ — מוּתֶּרֶת בְּגִיזָּה וַאֲסוּרָה בַּעֲבוֹדָה, מִשּׁוּם כִּחוּשׁ עוּבָּר שֶׁבָּהּ! אֲמַר לֵיהּ: הָא נָמֵי קְדוּשַּׁת דָּמִים.</div>
+    <div class="trans" data-when="he">הקשה לו: האומר ״מה שבמעיה של זו עולה״ — האם מותרת בגיזה ואסורה בעבודה, משום שהעבודה מכחישה את העובר שבה. הרי שהעובר קדוש! אמר לו: גם זה בקדושת דמים.</div>
+    <div class="trans" data-when="en">Rabbi Yirmeya raised another objection to bar Padda’s opinion from a baraita: If one says: That which is in the womb of this animal is a burnt offering, it is permitted for the mother to be shorn but it is prohibited to use it for labor, due to the inevitable weakening and consequent reduction in value of the fetus that is inside it. This indicates that fetuses are imbued with sanctity, contrary to the opinion of bar Padda. Rabbi Zeira said to Rabbi Yirmeya: This baraita is also referring to one who consecrates the fetus for sanctity that inheres in its value, and bar Padda concedes that this sanctity applies to the fetus.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">תמורה י׳ ב:י׳ — Temurah 10b:10</span></div>
+    <div class="orig">וּמִי אַלִּימָא קְדוּשַּׁת דָּמִים, דְּאָסְירָא לֵיהּ בַּעֲבוֹדָה? אֲמַר לֵיהּ: אִין, וְהָתְנַן: יוֹצְאִין לְחוּלִּין, לִיגָּזֵז וְלֵיעָבֵד. טַעְמָא מִשּׁוּם דְּנִפְדּוּ, הָא קוֹדֶם שֶׁנִּפְדּוּ אֲסוּרִין בָּעֲבוֹדָה, אַלְמָא קְדוּשַּׁת דָּמִים אָסְורִין לֵיהּ בַּעֲבוֹדָה.</div>
+    <div class="trans" data-when="he">והאם קדושת דמים חזקה כל כך, שהיא אוסרת אותה בעבודה? אמר לו: כן. והרי שנינו באותה משנה: אחרי הפדיון הם יוצאים לחולין, לגזוז אותם ולעבוד בהם. הטעם הוא שנפדו; אבל לפני שנפדו הם אסורים בעבודה. מכאן שקדושת דמים אוסרת בעבודה.</div>
+    <div class="trans" data-when="en">Rabbi Yirmeya objected: But is sanctity that inheres in the animal’s value so strong that it renders the mother prohibited for labor? Rabbi Zeira said to Rabbi Yirmeya: Yes, and so we learned in the mishna cited previously, that blemished animals that were consecrated for their value and redeemed emerge from their sacred status and assume complete non-sacred status and may be shorn and used for labor. Apparently, the reason they may be used for labor is that they were redeemed. One may infer that before they are redeemed, they are prohibited for labor. Evidently, sanctity that inheres in the animal’s value renders the mother of the fetus prohibited for labor.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-6">
+  <h2><span class="badge"><span data-when="he">סוגיה 6</span><span data-when="en">Sugya 6</span></span>
+      <span data-when="he">קושיא על בר פדא מהמשנה שלנו</span><span data-when="en">An objection to Bar Padda from our Mishnah</span>
+      <span class="ref">Temurah 10b:11-15</span></h2>
+  <div class="lead"><span data-when="he">המשנה שלנו אומרת שעובר אינו עושה תמורה. רבי ירמיה מדייק: רק תמורה לא, אבל להקדיש אותו אפשר! רבי זירא עונה: מדובר ב״ולד קדשים״, שאמו הייתה קרבן עוד לפני שהתעברה. עובר כזה קדוש מעצמו, ואיש לא הקדיש אותו. רבי ירמיה ממשיך להקשות, ורבי זירא מעמיד את המשנה כרבי יהודה, שאומר שוולד קדשים עושה תמורה אחרי הלידה. ומה עם האיברים, שלפי רבי יהודה אי אפשר להקדיש איבר אחד? מדובר באיבר שהחיים תלויים בו, ובו גם רבי יהודה מודה.</span><span data-when="en">Our Mishnah says that a fetus does not make a substitute. Rabbi Yirmeya infers: only a substitute does not work, but one can consecrate it! Rabbi Zeira answers: this is the “offspring of offerings,” whose mother was already an offering before she became pregnant. Such a fetus is holy by itself; no one consecrated it. Rabbi Yirmeya keeps objecting, and Rabbi Zeira says the Mishnah follows Rabbi Yehuda, who holds that the offspring of an offering does make a substitute after birth. And what about limbs, since Rabbi Yehuda says one cannot consecrate a single limb? This is a limb that the animal’s life depends on, and there even Rabbi Yehuda agrees.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① המשנה: עובר אינו עושה תמורה — אבל להקדיש אותו אפשר!"}:::question
+  A1["② מדובר בעובר של קרבן, שקדוש מעצמו"]:::answer
+  Q2{"③ אז אחרי הלידה הוא כן עושה תמורה? משנה אומרת שלא!"}:::question
+  A2["④ המשנה שלנו כרבי יהודה: הוולד עושה תמורה"]:::answer
+  Q3{"⑤ אבל לרבי יהודה אי אפשר להקדיש איבר אחד!"}:::question
+  A3["⑤ מדובר באיבר שהחיים תלויים בו — ובו הוא מודה"]:::answer
+  Q1 -->|תירוץ| A1
+  A1 -->|קושיא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|קושיא| Q3
+  Q3 -->|תירוץ| A3
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① The Mishnah: a fetus makes no substitute — but it can be consecrated!"}:::question
+  A1["② It is the fetus of an offering, holy by itself"]:::answer
+  Q2{"③ Then after birth it does make a substitute? A Mishnah says no!"}:::question
+  A2["④ Our Mishnah follows Rabbi Yehuda: the offspring does make one"]:::answer
+  Q3{"⑤ But Rabbi Yehuda says a single limb cannot be consecrated!"}:::question
+  A3["⑤ It is a limb that life depends on — there he agrees"]:::answer
+  Q1 -->|answer| A1
+  A1 -->|objection| Q2
+  Q2 -->|answer| A2
+  A2 -->|objection| Q3
+  Q3 -->|answer| A3
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① אֵימוּרֵי הוּא דְּלָא מֵימַר, הָא מִיקְדָּשׁ — קָדְשִׁי!"}:::question
+  A1["② בְּוַלְדֵי קָדָשִׁים הוּא דְּקַדִּישִׁי וְקָיְימִי"]:::answer
+  Q2{"③ וְהָתְנַן: אֵין הַוָּלָד עוֹשֶׂה תְּמוּרָה!"}:::question
+  A2["④ רַבִּי יְהוּדָה הִיא, דְּאָמַר: הַוָּלָד עוֹשֶׂה תְּמוּרָה"]:::answer
+  Q3{"⑤ הָאָמַר רַבִּי יְהוּדָה: אֵבָרִין לָא קָדְשִׁי!"}:::question
+  A3["⑤ בְּאֵיבָר שֶׁהַנְּשָׁמָה תְּלוּיָה בּוֹ"]:::answer
+  Q1 -->|תירוץ| A1
+  A1 -->|קושיא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|קושיא| Q3
+  Q3 -->|תירוץ| A3
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">תמורה י׳ ב:י״א — Temurah 10b:11</span></div>
+    <div class="orig">אֵיתִיבֵיהּ: אֵין מְמִירִין לֹא אֵבָרִין בְּעוּבָּרִין, וְלֹא עוּבָּרִין בְּאֵבָרִין. אֵימוּרֵי הוּא דְּלָא מֵימַר, הָא מִיקְדָּשׁ — קָדְשִׁי!</div>
+    <div class="trans" data-when="he">הקשה לו: שנינו ״אין ממירים לא איברים בעוברים ולא עוברים באיברים״. רק להמיר אי אפשר, אבל אם הקדיש אותם — הם קדושים!</div>
+    <div class="trans" data-when="en">Rabbi Yirmeya raised another objection to bar Padda’s opinion from the mishna: One does not substitute non-sacred limbs for consecrated fetuses, and likewise one does not substitute non-sacred fetuses for consecrated limbs, or non-sacred limbs or fetuses for whole consecrated animals, or non-sacred whole animals for consecrated limbs or fetuses. One may infer from the mishna that it is a substitution of fetuses that one cannot effect, as the Torah states with regard to substitution: “And if he substitutes an animal for an animal” (Leviticus 27:10), and a fetus is not classified as an animal. But if one consecrates fetuses directly, not in the manner of substitution, they are consecrated, contrary to the opinion of bar Padda.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">תמורה י׳ ב:י״ב — Temurah 10b:12</span></div>
+    <div class="orig">אֲמַר לֵיהּ: בְּוַלְדֵי קָדָשִׁים הוּא דְּקַדִּישִׁי וְקָיְימִי.</div>
+    <div class="trans" data-when="he">אמר לו: מדובר בוולדות קדשים, שאמם הייתה קדושה לפני שהתעברה, והם כבר קדושים ועומדים.</div>
+    <div class="trans" data-when="en">Rabbi Zeira said to him: The mishna is referring to the offspring of sacrificial animals that became pregnant after they were consecrated. That case is different, as they are already consecrated through their mothers. It does not indicate that one can consecrate a fetus directly.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">תמורה י׳ ב:י״ג — Temurah 10b:13</span></div>
+    <div class="orig">אִי וְלַד קָדָשִׁים, בִּמְעֵי אִמָּן הוּא דְּלָא עָבְדִין, הָא אַבָּרַאי — עָבְדִין, (וְהָא תַּנְיָא) [וְהָתְנַן]: אֵין הַוָּלָד עוֹשֶׂה תְּמוּרָה!</div>
+    <div class="trans" data-when="he">אם מדובר בוולד קדשים, רק במעי אמם אינם עושים תמורה, אבל בחוץ, אחרי הלידה, הם עושים. והרי שנינו במשנה: אין הוולד עושה תמורה!</div>
+    <div class="trans" data-when="en">Rabbi Yirmeya objected: If the mishna is referring to the offspring of sacrificial animals, and it is teaching that one does not substitute them because fetuses are not considered animals, one can infer that it is only when they are in their mother’s womb that one cannot effect substitution with them. But once they are outside their mother’s womb, i.e., once they are born, one can effect substitution with them. But this is not the case, as isn’t it taught in the next mishna (12a) that the offspring born of a consecrated animal that was not itself consecrated does not render a non-sacred animal exchanged for it a substitute?</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">תמורה י׳ ב:י״ד — Temurah 10b:14</span></div>
+    <div class="orig">הָא מַנִּי? רַבִּי יְהוּדָה הִיא, דְּאָמַר: הַוָּלָד עוֹשֶׂה תְּמוּרָה.</div>
+    <div class="trans" data-when="he">של מי המשנה הזאת? של רבי יהודה, שאמר: הוולד עושה תמורה.</div>
+    <div class="trans" data-when="en">Rabbi Zeira answered: In accordance with whose opinion is this first mishna? It is in accordance with the opinion of Rabbi Yehuda, who disagreed with that ruling in the next mishna and said that the offspring renders a non-sacred animal exchanged for it a substitute.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">תמורה י׳ ב:ט״ו — Temurah 10b:15</span></div>
+    <div class="orig">אִי רַבִּי יְהוּדָה, תְּמוּרָה הוּא דְּלָא עָבְדִי, הָא מִקְדָּשׁ — קָדְשִׁי, הָאָמַר רַבִּי יְהוּדָה: אֵבָרִין לָא קָדְשִׁי! אֲמַר [לֵיהּ]: הָכָא בְּמַאי עָסְקִינַן — בְּאֵיבָר שֶׁהַנְּשָׁמָה תְּלוּיָה בּוֹ.</div>
+    <div class="trans" data-when="he">אם המשנה כרבי יהודה, רק תמורה איברים אינם עושים, אבל אם הקדיש אותם הם קדושים. והרי אמר רבי יהודה: איברים אינם קדושים! אמר לו: כאן במה אנו עוסקים? באיבר שהנשמה תלויה בו, שבלעדיו הבהמה מתה.</div>
+    <div class="trans" data-when="en">Rabbi Yirmeya objected: If this mishna is in accordance with the opinion of Rabbi Yehuda, one encounters another difficulty. The mishna indicates that it is substitution that one cannot perform with consecrated limbs, as the sanctity of substitution does not extend to the entire animal. Consequently, if one consecrates limbs directly, they are consecrated and the sanctity extends to the whole animal. But doesn’t Rabbi Yehuda say that limbs are not consecrated in this manner, that the sanctity extends to the whole animal? Rabbi Zeira said him: What are we dealing with here? With a limb upon which the animal’s life depends. Rabbi Yehuda’s ruling that limbs cannot be consecrated applies only to non-vital organs, e.g., legs. He concedes that vital organs are consecrated and the consecration extends to the entire animal.</div>
+  </div>
+</section>
+
+<section class="sugya" id="sugya-7">
+  <h2><span class="badge"><span data-when="he">סוגיה 7</span><span data-when="en">Sugya 7</span></span>
+      <span data-when="he">קושיא ממשנה אחרת: ״מקדישים איברים ועוברים״</span><span data-when="en">An objection from another Mishnah: “one consecrates limbs and fetuses”</span>
+      <span class="ref">Temurah 10b:16-11a:4</span></h2>
+  <div class="lead"><span data-when="he">משנה אחרת אומרת במפורש שמקדישים איברים ועוברים, אבל לא ממירים אותם. האם זה לא נגד בר פדא? רבי זירא עונה שוב: מדובר בוולד קדשים. אבל הוא כבר קדוש, אז מה פירוש ״מקדישים״? התשובה: ״מקדישים״ נאמר רק על איברים. על עוברים המשנה אומרת רק שאם כבר התקדשו במעי אמם, אין ממירים בהם. שאר הקושיות והתשובות חוזרות כמו קודם. כאן מדובר באיבר שאם יחתכו אותו הבהמה תהיה טריפה, וזה בעצם אותו תירוץ של ״איבר שהנשמה תלויה בו״. עד כאן בר פדא לא נדחה.</span><span data-when="en">Another Mishnah says openly that one consecrates limbs and fetuses but does not substitute them. Is this not against Bar Padda? Rabbi Zeira answers again: it is the offspring of offerings. But that is already holy, so what does “one consecrates” mean? The answer: “one consecrates” is said only about limbs. About fetuses, the Mishnah says only that if they already became holy inside their mother, one does not substitute with them. The other objections and answers repeat as before. Here it is a limb whose removal would make the animal a tereifa, which is really the same answer as “a limb that life depends on.” So far, Bar Padda has not been disproved.</span></div>
+  <div class="chart">
+    <button class="lang-toggle" type="button"></button>
+    <div class="mermaid-target"></div>
+    <script type="text/plain" class="src-he">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① משנה: מקדישים איברים ועוברים — אז אפשר להקדיש עובר!"}:::question
+  A1["① גם כאן: עובר של קרבן"]:::answer
+  Q2{"② אבל הוא כבר קדוש — מה פירוש ״מקדישים״?"}:::question
+  A2["③ ״מקדישים״ — רק איברים. עובר שכבר התקדש — רק אין ממירים בו"]:::answer
+  Q3{"④ ואחרי הלידה הוא כן עושה תמורה? משנה אומרת שלא!"}:::question
+  A3["④ המשנה כרבי יהודה"]:::answer
+  Q4{"⑤ אבל לרבי יהודה ״רגלה עולה״ אינו מקדיש את כולה!"}:::question
+  A4["⑥ מדובר באיבר שבלעדיו הבהמה טריפה — ובו הוא מודה"]:::answer
+  Q1 -->|תירוץ| A1
+  A1 -->|קושיא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|קושיא| Q3
+  Q3 -->|תירוץ| A3
+  A3 -->|קושיא| Q4
+  Q4 -->|תירוץ| A4
+    </script>
+    <script type="text/plain" class="src-en">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① A Mishnah: one consecrates limbs and fetuses — so a fetus can be consecrated!"}:::question
+  A1["① Here too: the fetus of an offering"]:::answer
+  Q2{"② But it is already holy — what does “one consecrates” mean?"}:::question
+  A2["③ “One consecrates” — only limbs. A fetus already holy — one just cannot substitute with it"]:::answer
+  Q3{"④ And after birth it does make a substitute? A Mishnah says no!"}:::question
+  A3["④ The Mishnah follows Rabbi Yehuda"]:::answer
+  Q4{"⑤ But for Rabbi Yehuda, “its leg is a burnt offering” does not make it all holy!"}:::question
+  A4["⑥ It is a limb without which the animal is a tereifa — there he agrees"]:::answer
+  Q1 -->|answer| A1
+  A1 -->|objection| Q2
+  Q2 -->|answer| A2
+  A2 -->|objection| Q3
+  Q3 -->|answer| A3
+  A3 -->|objection| Q4
+  Q4 -->|answer| A4
+    </script>
+    <script type="text/plain" class="src-ar">
+graph TD
+  classDef mishnah fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#1f2937;
+  classDef statement fill:#e0e7ff,stroke:#3730a3,color:#1f2937;
+  classDef question fill:#fecaca,stroke:#b91c1c,color:#1f2937;
+  classDef answer fill:#bbf7d0,stroke:#15803d,color:#1f2937;
+  classDef proof fill:#ddd6fe,stroke:#6d28d9,color:#1f2937;
+  classDef conclusion fill:#fef08a,stroke:#a16207,stroke-width:3px,color:#1f2937;
+  Q1{"① מַקְדִּישִׁין אֵבָרִין וְעוּבָּרִין, אֲבָל לֹא מְמִירִין!"}:::question
+  A1["① הָכָא נָמֵי בְּוַלְדֵי קָדָשִׁים"]:::answer
+  Q2{"② מַאי ״מַקְדִּישִׁין״? הָא קַדִּישִׁי וְקָיְימִי!"}:::question
+  A2["③ מַקְדִּישִׁין אֵיבָרִין וּמְמִירִין בָּהֶן … וְעוּבָּרִים שֶׁקָּדְשׁוּ בִּמְעֵי אִמָּן אֵין מְמִירִין בָּהֶן"]:::answer
+  Q3{"④ וְהָא תְּנַן: אֵין הַוְּולָדוֹת עוֹשִׂין תְּמוּרָה!"}:::question
+  A3["④ הָא מַנִּי? רַבִּי יְהוּדָה הִיא"]:::answer
+  Q4{"⑤ לְרַבִּי יְהוּדָה לֵית לֵיהּ הָאוֹמֵר ״רַגְלָהּ שֶׁל זוֹ עוֹלָה״ — כּוּלָּהּ עוֹלָה!"}:::question
+  A4["⑥ בְּדָבָר הָעוֹשֶׂה אוֹתָהּ טְרֵפָה"]:::answer
+  Q1 -->|תירוץ| A1
+  A1 -->|קושיא| Q2
+  Q2 -->|תירוץ| A2
+  A2 -->|קושיא| Q3
+  Q3 -->|תירוץ| A3
+  A3 -->|קושיא| Q4
+  Q4 -->|תירוץ| A4
+    </script>
+  </div>
+  <h3><span data-when="he">מקורות ותרגום</span><span data-when="en">Sources &amp; translation</span></h3>
+  <div class="quote">
+    <div><span class="num">1</span> <span class="ref">תמורה י׳ ב:ט״ז — Temurah 10b:16</span></div>
+    <div class="orig">אֵיתִיבֵיהּ: מַקְדִּישִׁין אֵבָרִין וְעוּבָּרִין, אֲבָל לֹא מְמִירִין! הָכָא נָמֵי בְּוַלְדֵי קָדָשִׁים.</div>
+    <div class="trans" data-when="he">הקשה לו ממשנה: מקדישים איברים ועוברים, אבל לא ממירים. הרי שאפשר להקדיש עובר! גם כאן מדובר בוולדות קדשים.</div>
+    <div class="trans" data-when="en">Rabbi Yirmeya raised another objection to bar Padda’s opinion: A later mishna (16b) lists stringencies that apply to sacrificial animals but not to substitutes: One consecrates an animal’s limbs and fetuses in utero, but one does not substitute non-sacred animals for them. This contradicts bar Padda’s opinion that one cannot consecrate fetuses. Rabbi Zeira answered: Here too, the mishna is referring to the offspring of sacrificial animals that became pregnant after they were consecrated.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">2</span> <span class="ref">תמורה י׳ ב:י״ז — Temurah 10b:17</span></div>
+    <div class="orig">אִי בְּוַלְדֵי קָדָשִׁים, מַאי ״מַקְדִּישִׁין״? הָא קַדִּישִׁי וְקָיְימִי!</div>
+    <div class="trans" data-when="he">אם מדובר בוולדות קדשים, מה פירוש ״מקדישים״? הרי הם כבר קדושים ועומדים!</div>
+    <div class="trans" data-when="en">Rabbi Yirmeya objected: If the mishna is referring to the offspring of sacrificial animals, what is the meaning of the term: One consecrates? After all, these offspring are already consecrated through their mothers.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">3</span> <span class="ref">תמורה י״א א:א׳ — Temurah 11a:1</span></div>
+    <div class="orig">הָכִי קָאָמַר: מַקְדִּישִׁין אֵיבָרִין וּמְמִירִין בָּהֶן, אֲבָל לֹא מְמִירִין בָּהֶן, וְעוּבָּרִים שֶׁקָּדְשׁוּ בִּמְעֵי אִמָּן אֵין מְמִירִין בָּהֶן.</div>
+    <div class="trans" data-when="he">כך הוא אומר: מקדישים איברים וממירים בהם, אבל תמורה אינה חלה על איבר; ועוברים שהתקדשו במעי אמם — אין ממירים בהם.</div>
+    <div class="trans" data-when="en">Rabbi Zeira answered that this is what the mishna is saying: One consecrates certain animal’s limbs, and the sanctity extends to the entire animal. And therefore, one substitutes these animals despite the fact that he initially consecrated only the limbs. But one does not substitute the limbs alone of non-sacred animals for consecrated animals or their limbs, since sanctity cannot be transferred to a limb through substitution. And as for fetuses that were consecrated in their mother’s womb through consecration of the mother, one does not substitute for them as long as they are in their mother’s womb. In other words, the clause of this mishna that refers to consecration is not referring to fetuses at all.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">4</span> <span class="ref">תמורה י״א א:ב׳ — Temurah 11a:2</span></div>
+    <div class="orig">בְּוַלְדֵי קָדָשִׁים, בִּמְעֵי אִמָּן — הוּא דְּלָא עָבְדִין תְּמוּרָה, הָא אַבָּרַאי — עָבְדִי. וְהָא תְּנַן: אֵין הַוְּולָדוֹת עוֹשִׂין תְּמוּרָה! הָא מַנִּי? רַבִּי יְהוּדָה הִיא.</div>
+    <div class="trans" data-when="he">אם מדובר בוולדות קדשים, רק במעי אמם אינם עושים תמורה, אבל בחוץ הם עושים. והרי שנינו: אין הוולדות עושים תמורה! של מי המשנה הזאת? של רבי יהודה.</div>
+    <div class="trans" data-when="en">Rabbi Yirmeya objected: If the mishna is referring to the offspring of sacrificial animals, and it is teaching that it is only when they are in their mother’s womb that one may not render a substitute for them, one can infer that once they are outside their mother’s womb, one can render a substitute for them. But didn’t we learn in the next mishna that the offspring born of a consecrated animal do not render a non-sacred animal exchanged for them a substitute? Rabbi Zeira answered: In accordance with whose opinion is this mishna? It is in accordance with the opinion of Rabbi Yehuda, who disagrees and maintains that one can substitute for the offspring.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">5</span> <span class="ref">תמורה י״א א:ג׳ — Temurah 11a:3</span></div>
+    <div class="orig">אִי רַבִּי יְהוּדָה, אֵבָרִין מִי קָדְשִׁי? הָא לְרַבִּי יְהוּדָה לֵית לֵיהּ הָאוֹמֵר ״רַגְלָהּ שֶׁל זוֹ עוֹלָה״ — כּוּלָּהּ עוֹלָה!</div>
+    <div class="trans" data-when="he">אם המשנה כרבי יהודה, האם איברים נעשים קדושים? הרי רבי יהודה אינו סובר שהאומר ״רגלה של זו עולה״ — כולה עולה!</div>
+    <div class="trans" data-when="en">Rabbi Yirmeya objected: If the mishna is in accordance with the opinion of Rabbi Yehuda, one encounters a difficulty. According to Rabbi Yehuda, are limbs consecrated in this manner, in that the sanctity extends to the whole animal? But Rabbi Yehuda does not accept that if one says: The hind leg of this animal is a burnt offering, the entire animal is a burnt offering.</div>
+  </div>
+  <div class="quote">
+    <div><span class="num">6</span> <span class="ref">תמורה י״א א:ד׳ — Temurah 11a:4</span></div>
+    <div class="orig">אֲמַר לֵיהּ: הָכָא בְּמַאי עָסְקִינַן — בְּדָבָר הָעוֹשֶׂה אוֹתָהּ טְרֵפָה.</div>
+    <div class="trans" data-when="he">אמר לו: כאן במה אנו עוסקים? בדבר שעושה אותה טריפה: באיבר שאם ייחתך, הבהמה תהיה טריפה.</div>
+    <div class="trans" data-when="en">Rabbi Zeira said to him: What are we dealing with here? We are dealing with an item whose removal renders it a tereifa, i.e., will cause it to die within twelve months. Rabbi Yehuda’s ruling that the consecration of a limb does not extend to the entire animal applies only to limbs whose removal would not render the animal a tereifa. He concedes that the consecration of limbs which would render an animal tereifa were they removed does extend to the whole animal. In sum, bar Padda’s opinion that fetuses cannot be consecrated has not been refuted.</div>
+  </div>
+</section>
+
+  <footer>
+    <span data-when="he">נבנה ממקור ספריא (Sefaria) · מהדורת William Davidson · המפה היא סיכום לימודי ואינה תחליף ללימוד המקור</span>
+    <span data-when="en">Built from Sefaria · William Davidson Edition · this map is a study aid, not a substitute for the source</span>
+  </footer>
+</div>
+
+<button class="report-pill" type="button" data-feedback-path="/feedback"></button>
+<div class="report-modal" role="dialog" aria-modal="true">
+  <div class="report-dialog">
+    <button class="report-close" type="button" aria-label="close">×</button>
+    <iframe title="report a correction" src="about:blank"></iframe>
+  </div>
+</div>
+
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad:false, securityLevel:'loose', theme:'base',
+    themeVariables:{ fontFamily:'Frank Ruhl Libre, Heebo, serif', fontSize:'15px' },
+    flowchart:{ htmlLabels:true, useMaxWidth:true, curve:'basis', nodeSpacing:45, rankSpacing:55 }
+  });
+
+  const meta = (n) => document.querySelector('meta[name="' + n + '"]')?.content || '';
+  // page language defaults from the URL's trailing /he|/en leaf (ADR 0006), else he.
+  let pageLang = ((location.pathname.match(/\/(he|en)\/?$/i) || [])[1] || 'he').toLowerCase();
+
+  const LABELS = {
+    he:{ showOrig:'הצג ארמית (מקור) ⇄', showMeaning:'הצג עברית ⇄', report:'דווחו על טעות' },
+    en:{ showOrig:'Show Aramaic (source) ⇄', showMeaning:'Show English ⇄', report:'Report a correction' }
+  };
+
+  let _seq = 0;
+  async function renderChart(chart){
+    const view = chart.dataset.view || 'meaning';            // 'meaning' | 'original'
+    const lang = view === 'original' ? 'ar' : pageLang;
+    const holder = chart.querySelector('.src-' + lang) || chart.querySelector('.src-he');
+    const target = chart.querySelector('.mermaid-target');
+    if(!holder || !target) return;
+    try{
+      const { svg, bindFunctions } = await mermaid.render('mm' + (_seq++), holder.textContent.trim());
+      target.innerHTML = svg;
+      if(bindFunctions) bindFunctions(target);              // overview click→section links
+    }catch(e){
+      target.innerHTML = '<pre style="color:#b91c1c;direction:ltr;text-align:left">Mermaid error: ' + (e && e.message || e) + '</pre>';
+    }
+    target.style.direction = (lang === 'en') ? 'ltr' : 'rtl';
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn) btn.textContent = (view === 'original') ? LABELS[pageLang].showMeaning : LABELS[pageLang].showOrig;
+  }
+
+  function applyPageLang(){
+    // page language is path-driven (/he|/en) at load — no on-page switch.
+    document.documentElement.lang = pageLang;
+    document.documentElement.dir = (pageLang === 'he') ? 'rtl' : 'ltr';
+    document.body.dataset.lang = pageLang;
+    const rp = document.querySelector('.report-pill');
+    if(rp) rp.textContent = LABELS[pageLang].report;
+    for(const chart of document.querySelectorAll('.chart')) renderChart(chart);
+  }
+
+  // wire per-chart toggles (only charts that actually carry an Aramaic source)
+  for(const chart of document.querySelectorAll('.chart')){
+    const btn = chart.querySelector('.lang-toggle');
+    if(btn && chart.querySelector('.src-ar')){
+      btn.addEventListener('click', () => {
+        chart.dataset.view = (chart.dataset.view === 'original') ? 'meaning' : 'original';
+        renderChart(chart);
+      });
+    } else if(btn){ btn.remove(); }   // e.g. the overview has no Aramaic original
+  }
+
+  // report-a-correction modal (iframe lazy-loaded; ref from metadata, lang = page lang;
+  // embed=1 signals the site to render /feedback in chrome-free embed mode for the modal)
+  const pill = document.querySelector('.report-pill');
+  const modal = document.querySelector('.report-modal');
+  if(pill && modal){
+    const frame = modal.querySelector('iframe');
+    const base = pill.dataset.feedbackPath || '/feedback';
+    const open = () => {
+      const ref = encodeURIComponent(meta('gemara-map:sefaria-ref'));
+      frame.src = base + '?ref=' + ref + '&lang=' + pageLang + '&embed=1';
+      modal.classList.add('open');
+    };
+    const close = () => { modal.classList.remove('open'); frame.src = 'about:blank'; };
+    pill.addEventListener('click', open);
+    modal.addEventListener('click', (e) => { if(e.target === modal) close(); });
+    modal.querySelector('.report-close')?.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape') close(); });
+  }
+
+  applyPageLang();
+</script>
+
+
+<style id="xref-crosslink-style">
+  /* Cross-link: shapes <-> their reference entries + mobile toggle visibility.
+     Behavior layered on the existing circled-numeral (①) <-> .num correspondence;
+     no authored-content change. */
+  section.sugya .chart .node,
+  section.sugya .chart .node * { cursor: pointer; }
+  section.sugya .quote > div:first-child { cursor: pointer; }
+  section.sugya .quote > div:first-child:hover .ref { text-decoration: underline; }
+  /* On touch devices the meaning<->original toggle should stay faint/translucent
+     (like the "report a correction" pill), not solid. The template bumps it to
+     full opacity on :hover/:focus — which a tap latches on mobile, leaving it
+     stuck opaque — so pin it transparent and neutralize that bump here. */
+  @media (hover: none) {
+    .chart .lang-toggle,
+    .chart .lang-toggle:hover,
+    .chart .lang-toggle:focus,
+    .chart .lang-toggle:focus-visible {
+      opacity: .55;
+      color: var(--ink-2);
+      border-color: var(--border);
+    }
+  }
+  @keyframes xref-cite-flash {
+    0%   { background: #fde68a; }
+    100% { background: transparent; }
+  }
+  .xref-flash-cite { animation: xref-cite-flash 1.3s ease-out; border-radius: 4px; }
+  @keyframes xref-node-flash {
+    0%, 100% { filter: none; }
+    35%      { filter: drop-shadow(0 0 0.5rem #d97706); }
+  }
+  .xref-flash-node { animation: xref-node-flash 1.2s ease-out; }
+  @media (prefers-reduced-motion: reduce) {
+    .xref-flash-cite, .xref-flash-node { animation: none; }
+  }
+</style>
+<script id="xref-crosslink">
+(function () {
+  // Circled numerals ①..⑳ (U+2460..U+2473) -> 1..20
+  var CIRCLED = {};
+  for (var i = 0; i < 20; i++) CIRCLED[String.fromCharCode(0x2460 + i)] = i + 1;
+
+  function numFromText(t) {
+    if (!t) return null;
+    for (var i = 0; i < t.length; i++) {
+      if (CIRCLED[t.charAt(i)] != null) return CIRCLED[t.charAt(i)];
+    }
+    return null;
+  }
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function scrollToEl(el) {
+    if (el) el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }
+  function flash(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.getBoundingClientRect();   // restart the animation
+    el.classList.add(cls);
+    setTimeout(function () { el.classList.remove(cls); }, 1400);
+  }
+  function nodeAncestor(chart, target) {
+    var el = target;
+    while (el && el !== chart) {
+      if (el.classList && el.classList.contains('node')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function findNode(chart, n) {
+    var ns = chart.querySelectorAll('.node');
+    for (var i = 0; i < ns.length; i++) {
+      if (numFromText(ns[i].textContent) === n) return ns[i];
+    }
+    return null;
+  }
+  function findQuote(sec, n) {
+    var qs = sec.querySelectorAll('.quote');
+    for (var i = 0; i < qs.length; i++) {
+      var b = qs[i].querySelector('.num');
+      if (b && parseInt(b.textContent, 10) === n) return qs[i];
+    }
+    return null;
+  }
+  function selectionInside(el) {
+    var s = window.getSelection && window.getSelection();
+    return !!(s && !s.isCollapsed && s.anchorNode && el.contains(s.anchorNode));
+  }
+  function isToggle(t) { return !!(t && t.closest && t.closest('.lang-toggle')); }
+
+  function wire(sec) {
+    var chart = sec.querySelector('.chart');
+    if (!chart || chart.getAttribute('data-xref') === '1') return;
+    chart.setAttribute('data-xref', '1');
+
+    // Shape -> citation. Delegated on the stable .chart container, so it
+    // survives the meaning<->original re-render with no re-binding. Pointer
+    // events + a tap test (ignore drags/scrolls) make it work for touch as
+    // well as mouse — plain `click` does not fire on SVG nodes in iOS Safari.
+    function go(node) {
+      if (!node) return;
+      var n = numFromText(node.textContent);
+      if (n == null) return;
+      var q = findQuote(sec, n);
+      if (q) { scrollToEl(q); flash(q, 'xref-flash-cite'); }
+    }
+    if (window.PointerEvent) {
+      var sx = 0, sy = 0, moved = false, downNode = null;
+      chart.addEventListener('pointerdown', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        downNode = nodeAncestor(chart, e.target);
+        sx = e.clientX; sy = e.clientY; moved = false;
+      }, true);
+      chart.addEventListener('pointermove', function (e) {
+        if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) moved = true;
+      }, true);
+      chart.addEventListener('pointerup', function (e) {
+        if (isToggle(e.target)) { downNode = null; return; }
+        var up = nodeAncestor(chart, e.target);
+        if (!moved && up && up === downNode) go(up);
+        downNode = null;
+      }, true);
+      chart.addEventListener('pointercancel', function () { downNode = null; });
+    } else {
+      chart.addEventListener('click', function (e) {
+        if (isToggle(e.target)) return;
+        go(nodeAncestor(chart, e.target));
+      });
+    }
+
+    // Citation head line (number badge + ref) -> its shape. Delegated on the
+    // section; body text (orig/translation) stays selectable. `click` is fine
+    // here — the head line is ordinary HTML, which taps fine on mobile.
+    sec.addEventListener('click', function (e) {
+      var quote = e.target.closest && e.target.closest('.quote');
+      if (!quote) return;
+      var head = quote.firstElementChild;
+      if (!head || !head.contains(e.target)) return;   // clicked the body text
+      if (selectionInside(head)) return;
+      var b = head.querySelector('.num');
+      if (!b) return;
+      var n = parseInt(b.textContent, 10);
+      if (isNaN(n)) return;
+      var node = findNode(chart, n);
+      if (node) { scrollToEl(node); flash(node, 'xref-flash-node'); }
+    });
+  }
+
+  function start() {
+    var secs = document.querySelectorAll('section.sugya');
+    for (var i = 0; i < secs.length; i++) wire(secs[i]);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
+</script>
+
+</body>
+</html>
