@@ -1,12 +1,12 @@
 # Handoff
 
-Updated 2026-12-30, samurai.
+Updated 2026-12-31, samurai.
 
 **Doing:** publishing the daily Daf Yomi gemara-map, now in Temurah.
 
-**Done:** Arakhin 2-34 and Temurah 2-11 are published. Temurah 11 covers 11a:5-12a:4, where the shiur stopped.
+**Done:** Arakhin 2-34 and Temurah 2-12 are published. Temurah 12 covers 12a:5-13a:1.
 
-**Next:** Temurah 12 starts at 12a:5 (the Mishnah אין המדומע מדמע). No shiur for daf 12 was up on 2026-12-30.
+**Next:** Temurah 13 starts at 13a:2 (ואין תרומה אחר תרומה). 13a:2-6 are explained at the end of the daf 12 shiur (saved as `gemara-map-workspace/temurah-12/shiur_12.json`), but they begin on daf 13, so they open its map; the daf 13 shiur itself starts at 13a:7. No shiur for daf 13 was up on 2026-12-31.
 
 **How (gemara-map-workspace/_tools, gitignored):**
 - Write `gemara-map-workspace/temurah-N/spec.py` (see temurah-11) next to `sugya_N.json`.
